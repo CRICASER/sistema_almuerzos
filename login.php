@@ -100,14 +100,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Ingreso Aprendiz | SENA</title>
     <!-- El CSS va AQUÍ, dentro del head, y solo una vez -->
     <link rel="stylesheet" href="assets/css/estilos.css">
-    <script type="speculationrules">
-    {
-      "prerender": [{
-        "source": "list",
-        "urls": ["registro.php", "restablecer.php"]
-      }]
-    }
-    </script>
 </head>
 <body class="login-body">
 

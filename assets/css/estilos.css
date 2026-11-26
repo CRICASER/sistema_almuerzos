@@ -1,3 +1,7 @@
+@view-transition {
+    navigation: auto;
+}
+
 /* ==========================================================================
    SISTEMA DE ALMUERZOS SUBSIDIADOS SENA
    SISTEMA DE DISEÑO: ACCESSIBLE & HUMANIZED UI (WCAG AA)
@@ -6,9 +10,6 @@
    ========================================================================== */
 
 /* --- 0. TRANSICIONES FLUIDAS CROSS-DOCUMENT (SPA FEEL 2026) --- */
-@view-transition {
-    navigation: auto;
-}
 
 .app-header {
     view-transition-name: header-fijo;

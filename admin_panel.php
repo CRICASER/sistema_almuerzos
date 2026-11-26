@@ -161,6 +161,14 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel de Cafetería | SENA</title>
     <link rel="stylesheet" href="assets/css/estilos.css">
+    <script type="speculationrules">
+    {
+      "prerender": [{
+        "source": "list",
+        "urls": ["index.php"]
+      }]
+    }
+    </script>
 </head>
 <body>
 

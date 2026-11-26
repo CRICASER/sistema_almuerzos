@@ -75,7 +75,7 @@ try {
     {
       "prerender": [{
         "source": "list",
-        "urls": ["menu.php", "pago_efectivo.php", "ficha_liberada.php"]
+        "urls": ["menu.php", "pago_efectivo.php"]
       }]
     }
     </script>

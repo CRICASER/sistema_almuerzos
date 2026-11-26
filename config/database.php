@@ -18,6 +18,11 @@ $charset  = $config['db']['charset']  ?? getenv('DB_CHARSET')  ?: 'utf8mb4';
 $timezone = $config['app']['timezone'] ?? 'America/Bogota';
 date_default_timezone_set($timezone);
 
+// Si viene cabecera o flag de test, enrutar de forma estricta a la base de pruebas
+if ((isset($_GET['test']) && $_GET['test'] === 'true') || (!empty($_SERVER['HTTP_X_TEST_ENV']) && $_SERVER['HTTP_X_TEST_ENV'] === 'true')) {
+    $dbname = 'sena_almuerzos_test';
+}
+
 $dsn = "mysql:host={$host};port={$port};dbname={$dbname};charset={$charset}";
 
 $options = [

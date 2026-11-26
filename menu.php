@@ -17,7 +17,7 @@ if (!isset($_SESSION['usuario_nombre'])) {
     {
       "prerender": [{
         "source": "list",
-        "urls": ["index.php", "ficha_liberada.php"]
+        "urls": ["index.php"]
       }]
     }
     </script>
