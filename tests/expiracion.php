@@ -41,8 +41,14 @@ if ($dbActual !== 'sena_almuerzos_test') {
 
 echo "Base de datos: {$dbActual} ✓\n";
 
-// Sincronizar TZ de sesión MySQL
-$ahora  = new DateTime('now', new DateTimeZone('America/Bogota'));
+// Sincronizar TZ de sesión MySQL y del propio script PHP.
+// Es obligatorio aplicar la zona horaria de la aplicación: el CLI puede heredar
+// otra zona de php.ini (p. ej. Europe/Berlin) y entonces date('Y-m-d') cae en un
+// día distinto al que usa el servidor web, invalidando la comparación.
+$timezone_app = $cfg['app']['timezone'] ?? 'America/Bogota';
+date_default_timezone_set($timezone_app);
+
+$ahora  = new DateTime('now', new DateTimeZone($timezone_app));
 $offset = $ahora->format('P');
 $pdo->exec("SET time_zone = '{$offset}'");
 

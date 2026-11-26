@@ -2,6 +2,7 @@
 require_once 'config/seguridad.php';
 iniciar_sesion_segura();
 require_once 'config/database.php';
+require_once 'config/auditoria.php';
 
 // Extraer y limpiar mensajes flash
 $flash_tipo  = $_SESSION['flash_message']['tipo'] ?? null;
@@ -56,6 +57,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':jornada'         => $jornada,
             ':password_hash'   => $password_hash,
         ]);
+
+        // Auditoría: registro de nueva cuenta (id_usuario = 0: aún no hay sesión)
+        registrar_auditoria(
+            $pdo,
+            (int) $pdo->lastInsertId(),
+            'REGISTRO',
+            'Cuenta creada: ' . $nombre_completo . ' / documento ' . $documento
+        );
 
         $_SESSION['flash_message'] = [
             'tipo'  => 'exito',

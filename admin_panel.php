@@ -3,6 +3,7 @@ require_once 'config/seguridad.php';
 iniciar_sesion_segura();
 require_once 'config/database.php';
 require_once 'config/reservas.php';
+require_once 'config/auditoria.php';
 
 // 1. Control de Rol: solo administradores o personal de cocina
 if (!isset($_SESSION['id_usuario']) || !in_array($_SESSION['rol'] ?? '', ['administrador', 'cocina'])) {
@@ -95,6 +96,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
 
                 if ($stmt->rowCount() > 0) {
+                    // Auditoría: entrega de almuerzo confirmada por cafeteria
+                    $stmt_ficha = $pdo->prepare("SELECT codigo_ficha FROM reservas WHERE id = :id");
+                    $stmt_ficha->execute([':id' => $id_reserva]);
+                    $ficha_entregada = $stmt_ficha->fetchColumn();
+
+                    registrar_auditoria(
+                        $pdo,
+                        (int) $_SESSION['id_usuario'],
+                        'ENTREGA',
+                        'Entrega confirmada de la ficha ' . ($ficha_entregada ?: $id_reserva)
+                    );
+
                     $_SESSION['flash'] = [
                         'tipo'  => 'success',
                         'texto' => '¡Entrega confirmada exitosamente! Almuerzo despachado.'
@@ -151,11 +164,23 @@ try {
     $stmt_hist->execute([':fecha' => $fecha_hoy]);
     $historial = $stmt_hist->fetchAll();
 
+    // 6. Últimos 10 movimientos de auditoría (trazabilidad del sistema)
+    $stmt_aud = $pdo->prepare("
+        SELECT a.accion, a.detalle, a.ip, a.fecha, u.nombre_completo
+        FROM auditoria a
+        LEFT JOIN usuarios u ON u.id = a.id_usuario
+        ORDER BY a.id DESC
+        LIMIT 10
+    ");
+    $stmt_aud->execute();
+    $movimientos = $stmt_aud->fetchAll();
+
 } catch (PDOException $e) {
     $total_reservas = 0;
     $total_entregados = 0;
     $total_pendientes = 0;
     $historial = [];
+    $movimientos = [];
 }
 ?>
 <!DOCTYPE html>
@@ -383,6 +408,64 @@ try {
                                             <span style="display: inline-block; padding: 3px 10px; border-radius: 4px; font-size: 0.6875rem; font-weight: 700; background-color: #dcfce7; color: #15803d; text-transform: uppercase;">
                                                 <?= htmlspecialchars($fila['estado'], ENT_QUOTES, 'UTF-8') ?>
                                             </span>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </section>
+
+            <!-- Auditoría: Últimos Movimientos del Sistema -->
+            <section class="history-section" style="margin-top: var(--space-32);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
+                    <h3 style="font-size: 1.125rem; font-weight: 800; color: var(--text-primary);">
+                        Últimos Movimientos
+                    </h3>
+                    <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
+                        Registro de auditoría
+                    </span>
+                </div>
+
+                <?php if (empty($movimientos)): ?>
+                    <!-- Empty State -->
+                    <div class="empty-state">
+                        <p style="font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); margin: 0;">
+                            Aún no hay movimientos registrados en el sistema
+                        </p>
+                    </div>
+                <?php else: ?>
+                    <div class="data-table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Usuario</th>
+                                    <th>Acción</th>
+                                    <th>Detalle</th>
+                                    <th>IP</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($movimientos as $mov): ?>
+                                    <tr>
+                                        <td style="white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-secondary);">
+                                            <?= htmlspecialchars(date('d/m/Y H:i', strtotime($mov['fecha'])), ENT_QUOTES, 'UTF-8') ?>
+                                        </td>
+                                        <td>
+                                            <?= htmlspecialchars($mov['nombre_completo'] ?? 'Sistema', ENT_QUOTES, 'UTF-8') ?>
+                                        </td>
+                                        <td>
+                                            <span style="display: inline-block; padding: 3px 10px; border-radius: 4px; font-size: 0.6875rem; font-weight: 700; background-color: #e2e8f0; color: #334155; text-transform: uppercase;">
+                                                <?= htmlspecialchars($mov['accion'], ENT_QUOTES, 'UTF-8') ?>
+                                            </span>
+                                        </td>
+                                        <td style="color: var(--text-secondary);">
+                                            <?= htmlspecialchars($mov['detalle'] ?? '', ENT_QUOTES, 'UTF-8') ?>
+                                        </td>
+                                        <td style="font-variant-numeric: tabular-nums; color: var(--text-muted);">
+                                            <?= htmlspecialchars($mov['ip'] ?? '', ENT_QUOTES, 'UTF-8') ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

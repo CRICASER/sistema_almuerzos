@@ -46,10 +46,13 @@ Plataforma web institucional desarrollada en PHP nativo para la reserva, gestió
 Las modificaciones estructurales se gestionan de forma idempotente en el directorio `/migrations`:
 - Ejecución secuencial en MySQL/MariaDB:
   ```bash
-  mysql -u root -p sena_almuerzos < migrations/001_cupos_dia_y_unicidad.sql
-  mysql -u root -p sena_almuerzos < migrations/002_indice_expiracion.sql
-  mysql -u root -p sena_almuerzos < migrations/003_auditoria_reservas.sql
+  mysql -u root -p -D sena_almuerzos < migrations/001_cupos_dia_y_unicidad.sql
+  mysql -u root -p -D sena_almuerzos < migrations/002_indice_expiracion.sql
+  mysql -u root -p -D sena_almuerzos < migrations/003_auditoria.sql
   ```
+
+  Nota: las migraciones `001`, `002` y `003` no incluyen `USE <base>`; se aplican
+  sobre la base seleccionada en el cliente MySQL o con el flag `-D`.
 
 ---
 
@@ -64,8 +67,8 @@ php tests/concurrencia_reservas.php
 # Validar expiración perezosa a los 30 minutos
 php tests/expiracion.php
 
-# Validar transiciones de estado y control de acceso (IDOR)
-php tests/transiciones.php
+# Validar el registro de auditoría y que sus fallos no rompen el flujo
+php tests/auditoria.php
 ```
 
 ---

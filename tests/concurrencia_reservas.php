@@ -9,19 +9,28 @@ $configFile = __DIR__ . '/../config/config.local.php';
 $config = file_exists($configFile) ? require $configFile : [];
 $dbname_actual = $config['db']['dbname'] ?? '';
 
+// El test debe calcular la fecha EXACTAMENTE como la aplicación (config/database.php
+// fija America/Bogota). Si no, el CLI puede fecha un día distinto al que usa Apache
+// y el test termina midiendo un día que no existe: las reservas se crean con la
+// fecha del servidor web y la verificación busca otra, reporting 0 filas.
+$timezone_app = $config['app']['timezone'] ?? 'America/Bogota';
+date_default_timezone_set($timezone_app);
+
 // Conexión directa del test a la BD de pruebas
 $dsn_test = "mysql:host=127.0.0.1;port=3306;dbname=sena_almuerzos_test;charset=utf8mb4";
 $pdo = new PDO($dsn_test, 'root', '', [
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
 ]);
+$pdo->exec("SET time_zone = '" . (new DateTime('now', new DateTimeZone($timezone_app)))->format('P') . "'");
+
+$fecha_test = date('Y-m-d');
 
 echo "====================================================================\n";
 echo "   INICIANDO TEST DE CONCURRENCIA REAL (cURL Multi en Windows)     \n";
 echo "   Base de datos de pruebas objetivo: sena_almuerzos_test          \n";
+echo "   Zona horaria aplicada: {$timezone_app} ({$fecha_test})\n";
 echo "====================================================================\n";
-
-$fecha_test = date('Y-m-d');
 
 // 2. Limpieza y preparación de datos de prueba
 $pdo->exec("DELETE FROM reservas WHERE fecha = '{$fecha_test}'");
@@ -107,18 +116,28 @@ echo "  - Peticiones con Éxito (HTTP 200/302): {$exitos} / {$total_peticiones}\
 echo "  - Peticiones Fallidas (HTTP != 200/302): {$errores}\n";
 
 // 5. Verificación directa contra la base de datos
+// IMPORTANTE: se usa una conexión NUEVA para la verificación. La conexión
+// original ($pdo) ejecutó los DELETE iniciales y, con el nivel de aislamiento
+// REPEATABLE READ de InnoDB, quedó con un snapshot de lectura obsoleto que no
+// enxerga los commits de Apache (las reservas creadas por las peticiones
+// concurrentes). Una conexión fresca sí los ve.
 echo "--------------------------------------------------------------------\n";
 echo "VERIFICACIÓN EN BASE DE DATOS (sena_almuerzos_test):\n";
 
-$row_cupos = $pdo->query("SELECT ultimo_consecutivo, cupo_maximo FROM cupos_dia WHERE fecha = '{$fecha_test}'")->fetch();
+$pdo_verif = new PDO($dsn_test, 'root', '', [
+    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+]);
+
+$row_cupos = $pdo_verif->query("SELECT ultimo_consecutivo, cupo_maximo FROM cupos_dia WHERE fecha = '{$fecha_test}'")->fetch();
 $ultimo_consecutivo = (int)($row_cupos['ultimo_consecutivo'] ?? -1);
 echo "  - cupos_dia.ultimo_consecutivo: {$ultimo_consecutivo} (Esperado: {$total_peticiones})\n";
 
-$total_reservas = (int)$pdo->query("SELECT COUNT(*) FROM reservas WHERE fecha = '{$fecha_test}'")->fetchColumn();
+$total_reservas = (int)$pdo_verif->query("SELECT COUNT(*) FROM reservas WHERE fecha = '{$fecha_test}'")->fetchColumn();
 echo "  - Total de filas en reservas: {$total_reservas} (Esperado: {$total_peticiones})\n";
 
 // Comprobar si existen códigos de ficha duplicados
-$duplicados_stmt = $pdo->query("
+$duplicados_stmt = $pdo_verif->query("
     SELECT codigo_ficha, COUNT(*) as total 
     FROM reservas 
     WHERE fecha = '{$fecha_test}' 
@@ -131,11 +150,15 @@ $total_duplicados = count($duplicados);
 echo "  - Códigos de ficha duplicados: {$total_duplicados} (Esperado: 0)\n";
 
 // 6. Limpieza final de datos de prueba
+// Se usa la conexión de verificación (misma de la lectura) para garantizar
+// que se borra todo lo realmente creado por las peticiones concurrentes.
+// El orden importa: reservas -> cupos -> usuarios, para respetar la FK
+// `fk_reservas_usuario` (ON DELETE CASCADE) sin dejar filas huérfanas.
 echo "--------------------------------------------------------------------\n";
 echo "[LIMPIEZA] Purgando reservas y cupos de prueba generados...\n";
-$pdo->exec("DELETE FROM reservas WHERE fecha = '{$fecha_test}'");
-$pdo->exec("DELETE FROM cupos_dia WHERE fecha = '{$fecha_test}'");
-$pdo->exec("DELETE FROM usuarios WHERE id > 1000");
+$pdo_verif->exec("DELETE FROM reservas WHERE fecha = '{$fecha_test}'");
+$pdo_verif->exec("DELETE FROM cupos_dia WHERE fecha = '{$fecha_test}'");
+$pdo_verif->exec("DELETE FROM usuarios WHERE id > 1000");
 echo "[LIMPIEZA] Base de datos de pruebas limpia.\n";
 
 // 7. Veredicto final del test

@@ -1,6 +1,8 @@
 <?php
 require_once 'config/seguridad.php';
 iniciar_sesion_segura();
+require_once 'config/database.php';
+require_once 'config/auditoria.php';
 
 // Speculation Rules y seguridad: logout DEBE ser estrictamente POST con token CSRF
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -9,6 +11,17 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 csrf_verificar();
+
+// Auditoría: registrar el cierre de sesión ANTES de destruir la sesión,
+// conservando el id del usuario que la estaba usando.
+if (isset($_SESSION['id_usuario'])) {
+    registrar_auditoria(
+        $pdo,
+        (int) $_SESSION['id_usuario'],
+        'CIERRE_SESION',
+        'Cierre de sesión de ' . ($_SESSION['usuario_nombre'] ?? 'usuario desconocido')
+    );
+}
 
 // Vaciar datos de sesión
 $_SESSION = [];

@@ -2,6 +2,7 @@
 require_once 'config/seguridad.php';
 iniciar_sesion_segura();
 require_once 'config/database.php';
+require_once 'config/auditoria.php';
 
 // Si el usuario ya está autenticado, redirigir según su rol
 if (isset($_SESSION['id_usuario'])) {
@@ -53,6 +54,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['usuario_nombre'] = $usuario['nombre_completo'];
             $_SESSION['documento']      = $usuario['documento'];
             $_SESSION['rol']            = $usuario['rol'];
+
+            // Auditoría: inicio de sesión exitoso
+            registrar_auditoria(
+                $pdo,
+                (int) $usuario['id'],
+                'INICIO_SESION',
+                'Ingreso exitoso de ' . $usuario['nombre_completo'] . ' (rol: ' . $usuario['rol'] . ')'
+            );
             
             // Verificamos si ya tiene reserva activa hoy
             $fecha_hoy = date('Y-m-d');

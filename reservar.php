@@ -3,6 +3,7 @@ require_once 'config/seguridad.php';
 iniciar_sesion_segura();
 require_once 'config/database.php';
 require_once 'config/reservas.php';
+require_once 'config/auditoria.php';
 
 // Bypass de simulación exclusivo para tests de concurrencia automatizados
 $es_modo_test = (isset($_GET['test']) && $_GET['test'] === 'true');
@@ -148,6 +149,14 @@ while ($intento < $max_reintentos) {
         $_SESSION['tiene_ficha']  = true;
         $_SESSION['id_reserva']   = $id_reserva;
         $_SESSION['codigo_ficha'] = $codigo_ficha;
+
+        // Auditoría: reserva creada (después del commit para no alterar la transacción)
+        registrar_auditoria(
+            $pdo,
+            $id_usuario,
+            'RESERVA',
+            'Reserva ' . $codigo_ficha . ' creada para ' . $fecha_hoy
+        );
 
         if ($es_modo_test) {
             header('Content-Type: application/json');
