@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'config/seguridad.php';
+iniciar_sesion_segura();
 require_once 'config/database.php';
 
 // Validar que sea petición POST
@@ -7,6 +8,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: index.php');
     exit;
 }
+
+csrf_verificar();
 
 // Validar que el usuario esté autenticado
 if (!isset($_SESSION['id_usuario'])) {

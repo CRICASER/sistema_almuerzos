@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'config/seguridad.php';
+iniciar_sesion_segura();
 if (!isset($_SESSION['usuario_nombre'])) {
     header("Location: login.php");
     exit;

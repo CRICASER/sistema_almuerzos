@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'config/seguridad.php';
+iniciar_sesion_segura();
 if (!isset($_SESSION['usuario_nombre']) || !isset($_SESSION['id_usuario'])) {
     header("Location: login.php");
     exit;
@@ -78,6 +79,7 @@ $codigo_ficha = htmlspecialchars($_SESSION['codigo_ficha'], ENT_QUOTES, 'UTF-8')
 
             <!-- Botones de Acción -->
             <form action="procesar_pago.php" method="POST" style="margin-bottom: 0.5rem;">
+                <?= csrf_field() ?>
                 <button type="submit" class="btn-outline-primary" style="width: 100%;">Verificar si ya aprobaron mi pago</button>
             </form>
             <a href="index.php" class="btn-text-danger">Cancelar Reserva Ahora</a>

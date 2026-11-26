@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'config/seguridad.php';
+iniciar_sesion_segura();
 if (!isset($_SESSION['usuario_nombre']) || !isset($_SESSION['id_usuario'])) {
     header("Location: login.php");
     exit;
@@ -75,6 +76,7 @@ $qr_data = urlencode("NequiPagoSena_" . str_replace('#', '', $codigo_ficha));
 
             <!-- Botones de Acción (Formulario POST seguro) -->
             <form action="procesar_pago.php" method="POST" style="margin-top: 1rem; margin-bottom: 0.5rem;">
+                <?= csrf_field() ?>
                 <button type="submit" class="btn-outline-primary" style="width: 100%;">Subir Comprobante / Ya Pagué</button>
             </form>
             

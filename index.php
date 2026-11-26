@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'config/seguridad.php';
+iniciar_sesion_segura();
 require_once 'config/database.php';
 
 // Si alguien intenta entrar directo a index.php sin loguearse, lo devolvemos al login
@@ -126,6 +127,7 @@ try {
             <?php if (!$tiene_ficha): ?>
                 <?php if ($cupos_disponibles > 0): ?>
                     <form action="reservar.php" method="POST" style="margin-bottom: 1.5rem;">
+                        <?= csrf_field() ?>
                         <button type="submit" class="btn-primary btn-full">Reservar Ficha Ahora</button>
                     </form>
                 <?php else: ?>

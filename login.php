@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'config/seguridad.php';
+iniciar_sesion_segura();
 require_once 'config/database.php';
 
 // Si el usuario ya está autenticado, redirigir según su rol
@@ -18,6 +19,8 @@ $flash_texto = $_SESSION['flash_message']['texto'] ?? null;
 unset($_SESSION['flash_message']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verificar();
+
     $documento = trim($_POST['documento'] ?? '');
     $password  = trim($_POST['password'] ?? '');
 
@@ -37,6 +40,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($usuario && password_verify($password, $usuario['password_hash'])) {
             session_regenerate_id(true);
+
+            // Rehash automático si el algoritmo o costo ha cambiado
+            if (password_needs_rehash($usuario['password_hash'], PASSWORD_DEFAULT)) {
+                $nuevo_hash = password_hash($password, PASSWORD_DEFAULT);
+                $stmt_rehash = $pdo->prepare('UPDATE usuarios SET password_hash = :hash WHERE id = :id');
+                $stmt_rehash->execute([':hash' => $nuevo_hash, ':id' => $usuario['id']]);
+            }
+
             $_SESSION['id_usuario']     = $usuario['id'];
             $_SESSION['usuario_nombre'] = $usuario['nombre_completo'];
             $_SESSION['documento']      = $usuario['documento'];
@@ -154,6 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <?php endif; ?>
 
                     <form action="login.php" method="POST" class="form-desktop">
+                        <?= csrf_field() ?>
                         <div class="input-group">
                             <label for="documento">NÚMERO DE DOCUMENTO</label>
                             <input type="text" id="documento" name="documento" placeholder="Ingresa tu número de documento" required>

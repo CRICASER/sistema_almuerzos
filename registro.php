@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'config/seguridad.php';
+iniciar_sesion_segura();
 require_once 'config/database.php';
 
 // Extraer y limpiar mensajes flash
@@ -8,6 +9,8 @@ $flash_texto = $_SESSION['flash_message']['texto'] ?? null;
 unset($_SESSION['flash_message']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verificar();
+
     $nombre_completo = trim($_POST['nombre'] ?? '');
     $documento       = trim($_POST['documento'] ?? '');
     $ficha           = trim($_POST['ficha'] ?? '');
@@ -111,6 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <!-- Formulario en Grid (2 Columnas) -->
         <form action="registro.php" method="POST" class="form-grid">
+            <?= csrf_field() ?>
             
             <div class="input-group">
                 <label for="nombre">NOMBRE COMPLETO</label>

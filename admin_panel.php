@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'config/seguridad.php';
+iniciar_sesion_segura();
 require_once 'config/database.php';
 
 // 1. Control de Rol: solo administradores o personal de cocina
@@ -13,6 +14,8 @@ $aprendiz_validado = null;
 
 // 2. Manejo de Formularios POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verificar();
+
     $accion = $_POST['accion'] ?? '';
 
     // ACCIÓN A: Validar Ficha
@@ -251,6 +254,7 @@ try {
 
             <!-- Formulario de Validación de Ficha -->
             <form action="admin_panel.php" method="POST" style="margin-bottom: var(--space-24);">
+                <?= csrf_field() ?>
                 <label for="codigo_ficha" style="display: block; font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; color: var(--text-secondary); margin-bottom: var(--space-8); letter-spacing: 0.02em;">
                     Ingresar Código de Ficha o Escáner QR
                 </label>
@@ -317,6 +321,7 @@ try {
 
                     <!-- Formulario para Confirmar Entrega -->
                     <form action="admin_panel.php" method="POST">
+                        <?= csrf_field() ?>
                         <input type="hidden" name="id_reserva" value="<?= (int) $aprendiz_validado['id'] ?>">
                         <button type="submit" name="accion" value="confirmar_entrega" class="btn-primary" style="width: 100%; min-height: 48px; font-size: 1.0625rem; font-weight: 700;">
                             ✓ Confirmar Entrega de Almuerzo
