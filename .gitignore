@@ -1,0 +1,18 @@
+# Configuración local sensible
+config/config.local.php
+.env
+
+# Respaldos y dumps de base de datos
+/backups/
+*.sql.gz
+*.sql.bak
+
+# Logs
+*.log
+
+# Editores y entornos
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini
+.DS_Store

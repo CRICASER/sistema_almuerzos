@@ -1,0 +1,383 @@
+<?php
+session_start();
+require_once 'config/database.php';
+
+// 1. Control de Rol: solo administradores o personal de cocina
+if (!isset($_SESSION['id_usuario']) || !in_array($_SESSION['rol'] ?? '', ['administrador', 'cocina'])) {
+    header('Location: index.php');
+    exit;
+}
+
+$fecha_hoy = date('Y-m-d');
+$aprendiz_validado = null;
+
+// 2. Manejo de Formularios POST
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $accion = $_POST['accion'] ?? '';
+
+    // ACCIÓN A: Validar Ficha
+    if ($accion === 'validar') {
+        $codigo_ficha = trim($_POST['codigo_ficha'] ?? '');
+
+        // Normalizar código si se ingresó solo el número (ej: 1 -> #001)
+        if (!str_starts_with($codigo_ficha, '#') && is_numeric($codigo_ficha)) {
+            $codigo_ficha = sprintf("#%03d", (int)$codigo_ficha);
+        }
+
+        try {
+            $stmt = $pdo->prepare("
+                SELECT r.id, r.codigo_ficha, r.estado, r.fecha,
+                       u.nombre_completo, u.documento, u.ficha, u.programa, u.jornada
+                FROM reservas r
+                JOIN usuarios u ON r.id_usuario = u.id
+                WHERE r.codigo_ficha = :codigo_ficha AND r.fecha = :fecha
+                LIMIT 1
+            ");
+            $stmt->execute([
+                ':codigo_ficha' => $codigo_ficha,
+                ':fecha'        => $fecha_hoy
+            ]);
+            $reserva = $stmt->fetch();
+
+            if (!$reserva) {
+                $_SESSION['flash'] = [
+                    'tipo'  => 'danger',
+                    'texto' => "Ficha {$codigo_ficha} no encontrada hoy."
+                ];
+            } elseif ($reserva['estado'] === 'pendiente') {
+                $_SESSION['flash'] = [
+                    'tipo'  => 'warning',
+                    'texto' => "El aprendiz tiene la ficha {$reserva['codigo_ficha']} pero aún no ha pagado."
+                ];
+            } elseif ($reserva['estado'] === 'entregado') {
+                $_SESSION['flash'] = [
+                    'tipo'  => 'danger',
+                    'texto' => "¡Alerta! Ficha {$reserva['codigo_ficha']} ya reclamada."
+                ];
+            } elseif ($reserva['estado'] === 'liberado') {
+                $_SESSION['flash'] = [
+                    'tipo'  => 'danger',
+                    'texto' => "La ficha {$reserva['codigo_ficha']} fue liberada por límite de tiempo."
+                ];
+            } elseif ($reserva['estado'] === 'pagado') {
+                // Almacenamos los datos para mostrar la tarjeta verde de confirmación
+                $aprendiz_validado = $reserva;
+            }
+        } catch (PDOException $e) {
+            $_SESSION['flash'] = [
+                'tipo'  => 'danger',
+                'texto' => 'Error al consultar la base de datos.'
+            ];
+        }
+    }
+
+    // ACCIÓN B: Confirmar Entrega
+    elseif ($accion === 'confirmar_entrega') {
+        $id_reserva = (int) ($_POST['id_reserva'] ?? 0);
+
+        if ($id_reserva > 0) {
+            try {
+                $stmt = $pdo->prepare("
+                    UPDATE reservas 
+                    SET estado = 'entregado' 
+                    WHERE id = :id AND fecha = :fecha AND estado = 'pagado'
+                ");
+                $stmt->execute([
+                    ':id'    => $id_reserva,
+                    ':fecha' => $fecha_hoy
+                ]);
+
+                if ($stmt->rowCount() > 0) {
+                    $_SESSION['flash'] = [
+                        'tipo'  => 'success',
+                        'texto' => '¡Entrega confirmada exitosamente! Almuerzo despachado.'
+                    ];
+                } else {
+                    $_SESSION['flash'] = [
+                        'tipo'  => 'warning',
+                        'texto' => 'No se pudo confirmar la entrega o la ficha ya fue entregada.'
+                    ];
+                }
+            } catch (PDOException $e) {
+                $_SESSION['flash'] = [
+                    'tipo'  => 'danger',
+                    'texto' => 'Error al registrar la entrega en el servidor.'
+                ];
+            }
+        }
+
+        header('Location: admin_panel.php');
+        exit;
+    }
+}
+
+// 3. Extraer y limpiar mensajes Flash
+$flash = $_SESSION['flash'] ?? $_SESSION['flash_message'] ?? null;
+unset($_SESSION['flash'], $_SESSION['flash_message']);
+
+// 4. Calcular Estadísticas para el Sidebar
+try {
+    // Total Reservas Hoy
+    $stmt_tot = $pdo->prepare("SELECT COUNT(*) FROM reservas WHERE fecha = :fecha");
+    $stmt_tot->execute([':fecha' => $fecha_hoy]);
+    $total_reservas = (int) $stmt_tot->fetchColumn();
+
+    // Entregados
+    $stmt_ent = $pdo->prepare("SELECT COUNT(*) FROM reservas WHERE fecha = :fecha AND estado = 'entregado'");
+    $stmt_ent->execute([':fecha' => $fecha_hoy]);
+    $total_entregados = (int) $stmt_ent->fetchColumn();
+
+    // Pendientes de entrega (Pagados listos para reclamar)
+    $stmt_pen = $pdo->prepare("SELECT COUNT(*) FROM reservas WHERE fecha = :fecha AND estado = 'pagado'");
+    $stmt_pen->execute([':fecha' => $fecha_hoy]);
+    $total_pendientes = (int) $stmt_pen->fetchColumn();
+
+    // 5. Historial de las últimas 10 fichas validadas hoy
+    $stmt_hist = $pdo->prepare("
+        SELECT r.codigo_ficha, r.estado, u.nombre_completo
+        FROM reservas r
+        JOIN usuarios u ON r.id_usuario = u.id
+        WHERE r.fecha = :fecha AND r.estado = 'entregado'
+        ORDER BY r.id DESC
+        LIMIT 10
+    ");
+    $stmt_hist->execute([':fecha' => $fecha_hoy]);
+    $historial = $stmt_hist->fetchAll();
+
+} catch (PDOException $e) {
+    $total_reservas = 0;
+    $total_entregados = 0;
+    $total_pendientes = 0;
+    $historial = [];
+}
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Cafetería | SENA</title>
+    <link rel="stylesheet" href="assets/css/estilos.css">
+</head>
+<body>
+
+    <div class="app-container">
+
+        <!-- Header Institucional -->
+        <header class="app-header">
+            <div class="logo-container">
+                <strong class="logo-sena">SENA</strong>
+                <div class="logo-divider"></div>
+                <div class="logo-text">
+                    <span>BIENESTAR</span>
+                    <span>AL APRENDIZ</span>
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: var(--space-12);">
+                <span class="user-badge">
+                    <?= htmlspecialchars($_SESSION['usuario_nombre'] ?? 'Administrador', ENT_QUOTES, 'UTF-8') ?>
+                    (<?= htmlspecialchars(strtoupper($_SESSION['rol'] ?? 'ADMIN'), ENT_QUOTES, 'UTF-8') ?>)
+                </span>
+                <a href="logout.php" class="back-link" style="color: var(--danger-accent);">Cerrar Sesión</a>
+            </div>
+        </header>
+
+        <!-- Sidebar Lateral con Estadísticas -->
+        <aside class="sidebar admin-sidebar">
+            <div class="sidebar-header">
+                <h2>Panel de Control - Cafetería</h2>
+                <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px;">
+                    <?= date('d/m/Y') ?>
+                </p>
+            </div>
+
+            <!-- Contenedores de Estadísticas (Flex en desktop / 3 columnas en móvil) -->
+            <div class="stats-container">
+                <div class="stat-box">
+                    <span class="stat-label">Total Reservas</span>
+                    <span class="stat-number"><?= $total_reservas ?></span>
+                </div>
+
+                <div class="stat-box stat-entregados">
+                    <span class="stat-label">Entregados</span>
+                    <span class="stat-number"><?= $total_entregados ?></span>
+                </div>
+
+                <div class="stat-box stat-pendientes">
+                    <span class="stat-label">Pendientes</span>
+                    <span class="stat-number"><?= $total_pendientes ?></span>
+                </div>
+            </div>
+
+            <nav class="nav-sidebar">
+                <a href="admin_panel.php" class="sidebar-link" style="border-left-color: var(--sena-green-dark); font-weight: 700; color: var(--sena-green-dark); background-color: var(--sena-green-surface);">Validación de Fichas</a>
+                <a href="logout.php" class="sidebar-link">Cerrar Sesión</a>
+            </nav>
+        </aside>
+
+        <!-- Contenido Principal -->
+        <main class="app-main admin-main">
+
+            <div class="greeting-section">
+                <p class="date-text">MÓDULO DE ATENCIÓN</p>
+                <h1 style="font-size: 1.75rem;">Validación de Fichas</h1>
+                <p class="subtitle">Verifica el código de reserva presentado por el aprendiz antes de despachar el almuerzo.</p>
+            </div>
+
+            <!-- Mensajes Flash de Alerta -->
+            <?php if ($flash): ?>
+                <?php
+                    $tipo = strtolower($flash['tipo']);
+                    $alert_class = match($tipo) {
+                        'danger', 'error' => 'alert-box-danger',
+                        'warning'         => 'alert-box-warning',
+                        'success', 'exito'=> 'alert-box-success',
+                        default           => 'alert-box-warning'
+                    };
+                ?>
+                <div class="<?= $alert_class ?>" style="margin-bottom: var(--space-20);">
+                    <p class="alert-title">
+                        <?php if ($tipo === 'danger' || $tipo === 'error'): ?>
+                            ALERTA DE VALIDACIÓN
+                        <?php elseif ($tipo === 'success' || $tipo === 'exito'): ?>
+                            OPERACIÓN EXITOSA
+                        <?php else: ?>
+                            INFORMACIÓN DE LA FICHA
+                        <?php endif; ?>
+                    </p>
+                    <p class="alert-text"><?= htmlspecialchars($flash['texto'], ENT_QUOTES, 'UTF-8') ?></p>
+                </div>
+            <?php endif; ?>
+
+            <!-- Formulario de Validación de Ficha -->
+            <form action="admin_panel.php" method="POST" style="margin-bottom: var(--space-24);">
+                <label for="codigo_ficha" style="display: block; font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; color: var(--text-secondary); margin-bottom: var(--space-8); letter-spacing: 0.02em;">
+                    Ingresar Código de Ficha o Escáner QR
+                </label>
+                <div style="display: flex; gap: 8px; align-items: stretch;">
+                    <input 
+                        type="text" 
+                        id="codigo_ficha" 
+                        name="codigo_ficha" 
+                        class="input-ficha"
+                        placeholder="Ej: #001 o 1" 
+                        required 
+                        autofocus 
+                        autocomplete="off"
+                    >
+                    <button type="submit" name="accion" value="validar" class="btn-primary" style="min-width: 140px;">
+                        Validar
+                    </button>
+                </div>
+            </form>
+
+            <!-- Tarjeta de Confirmación Verde (Condicional si la ficha está pagada) -->
+            <?php if ($aprendiz_validado): ?>
+                <div class="alert-box-success" style="border: 2px solid var(--sena-green-btn); background-color: #f0fdf4; padding: var(--space-24); border-radius: var(--radius-sm); margin-bottom: var(--space-32);">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: var(--space-16); border-bottom: 1px solid #bbf7d0; padding-bottom: var(--space-12);">
+                        <div>
+                            <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--sena-green-dark); letter-spacing: 0.05em;">
+                                ESTADO: PAGO VERIFICADO
+                            </span>
+                            <h2 style="font-size: 2.25rem; color: var(--sena-green-dark); margin-top: var(--space-4); line-height: 1.1;">
+                                <?= htmlspecialchars($aprendiz_validado['codigo_ficha'], ENT_QUOTES, 'UTF-8') ?>
+                            </h2>
+                        </div>
+                        <span style="background-color: var(--sena-green-btn); color: #fff; padding: var(--space-4) var(--space-12); border-radius: var(--radius-xs); font-size: 0.75rem; font-weight: 700;">
+                            LISTO PARA ENTREGA
+                        </span>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-12); margin-bottom: var(--space-20);">
+                        <div>
+                            <p style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase;">Aprendiz</p>
+                            <p style="font-size: 1rem; font-weight: 700; color: var(--text-primary);">
+                                <?= htmlspecialchars($aprendiz_validado['nombre_completo'], ENT_QUOTES, 'UTF-8') ?>
+                            </p>
+                        </div>
+                        <div>
+                            <p style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase;">Documento</p>
+                            <p style="font-size: 1rem; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums;">
+                                <?= htmlspecialchars($aprendiz_validado['documento'], ENT_QUOTES, 'UTF-8') ?>
+                            </p>
+                        </div>
+                        <div>
+                            <p style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase;">Ficha / Programa</p>
+                            <p style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);">
+                                <?= htmlspecialchars($aprendiz_validado['ficha'], ENT_QUOTES, 'UTF-8') ?> — <?= htmlspecialchars($aprendiz_validado['programa'], ENT_QUOTES, 'UTF-8') ?>
+                            </p>
+                        </div>
+                        <div>
+                            <p style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase;">Jornada</p>
+                            <p style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary); text-transform: capitalize;">
+                                <?= htmlspecialchars($aprendiz_validado['jornada'], ENT_QUOTES, 'UTF-8') ?>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Formulario para Confirmar Entrega -->
+                    <form action="admin_panel.php" method="POST">
+                        <input type="hidden" name="id_reserva" value="<?= (int) $aprendiz_validado['id'] ?>">
+                        <button type="submit" name="accion" value="confirmar_entrega" class="btn-primary" style="width: 100%; min-height: 48px; font-size: 1.0625rem; font-weight: 700;">
+                            ✓ Confirmar Entrega de Almuerzo
+                        </button>
+                    </form>
+                </div>
+            <?php endif; ?>
+
+            <!-- Historial de Fichas Validadas Hoy -->
+            <section class="history-section" style="margin-top: var(--space-24);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
+                    <h3 style="font-size: 1.125rem; font-weight: 800; color: var(--text-primary);">
+                        Últimas Fichas Entregadas Hoy
+                    </h3>
+                    <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
+                        Total entregados: <?= $total_entregados ?>
+                    </span>
+                </div>
+
+                <?php if (empty($historial)): ?>
+                    <!-- Empty State -->
+                    <div class="empty-state">
+                        <p style="font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); margin: 0;">
+                            Aún no se han validado fichas el día de hoy
+                        </p>
+                    </div>
+                <?php else: ?>
+                    <div class="data-table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Código</th>
+                                    <th>Nombre del Aprendiz</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($historial as $fila): ?>
+                                    <tr>
+                                        <td>
+                                            <strong style="font-variant-numeric: tabular-nums; color: var(--sena-green-dark);">
+                                                <?= htmlspecialchars($fila['codigo_ficha'], ENT_QUOTES, 'UTF-8') ?>
+                                            </strong>
+                                        </td>
+                                        <td><?= htmlspecialchars($fila['nombre_completo'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td>
+                                            <span style="display: inline-block; padding: 3px 10px; border-radius: 4px; font-size: 0.6875rem; font-weight: 700; background-color: #dcfce7; color: #15803d; text-transform: uppercase;">
+                                                <?= htmlspecialchars($fila['estado'], ENT_QUOTES, 'UTF-8') ?>
+                                            </span>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </section>
+
+        </main>
+
+    </div>
+
+</body>
+</html>

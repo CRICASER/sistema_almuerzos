@@ -1,0 +1,1619 @@
+/* ==========================================================================
+   SISTEMA DE ALMUERZOS SUBSIDIADOS SENA
+   SISTEMA DE DISEÑO: ACCESSIBLE & HUMANIZED UI (WCAG AA)
+   Especificaciones: Tipografía accesible (mínimo 12px/0.75rem), radios suaves,
+   profundidad sutil, contraste optimizado y componentes táctiles cómodos.
+   ========================================================================== */
+
+/* --- 0. TRANSICIONES FLUIDAS CROSS-DOCUMENT (SPA FEEL 2026) --- */
+@view-transition {
+    navigation: auto;
+}
+
+.app-header {
+    view-transition-name: header-fijo;
+}
+
+.sidebar {
+    view-transition-name: sidebar-fijo;
+}
+
+/* Animación de entrada de respaldo y accesibilidad */
+@keyframes fadeSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* Animamos únicamente el contenedor principal, jamás elementos estructurales fijos */
+    .app-main, .split-layout, .register-main {
+        animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        will-change: opacity, transform;
+    }
+}
+
+/* Micro-interacciones táctiles ágiles */
+.sidebar-link, .btn-primary, .btn-outline-primary {
+    transition: background-color 0.2s ease, color 0.2s ease, transform 0.1s ease;
+}
+
+.btn-primary:active, .btn-outline-primary:active {
+    transform: scale(0.97);
+}
+
+/* --- 1. VARIABLES INSTITUCIONALES Y RESET BASE --- */
+:root {
+    /* Paleta Institucional SENA (Accesibilidad WCAG AA) */
+    --sena-green-dark: #0a3b18;
+    --sena-green-btn: #2e7d32;
+    --sena-green-btn-hover: #256628;
+    --sena-green-surface: #f2f8f3;
+
+    /* Superficies y Bordes Suaves */
+    --bg-canvas: #f8fafc;
+    --bg-surface: #ffffff;
+    --border-color: #cbd5e1;
+    --border-strong: #94a3b8;
+    --border-dark: #0f172a;
+
+    /* Jerarquía Tipográfica y Contraste */
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --text-inverted: #ffffff;
+
+    /* Alertas y Estados Suaves */
+    --warning-accent: #d97706;
+    --warning-bg: #fffbeb;
+    --danger-accent: #dc2626;
+    --danger-bg: #fef2f2;
+
+    /* Cuadrícula Base de 8px */
+    --space-4: 4px;
+    --space-8: 8px;
+    --space-12: 12px;
+    --space-16: 16px;
+    --space-24: 24px;
+    --space-32: 32px;
+    --space-48: 48px;
+
+    /* Radios Suavizados y Humanizados */
+    --radius-none: 0px;
+    --radius-xs: 4px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+
+    /* Sombras Sutiles de Profundidad */
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    min-height: 100vh;
+    line-height: 1.5;
+    font-size: 0.9375rem;
+}
+
+/* --- 2. TIPOGRAFÍA Y UTILITARIOS --- */
+h1, h2, h3, h4 {
+    color: var(--text-primary);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+}
+
+h1 {
+    font-weight: 800;
+}
+
+p {
+    color: var(--text-secondary);
+    line-height: 1.5;
+    font-size: 0.875rem;
+}
+
+.divider {
+    border: none;
+    border-top: 1px solid var(--border-color);
+    margin: var(--space-16) 0;
+}
+
+.mb-4 {
+    margin-bottom: var(--space-16);
+}
+
+/* --- 3. IDENTIDAD INSTITUCIONAL (LOGO SENA) --- */
+.logo-container {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-12);
+}
+
+.logo-sena {
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+}
+
+.logo-divider {
+    width: 1px;
+    height: 20px;
+    background-color: var(--border-color);
+}
+
+.logo-text {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+/* --- 4. BOTONES Y ACCIONES (ACCESIBILIDAD WCAG AA Y TACTIL COMODO) --- */
+.btn-primary {
+    min-height: 44px;
+    padding: var(--space-12) var(--space-16);
+    background-color: var(--sena-green-btn);
+    color: var(--text-inverted);
+    border: 1px solid var(--sena-green-btn);
+    border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-card);
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease;
+}
+
+.btn-primary:hover,
+.btn-primary:focus-visible {
+    background-color: var(--sena-green-btn-hover);
+    border-color: var(--sena-green-btn-hover);
+    outline: none;
+}
+
+.btn-full {
+    width: 100%;
+}
+
+.btn-dark {
+    min-height: 44px;
+    width: 100%;
+    padding: var(--space-12) var(--space-16);
+    background-color: var(--sena-green-dark);
+    color: var(--text-inverted);
+    border: 1px solid var(--sena-green-dark);
+    border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-card);
+    transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-dark:hover,
+.btn-dark:focus-visible {
+    opacity: 0.94;
+    outline: none;
+}
+
+.btn-outline-primary {
+    min-height: 44px;
+    width: 100%;
+    padding: var(--space-12) var(--space-16);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus-visible {
+    border-color: var(--sena-green-btn);
+    color: var(--sena-green-btn);
+    background-color: var(--sena-green-surface);
+    outline: none;
+}
+
+.btn-text-danger {
+    display: block;
+    background: transparent;
+    border: none;
+    color: var(--danger-accent);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    padding: var(--space-12) 0;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.btn-text-danger:hover,
+.btn-text-danger:focus-visible {
+    text-decoration: underline;
+    outline: none;
+}
+
+.btn-salir {
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background-color: transparent;
+    color: var(--text-inverted);
+    text-decoration: none;
+    padding: var(--space-4) var(--space-12);
+    border-radius: var(--radius-xs);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-salir:hover,
+.btn-salir:focus-visible {
+    background-color: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.7);
+    outline: none;
+}
+
+/* --- 5. CONTROL SEGMENTADO (PESTAÑAS NEQUI / EFECTIVO / JORNADA) --- */
+.segmented-control {
+    display: flex;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xs);
+    background-color: var(--bg-surface);
+    overflow: hidden;
+    margin-top: var(--space-8);
+}
+
+.segment-option {
+    flex: 1;
+    cursor: pointer;
+    text-align: center;
+    user-select: none;
+    border-right: 1px solid var(--border-color);
+}
+
+.segment-option:last-child {
+    border-right: none;
+}
+
+.segment-option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.segment-option span {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 40px;
+    padding: var(--space-8) var(--space-12);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    background-color: var(--bg-surface);
+    transition: all 0.15s ease;
+}
+
+/* Pestaña Activa: Verde Oscuro Sólido */
+.segment-option input[type="radio"]:checked + span {
+    background-color: var(--sena-green-dark);
+    color: var(--text-inverted);
+}
+
+/* --- 6. CONTENEDOR Y LAYOUTS (MOBILE-FIRST Y ESCRITORIO ASIMÉTRICO) --- */
+.app-container {
+    width: 100%;
+    min-height: 100vh;
+    background-color: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+}
+
+/* Header Móvil y Encabezados */
+.app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-16) var(--space-24);
+    background-color: var(--sena-green-dark);
+    color: var(--text-inverted);
+    border-bottom: 1px solid var(--sena-green-dark);
+}
+
+.app-header .logo-sena {
+    color: var(--text-inverted);
+}
+
+.app-header .logo-divider {
+    background-color: rgba(255, 255, 255, 0.3);
+}
+
+.app-header .logo-text {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.app-header-simple {
+    display: flex;
+    align-items: center;
+    padding: var(--space-16) var(--space-24);
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+}
+
+.flex-between {
+    justify-content: space-between;
+}
+
+.back-link {
+    text-decoration: none;
+    color: var(--text-primary);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.header-info-text {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: normal;
+    text-transform: uppercase;
+}
+
+.app-main {
+    padding: var(--space-24);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Encabezados de Sección */
+.greeting-section {
+    margin-bottom: var(--space-24);
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: var(--space-16);
+}
+
+.greeting-section h1 {
+    font-size: 1.875rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: var(--space-4);
+}
+
+.date-text {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--sena-green-dark);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.subtitle {
+    font-size: 0.9375rem;
+    color: var(--text-secondary);
+    margin-top: var(--space-4);
+}
+
+.page-header {
+    margin-bottom: var(--space-24);
+}
+
+.page-title {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+
+.page-subtitle {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: normal;
+    text-transform: none;
+    margin-top: var(--space-8);
+}
+
+/* --- 7. BARRA DE CUPOS (HUMANIZADA CON TABULAR NUMS) --- */
+.quota-section {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: var(--space-24);
+    margin-bottom: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+.quota-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-8);
+}
+
+.quota-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.quota-price {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--sena-green-btn);
+}
+
+.quota-number {
+    font-size: 3rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-primary);
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-8);
+    font-variant-numeric: tabular-nums;
+}
+
+.quota-total {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.quota-text {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--sena-green-btn);
+    letter-spacing: 0.02em;
+}
+
+.quota-desc {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: normal;
+    text-transform: none;
+    margin-top: var(--space-8);
+}
+
+.section-title-row {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin: var(--space-24) 0 var(--space-12);
+}
+
+/* --- 8. TARJETA DE IDENTIFICACIÓN DIGITAL (TICKET HUMANO / SIN EFECTO RECIBO) --- */
+.ticket-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    margin-bottom: var(--space-16);
+    box-shadow: var(--shadow-card);
+}
+
+.ticket-top {
+    padding: var(--space-16) var(--space-24);
+    background-color: #fafbfc;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.ticket-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-8);
+}
+
+.ticket-brand {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.ticket-warning {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--warning-accent);
+    background-color: #fef3c7;
+    border: 1px solid #fde68a;
+    padding: 2px 8px;
+    border-radius: var(--radius-xs);
+}
+
+.ticket-title {
+    font-size: 1.625rem;
+    font-weight: 700;
+    color: var(--sena-green-dark);
+    letter-spacing: -0.015em;
+    margin-bottom: var(--space-4);
+}
+
+.ticket-info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: normal;
+}
+
+.ticket-bottom {
+    padding: var(--space-24);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: var(--bg-surface);
+}
+
+.ticket-user .small-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.ticket-user .user-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: var(--space-4) 0;
+}
+
+.ticket-user .user-doc {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.ticket-qr-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.qr-container {
+    padding: 16px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-card);
+    line-height: 0;
+}
+
+.qr-container img {
+    width: 85px;
+    height: 85px;
+    display: block;
+}
+
+.qr-instructions p {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: normal;
+    line-height: 1.35;
+    margin-top: var(--space-8);
+    text-transform: none;
+}
+
+.qr-validity {
+    color: var(--danger-accent) !important;
+}
+
+.ticket-disclaimer {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-align: center;
+    letter-spacing: normal;
+    text-transform: none;
+    margin-bottom: var(--space-24);
+}
+
+.empty-ticket-state {
+    background-color: var(--bg-surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: var(--space-32) var(--space-16);
+    text-align: center;
+    margin-bottom: var(--space-24);
+}
+
+.empty-ticket-state h3 {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: normal;
+    text-transform: none;
+    margin-bottom: var(--space-8);
+}
+
+.empty-ticket-state p {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.help-link {
+    display: block;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    text-decoration: underline;
+    margin-top: auto;
+    padding: var(--space-16) 0;
+}
+
+/* --- 9. BANNERS Y FACTURA DE PAGO --- */
+.alert-box-warning,
+.alert-banner {
+    background-color: #fffbeb;
+    border: 1px solid #fef3c7;
+    border-left: 4px solid var(--warning-accent);
+    border-radius: var(--radius-sm);
+    padding: var(--space-16) var(--space-24);
+    margin-bottom: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+.alert-box-success {
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid var(--sena-green-btn);
+    border-radius: var(--radius-sm);
+    padding: var(--space-12) var(--space-16);
+    margin-bottom: var(--space-16);
+    color: #14532d;
+    box-shadow: var(--shadow-card);
+}
+
+.alert-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #92400e;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin-bottom: var(--space-4);
+}
+
+.alert-text {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #78350f;
+    line-height: 1.45;
+    text-transform: none;
+}
+
+.status-text-red {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--danger-accent);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin-bottom: var(--space-8);
+}
+
+.alert-box-danger {
+    background-color: #fef2f2;
+    border: 1px solid #fee2e2;
+    border-left: 4px solid var(--danger-accent);
+    border-radius: var(--radius-sm);
+    padding: var(--space-24);
+    margin-bottom: var(--space-24);
+    text-align: left;
+    box-shadow: var(--shadow-card);
+}
+
+.danger-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #991b1b;
+    line-height: 1.25;
+    margin-bottom: var(--space-8);
+    letter-spacing: -0.02em;
+}
+
+.danger-text {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #7f1d1d;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+}
+
+/* Tarjeta de Pago (Identificación Clara y Limpia) */
+.payment-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: var(--space-24);
+    margin-bottom: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+.payment-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.payment-code {
+    font-size: 2.75rem;
+    font-weight: 800;
+    color: var(--sena-green-dark);
+    margin: var(--space-4) 0 var(--space-12);
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+.payment-amount {
+    font-size: 2.25rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: var(--space-4) 0 var(--space-12);
+    font-variant-numeric: tabular-nums;
+}
+
+.payment-instructions {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.qr-payment-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: var(--space-12) 0;
+}
+
+.qr-box {
+    padding: 16px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-card);
+    margin-bottom: var(--space-16);
+}
+
+.qr-box img {
+    width: 170px;
+    height: 170px;
+    display: block;
+}
+
+.qr-phone {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: var(--space-4);
+}
+
+.qr-disclaimer {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.helper-text {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin: var(--space-16) 0 var(--space-24);
+    text-align: left;
+}
+
+.details-container {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    margin-bottom: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-12) var(--space-16);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.detail-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.detail-value {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-align: right;
+}
+
+.detail-value small {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.detail-value-large {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--sena-green-dark);
+}
+    font-weight: 800;
+    color: var(--sena-green-dark);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- 10. VISTA DE MENÚ DEL DÍA --- */
+.menu-image-container {
+    position: relative;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    margin-bottom: var(--space-8);
+    background-color: #f1f5f9;
+}
+
+.badge-foto {
+    position: absolute;
+    top: var(--space-8);
+    right: var(--space-8);
+    background-color: var(--text-primary);
+    color: var(--text-inverted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 3px 8px;
+    border-radius: var(--radius-xs);
+    text-transform: uppercase;
+}
+
+.menu-image {
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+    display: block;
+}
+
+.image-disclaimer {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: normal;
+    margin-bottom: var(--space-24);
+    text-transform: none;
+}
+
+.menu-list {
+    list-style: none;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-24);
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+}
+
+.menu-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-12) var(--space-16);
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.875rem;
+}
+
+.menu-list li:last-child {
+    border-bottom: none;
+}
+
+.menu-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.menu-value {
+    font-weight: 500;
+    color: var(--text-primary);
+    text-align: right;
+}
+
+/* --- 11. FORMULARIOS HUMANIZADOS Y ACCESIBLES --- */
+.input-group {
+    margin-bottom: var(--space-24);
+    display: flex;
+    flex-direction: column;
+}
+
+.input-group label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: var(--space-8);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.input-group input {
+    font-size: 0.9375rem;
+    padding: var(--space-8) 0;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    background: transparent;
+    outline: none;
+    color: var(--text-primary);
+    border-radius: 0;
+    transition: border-bottom-color 0.2s ease;
+}
+
+.input-group input:focus {
+    border-bottom: 2px solid var(--sena-green-btn);
+}
+
+.forgot-password-row {
+    text-align: right;
+    margin-bottom: var(--space-24);
+}
+
+.forgot-link {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    text-decoration: underline;
+    transition: color 0.2s ease;
+}
+
+.forgot-link:hover,
+.forgot-link:focus-visible {
+    color: var(--sena-green-btn);
+}
+
+.register-row {
+    text-align: center;
+    margin-top: var(--space-24);
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+
+.register-row a {
+    color: var(--sena-green-btn);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.register-row a:hover,
+.register-row a:focus-visible {
+    text-decoration: underline;
+}
+
+/* --- 12. VISTAS DE ESCRITORIO: LOGIN (SPLIT LAYOUT SUIZO) --- */
+.login-body {
+    background-color: var(--bg-canvas);
+    display: block;
+}
+
+.split-layout {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+}
+
+.brand-panel {
+    flex: 1;
+    background-color: var(--sena-green-dark);
+    color: var(--text-inverted);
+    padding: var(--space-48);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-right: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.brand-panel .logo-sena {
+    color: var(--text-inverted);
+}
+
+.brand-panel .logo-divider {
+    background-color: rgba(255, 255, 255, 0.25);
+}
+
+.brand-panel .logo-text {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.brand-content {
+    margin-top: var(--space-32);
+}
+
+.brand-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.85);
+    text-transform: uppercase;
+    margin-bottom: var(--space-12);
+}
+
+.brand-title {
+    font-size: 3.25rem;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    margin-bottom: var(--space-24);
+    color: var(--text-inverted);
+}
+
+.brand-tag {
+    display: inline-block;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    padding: var(--space-8) var(--space-12);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-inverted);
+    border-radius: var(--radius-xs);
+}
+
+.brand-reminder-card {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    padding: var(--space-24);
+    display: flex;
+    gap: var(--space-16);
+    align-items: center;
+    max-width: 380px;
+    margin-top: var(--space-32);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-card);
+}
+
+.reminder-graphic {
+    width: 64px;
+    height: auto;
+}
+
+.reminder-info h3 {
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    margin: var(--space-4) 0;
+}
+
+.reminder-eyebrow,
+.reminder-small {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin: 0;
+}
+
+.brand-footer {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.7);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin-top: var(--space-48);
+}
+
+.form-panel {
+    flex: 1;
+    background-color: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: var(--space-48);
+}
+
+.form-top-nav {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.form-content-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: 1;
+}
+
+.form-inner {
+    width: 100%;
+    max-width: 360px;
+}
+
+.form-title {
+    font-size: 2.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: var(--space-4);
+}
+
+.form-subtitle {
+    font-size: 0.9375rem;
+    color: var(--text-secondary);
+    margin-bottom: var(--space-32);
+}
+
+.form-footer {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+/* --- 13. VISTAS DE ESCRITORIO: REGISTRO APRENDIZ --- */
+.register-body {
+    background-color: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.desktop-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-24) var(--space-48);
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+}
+
+.back-link-top {
+    text-decoration: none;
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: normal;
+}
+
+.register-main {
+    flex: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: var(--space-48) var(--space-24);
+    width: 100%;
+}
+
+.register-header {
+    margin-bottom: var(--space-32);
+}
+
+.register-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: var(--space-8);
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-32);
+}
+
+.desktop-footer {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-24) var(--space-48);
+    border-top: 1px solid var(--border-color);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    background-color: var(--bg-surface);
+}
+
+/* --- 14. RESPONSIVE Y LAYOUT ESCRITORIO ASIMÉTRICO (1024PX+) --- */
+
+/* Celulares y Tablets (< 1024px): Mobile-First, Ancho Completo */
+@media (max-width: 1023px) {
+    .app-container {
+        width: 100%;
+        max-width: 100%;
+        min-height: 100vh;
+        border-radius: var(--radius-none);
+        border: none;
+    }
+}
+
+/* Pantallas de Escritorio (>= 1024px): Layout Asimétrico 2 Columnas */
+@media (min-width: 1024px) {
+    body {
+        background-color: var(--bg-canvas);
+    }
+
+    /* Contenedor Asimétrico: Sidebar 30% / Main 70% cuando contenga aside + main */
+    .app-container {
+        max-width: 1200px;
+        margin: var(--space-32) auto;
+        min-height: calc(100vh - 64px);
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-sm);
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        grid-template-rows: auto 1fr;
+        align-content: start;
+    }
+
+    /* El header abarca ambas columnas arriba */
+    .app-container > .app-header,
+    .app-container > .app-header-simple {
+        grid-column: 1 / -1;
+    }
+
+    /* El sidebar lateral (si existe en Fase 2) */
+    .app-container > aside,
+    .sidebar {
+        grid-column: 1;
+        border-right: 1px solid var(--border-color);
+        padding: var(--space-32) var(--space-24);
+        background-color: #fafbfc;
+    }
+
+    /* El contenido principal ocupa la columna derecha */
+    .app-container > .app-main {
+        grid-column: 2;
+        padding: var(--space-48);
+        max-width: 760px;
+    }
+}
+
+/* --- ESTILOS ESPECÍFICOS DEL SIDEBAR REUTILIZABLE --- */
+@media (max-width: 1023px) {
+    .sidebar {
+        display: none;
+    }
+}
+
+.sidebar-header {
+    margin-bottom: var(--space-24);
+    padding-bottom: var(--space-16);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.sidebar-header h2 {
+    font-size: 1.125rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+.nav-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+.sidebar-link {
+    display: block;
+    padding: var(--space-8) var(--space-12);
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border-radius: var(--radius-xs);
+    border-left: 2px solid transparent;
+    transition: all 0.15s ease;
+}
+
+.sidebar-link:hover {
+    background-color: var(--sena-green-surface);
+    color: var(--sena-green-dark);
+    border-left-color: var(--sena-green-dark);
+}
+
+/* Adaptación para pantallas medianas (<= 900px) en Login */
+@media (max-width: 900px) {
+    .split-layout {
+        flex-direction: column;
+    }
+
+    .brand-panel {
+        display: none;
+    }
+
+    .form-panel {
+        padding: var(--space-32) var(--space-16);
+        min-height: 100vh;
+    }
+
+    .form-top-nav,
+    .form-footer {
+        display: none;
+    }
+}
+
+/* Adaptación para Registro en Tablets y Celulares (<= 768px) */
+@media (max-width: 768px) {
+    .desktop-header {
+        padding: var(--space-16);
+    }
+
+    .register-main {
+        padding: var(--space-24) var(--space-16);
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+        gap: var(--space-16);
+    }
+
+    .form-grid button {
+        grid-column: span 1;
+    }
+
+    .desktop-footer {
+        padding: var(--space-16);
+        flex-direction: column;
+        gap: var(--space-8);
+        text-align: center;
+    }
+}
+.alert-box-success {
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid var(--sena-green-btn);
+    border-radius: var(--radius-sm);
+    padding: var(--space-16) var(--space-24);
+    margin-bottom: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+/* --- 15. ESTILOS PANEL DE ADMINISTRADOR / CAFETERÍA --- */
+.user-badge {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.15);
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.admin-sidebar {
+    background-color: #fafbfc;
+}
+
+/* Ajuste de Espaciado en el Título (Aislamiento de CSS) */
+.admin-main .greeting-section {
+    margin-bottom: 32px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+/* Input de Ficha estilizado */
+.input-ficha {
+    flex: 1;
+    min-height: 48px;
+    border: 2px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 0 16px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    transition: border-color 0.2s ease;
+    width: 100%;
+}
+
+.input-ficha:focus {
+    outline: none;
+    border-color: #2e7d32; /* El verde SENA oscuro */
+}
+
+/* Por defecto (móvil): Fila horizontal de 3 columnas */
+.stats-container {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 24px;
+}
+
+.stat-box {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.stat-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    margin-bottom: 4px;
+}
+
+.stat-number {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-entregados .stat-number { color: var(--sena-green-btn); }
+.stat-pendientes .stat-number { color: var(--warning-accent); }
+
+/* En Móvil (< 1024px): Mostrar el admin-sidebar */
+@media (max-width: 1023px) {
+    .sidebar.admin-sidebar {
+        display: block !important;
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+        padding: var(--space-16);
+    }
+
+    .admin-sidebar .sidebar-header {
+        margin-bottom: var(--space-12);
+        padding-bottom: var(--space-8);
+    }
+
+    .admin-sidebar .nav-sidebar {
+        display: none;
+    }
+}
+
+/* Escritorio (>= 1024px): Apilado vertical */
+@media (min-width: 1024px) {
+    .stats-container {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .stat-box {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        text-align: left;
+        padding: 16px;
+    }
+
+    .stat-box .stat-label {
+        margin-bottom: 0;
+    }
+}
+
+/* Data Table & Empty State */
+.data-table-container {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-surface);
+    box-shadow: var(--shadow-card);
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    text-align: left;
+}
+
+.data-table th {
+    background-color: var(--bg-canvas);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: var(--space-12) var(--space-16);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.data-table td {
+    padding: var(--space-12) var(--space-16);
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-primary);
+}
+
+.data-table tr:last-child td {
+    border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+    background-color: var(--sena-green-surface);
+}
+
+.empty-state {
+    background-color: var(--bg-surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: var(--space-32) var(--space-16);
+    text-align: center;
+}

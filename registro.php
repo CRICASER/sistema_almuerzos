@@ -1,0 +1,171 @@
+<?php
+session_start();
+require_once 'config/database.php';
+
+// Extraer y limpiar mensajes flash
+$flash_tipo  = $_SESSION['flash_message']['tipo'] ?? null;
+$flash_texto = $_SESSION['flash_message']['texto'] ?? null;
+unset($_SESSION['flash_message']);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $nombre_completo = trim($_POST['nombre'] ?? '');
+    $documento       = trim($_POST['documento'] ?? '');
+    $ficha           = trim($_POST['ficha'] ?? '');
+    $programa        = trim($_POST['programa'] ?? '');
+    $jornada         = trim($_POST['jornada'] ?? 'manana');
+    $password        = trim($_POST['password'] ?? '');
+
+    if (empty($nombre_completo) || empty($documento) || empty($ficha) || empty($programa) || empty($password)) {
+        $_SESSION['flash_message'] = [
+            'tipo'  => 'error',
+            'texto' => 'Por favor completa todos los campos obligatorios.'
+        ];
+        header('Location: registro.php');
+        exit;
+    }
+
+    try {
+        // Verificar si el documento ya existe
+        $stmt_check = $pdo->prepare('SELECT COUNT(*) FROM usuarios WHERE documento = :documento');
+        $stmt_check->execute([':documento' => $documento]);
+        $existe = (int)$stmt_check->fetchColumn();
+
+        if ($existe > 0) {
+            $_SESSION['flash_message'] = [
+                'tipo'  => 'error',
+                'texto' => 'El documento ya está registrado.'
+            ];
+            header('Location: registro.php');
+            exit;
+        }
+
+        // Encriptar contraseña e insertar
+        $password_hash = password_hash($password, PASSWORD_BCRYPT);
+        $stmt_insert = $pdo->prepare('
+            INSERT INTO usuarios (documento, nombre_completo, ficha, programa, jornada, password_hash)
+            VALUES (:documento, :nombre_completo, :ficha, :programa, :jornada, :password_hash)
+        ');
+        $stmt_insert->execute([
+            ':documento'       => $documento,
+            ':nombre_completo' => $nombre_completo,
+            ':ficha'           => $ficha,
+            ':programa'        => $programa,
+            ':jornada'         => $jornada,
+            ':password_hash'   => $password_hash,
+        ]);
+
+        $_SESSION['flash_message'] = [
+            'tipo'  => 'exito',
+            'texto' => 'Registro exitoso. Por favor inicie sesión.'
+        ];
+        header('Location: login.php');
+        exit;
+
+    } catch (PDOException $e) {
+        $_SESSION['flash_message'] = [
+            'tipo'  => 'error',
+            'texto' => 'Error al procesar el registro. Intente nuevamente más tarde.'
+        ];
+        header('Location: registro.php');
+        exit;
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro Aprendiz | SENA</title>
+    <link rel="stylesheet" href="assets/css/estilos.css">
+</head>
+<body class="register-body">
+
+    <!-- Header Superior -->
+    <header class="desktop-header">
+        <div class="logo-container">
+            <strong class="logo-sena">SENA</strong>
+            <div class="logo-divider"></div>
+            <div class="logo-text">
+                <span>BIENESTAR</span>
+                <span>AL APRENDIZ</span>
+            </div>
+        </div>
+        <a href="login.php" class="back-link-top">← Volver al ingreso</a>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="register-main">
+        
+        <div class="register-header">
+            <p class="register-eyebrow">CREACIÓN DE CUENTA</p>
+            <h1 class="form-title">Registro Aprendiz</h1>
+            <p class="form-subtitle">Completa tus datos para acceder a los servicios de bienestar.</p>
+        </div>
+
+        <?php if (isset($flash_texto)): ?>
+            <div class="alert-box-<?= $flash_tipo === 'exito' ? 'success' : 'danger' ?>" style="margin-bottom: 16px;">
+                <p style="margin: 0; font-size: 0.875rem; font-weight: 600;"><?= htmlspecialchars($flash_texto, ENT_QUOTES, 'UTF-8'); ?></p>
+            </div>
+        <?php endif; ?>
+
+        <!-- Formulario en Grid (2 Columnas) -->
+        <form action="registro.php" method="POST" class="form-grid">
+            
+            <div class="input-group">
+                <label for="nombre">NOMBRE COMPLETO</label>
+                <input type="text" id="nombre" name="nombre" placeholder="Ingresa tu nombre completo" required>
+            </div>
+
+            <div class="input-group">
+                <label for="documento">NÚMERO DE DOCUMENTO</label>
+                <input type="text" id="documento" name="documento" placeholder="Ingresa tu número de documento" required>
+            </div>
+
+            <div class="input-group">
+                <label for="ficha">NÚMERO DE FICHA</label>
+                <input type="text" id="ficha" name="ficha" placeholder="Ingresa tu número de ficha" required>
+            </div>
+
+            <div class="input-group">
+                <label for="programa">PROGRAMA DE FORMACIÓN</label>
+                <input type="text" id="programa" name="programa" placeholder="Ingresa tu programa de formación" required>
+            </div>
+
+            <div class="input-group">
+                <label>JORNADA DE FORMACIÓN</label>
+                <div class="segmented-control">
+                    <label class="segment-option">
+                        <input type="radio" name="jornada" value="manana" checked>
+                        <span>MAÑANA</span>
+                    </label>
+                    <label class="segment-option">
+                        <input type="radio" name="jornada" value="tarde">
+                        <span>TARDE</span>
+                    </label>
+                    <label class="segment-option">
+                        <input type="radio" name="jornada" value="noche">
+                        <span>NOCHE</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label for="password">CONTRASEÑA</label>
+                <input type="password" id="password" name="password" placeholder="Crea tu contraseña" required>
+            </div>
+
+            <!-- Botón a lo ancho de las dos columnas -->
+            <button type="submit" class="btn-primary btn-full" style="grid-column: span 2; margin-top: 1rem;">Registrarme Ahora</button>
+
+        </form>
+    </main>
+
+    <!-- Footer Inferior -->
+    <footer class="desktop-footer">
+        <span>SENA / BIENESTAR AL APRENDIZ</span>
+        <span>REGISTRO / 02</span>
+    </footer>
+
+</body>
+</html>

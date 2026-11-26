@@ -1,0 +1,44 @@
+-- ============================================================================
+-- BASE DE DATOS: Sistema de Almuerzos Subsidiados SENA
+-- Servidor: MySQL / MariaDB (XAMPP)
+-- ============================================================================
+
+CREATE DATABASE IF NOT EXISTS `sena_almuerzos` 
+CHARACTER SET utf8mb4 
+COLLATE utf8mb4_unicode_ci;
+
+USE `sena_almuerzos`;
+
+-- ----------------------------------------------------------------------------
+-- 1. TABLA: usuarios
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `usuarios` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `documento` VARCHAR(20) NOT NULL UNIQUE,
+    `nombre_completo` VARCHAR(120) NOT NULL,
+    `ficha` VARCHAR(30) NOT NULL,
+    `programa` VARCHAR(150) NOT NULL,
+    `jornada` ENUM('manana', 'tarde', 'noche') NOT NULL DEFAULT 'manana',
+    `password_hash` VARCHAR(255) NOT NULL,
+    `rol` ENUM('aprendiz', 'administrador', 'cocina') NOT NULL DEFAULT 'aprendiz',
+    `estado` ENUM('activo', 'inactivo') NOT NULL DEFAULT 'activo',
+    `fecha_registro` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 2. TABLA: reservas
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `reservas` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `id_usuario` INT NOT NULL,
+    `fecha` DATE NOT NULL,
+    `estado` ENUM('pendiente', 'pagado', 'entregado', 'liberado') NOT NULL DEFAULT 'pendiente',
+    `codigo_ficha` VARCHAR(20) NOT NULL,
+    `fecha_creacion` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `fk_reservas_usuario` 
+        FOREIGN KEY (`id_usuario`) 
+        REFERENCES `usuarios` (`id`) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE,
+    INDEX `idx_fecha_estado` (`fecha`, `estado`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

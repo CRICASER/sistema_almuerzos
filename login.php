@@ -1,0 +1,188 @@
+<?php
+session_start();
+require_once 'config/database.php';
+
+// Si el usuario ya está autenticado, redirigir según su rol
+if (isset($_SESSION['id_usuario'])) {
+    if (in_array($_SESSION['rol'] ?? '', ['administrador', 'cocina'])) {
+        header('Location: admin_panel.php');
+    } else {
+        header('Location: index.php');
+    }
+    exit;
+}
+
+// Extraer y limpiar mensajes flash
+$flash_tipo  = $_SESSION['flash_message']['tipo'] ?? null;
+$flash_texto = $_SESSION['flash_message']['texto'] ?? null;
+unset($_SESSION['flash_message']);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $documento = trim($_POST['documento'] ?? '');
+    $password  = trim($_POST['password'] ?? '');
+
+    if (empty($documento) || empty($password)) {
+        $_SESSION['flash_message'] = [
+            'tipo'  => 'error',
+            'texto' => 'Por favor ingresa tu documento y contraseña.'
+        ];
+        header('Location: login.php');
+        exit;
+    }
+
+    try {
+        $stmt = $pdo->prepare('SELECT * FROM usuarios WHERE documento = :documento AND estado = "activo" LIMIT 1');
+        $stmt->execute([':documento' => $documento]);
+        $usuario = $stmt->fetch();
+
+        if ($usuario && password_verify($password, $usuario['password_hash'])) {
+            session_regenerate_id(true);
+            $_SESSION['id_usuario']     = $usuario['id'];
+            $_SESSION['usuario_nombre'] = $usuario['nombre_completo'];
+            $_SESSION['documento']      = $usuario['documento'];
+            $_SESSION['rol']            = $usuario['rol'];
+            
+            // Verificamos si ya tiene reserva activa hoy
+            $fecha_hoy = date('Y-m-d');
+            $stmt_reserva = $pdo->prepare('SELECT id, codigo_ficha FROM reservas WHERE id_usuario = :id_usuario AND fecha = :fecha AND estado != "liberado" LIMIT 1');
+            $stmt_reserva->execute([
+                ':id_usuario' => $usuario['id'],
+                ':fecha'      => $fecha_hoy
+            ]);
+            $reserva_activa = $stmt_reserva->fetch();
+            $_SESSION['tiene_ficha'] = $reserva_activa ? true : false;
+            if ($reserva_activa) {
+                $_SESSION['codigo_ficha'] = $reserva_activa['codigo_ficha'];
+                $_SESSION['id_reserva']   = $reserva_activa['id'];
+            }
+
+            if (in_array($_SESSION['rol'], ['administrador', 'cocina'])) {
+                header('Location: admin_panel.php');
+            } else {
+                header('Location: index.php');
+            }
+            exit;
+        } else {
+            $_SESSION['flash_message'] = [
+                'tipo'  => 'error',
+                'texto' => 'Documento o contraseña incorrectos.'
+            ];
+            header('Location: login.php');
+            exit;
+        }
+    } catch (PDOException $e) {
+        $_SESSION['flash_message'] = [
+            'tipo'  => 'error',
+            'texto' => 'Ocurrió un error en el servidor al intentar iniciar sesión.'
+        ];
+        header('Location: login.php');
+        exit;
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ingreso Aprendiz | SENA</title>
+    <!-- El CSS va AQUÍ, dentro del head, y solo una vez -->
+    <link rel="stylesheet" href="assets/css/estilos.css">
+    <script type="speculationrules">
+    {
+      "prerender": [{
+        "source": "list",
+        "urls": ["registro.php", "restablecer.php"]
+      }]
+    }
+    </script>
+</head>
+<body class="login-body">
+
+    <div class="split-layout">
+        
+        <!-- COLUMNA IZQUIERDA: Branding -->
+        <div class="brand-panel">
+            <header class="brand-header">
+                <div class="logo-container">
+                    <strong class="logo-sena">SENA</strong>
+                    <div class="logo-divider"></div>
+                    <div class="logo-text">
+                        <span>BIENESTAR</span>
+                        <span>AL APRENDIZ</span>
+                    </div>
+                </div>
+            </header>
+
+            <aside class="brand-content">
+                <p class="brand-eyebrow">BIENESTAR / APOYO ALIMENTARIO</p>
+                <h1 class="brand-title">Almuerzos<br>Subsidiados ·<br>$2.000 COP</h1>
+                <span class="brand-tag">RESERVA DIGITAL SIN FILAS</span>
+            </aside>
+
+            <!-- Tarjeta de la Cuchara -->
+            <div class="brand-reminder-card">
+                <img src="assets/img/cuchara.png" alt="Ilustración cuchara" class="reminder-graphic">
+                <div class="reminder-info">
+                    <p class="reminder-eyebrow">RECORDATORIO</p>
+                    <h3>No olvides<br>tu cuchara.</h3>
+                    <p class="reminder-small">RECORDATORIO · TRAE TU<br>CUCHARA AL COMEDOR</p>
+                </div>
+            </div>
+
+            <footer class="brand-footer">
+                <span>SENA / BIENESTAR AL APRENDIZ</span>
+                <span>01 - 62</span>
+            </footer>
+        </div>
+
+        <!-- COLUMNA DERECHA: Formulario -->
+        <div class="form-panel">
+            <header class="form-top-nav">
+                <span>PORTAL DE SERVICIOS / APRENDICES</span>
+            </header>
+
+            <main class="form-content-wrapper">
+                <div class="form-inner">
+                    <h1 class="form-title">Ingreso Aprendiz</h1>
+                    <p class="form-subtitle">Tu bienestar empieza aquí.</p>
+
+                    <?php if (isset($flash_texto)): ?>
+                        <div class="alert-box-<?= $flash_tipo === 'exito' ? 'success' : 'danger' ?>" style="margin-bottom: 16px;">
+                            <p style="margin: 0; font-size: 0.875rem; font-weight: 600;"><?= htmlspecialchars($flash_texto, ENT_QUOTES, 'UTF-8'); ?></p>
+                        </div>
+                    <?php endif; ?>
+
+                    <form action="login.php" method="POST" class="form-desktop">
+                        <div class="input-group">
+                            <label for="documento">NÚMERO DE DOCUMENTO</label>
+                            <input type="text" id="documento" name="documento" placeholder="Ingresa tu número de documento" required>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="password">CONTRASEÑA SOFÍA PLUS</label>
+                            <input type="password" id="password" name="password" placeholder="Ingresa tu contraseña" required>
+                        </div>
+
+                        <div class="forgot-password-row">
+                            <a href="restablecer.php" class="forgot-link">¿Olvidaste tu contraseña?</a>
+                        </div>
+
+                        <button type="submit" class="btn-primary btn-full">Ingresar al Sistema</button>
+                    </form>
+
+                    <div class="register-row">
+                        <p>¿No tienes cuenta? <a href="registro.php">Regístrate aquí</a></p>
+                    </div>
+                </div>
+            </main>
+
+            <footer class="form-footer">
+                <span>ACCESO CON CREDENCIALES SOFÍA PLUS</span>
+            </footer>
+        </div>
+
+    </div>
+
+</body>
+</html>
