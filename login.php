@@ -40,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($usuario && password_verify($password, $usuario['password_hash'])) {
             session_regenerate_id(true);
+            csrf_regenerar_token(); // Renueva el token CSRF para el nuevo estado autenticado
 
             // Rehash automático si el algoritmo o costo ha cambiado
             if (password_needs_rehash($usuario['password_hash'], PASSWORD_DEFAULT)) {

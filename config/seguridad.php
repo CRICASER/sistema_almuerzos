@@ -36,40 +36,43 @@ function iniciar_sesion_segura(): void {
     $ahora = time();
     $timeout_inactividad = 30 * 60; // 30 minutos de inactividad
 
-    // 1. Control de Timeout por Inactividad
-    if (isset($_SESSION['ultimo_acceso']) && ($ahora - $_SESSION['ultimo_acceso'] > $timeout_inactividad)) {
-        // Sesión expirada por inactividad
-        $_SESSION = [];
-        if (ini_get("session.use_cookies")) {
-            $params = session_get_cookie_params();
-            setcookie(
-                session_name(),
-                '',
-                time() - 42000,
-                $params["path"],
-                $params["domain"],
-                $params["secure"],
-                $params["httponly"]
-            );
+    // 1. Control de Timeout por Inactividad (SOLO si el usuario está autenticado)
+    // Evita falsos "sesión expirada" o bucles de redirección en páginas públicas como login o registro
+    if (isset($_SESSION['id_usuario'])) {
+        if (isset($_SESSION['ultimo_acceso']) && ($ahora - $_SESSION['ultimo_acceso'] > $timeout_inactividad)) {
+            // Sesión expirada por inactividad
+            $_SESSION = [];
+            if (ini_get("session.use_cookies")) {
+                $params = session_get_cookie_params();
+                setcookie(
+                    session_name(),
+                    '',
+                    time() - 42000,
+                    $params["path"],
+                    $params["domain"],
+                    $params["secure"],
+                    $params["httponly"]
+                );
+            }
+            session_destroy();
+            session_start();
+            $_SESSION['flash_message'] = [
+                'tipo'  => 'warning',
+                'texto' => 'Tu sesión ha expirado por inactividad. Por favor, ingresa nuevamente.'
+            ];
+            header('Location: login.php');
+            exit;
         }
-        session_destroy();
-        session_start();
-        $_SESSION['flash_message'] = [
-            'tipo'  => 'warning',
-            'texto' => 'Tu sesión ha expirado por inactividad. Por favor, ingresa nuevamente.'
-        ];
-        header('Location: login.php');
-        exit;
-    }
-    $_SESSION['ultimo_acceso'] = $ahora;
+        $_SESSION['ultimo_acceso'] = $ahora;
 
-    // 2. Regeneración Periódica del ID de Sesión (cada 15 minutos en actividad)
-    $intervalo_rotacion = 15 * 60;
-    if (!isset($_SESSION['creada_en'])) {
-        $_SESSION['creada_en'] = $ahora;
-    } elseif ($ahora - $_SESSION['creada_en'] > $intervalo_rotacion) {
-        session_regenerate_id(true);
-        $_SESSION['creada_en'] = $ahora;
+        // 2. Regeneración Periódica del ID de Sesión (cada 15 minutos en actividad autenticada)
+        $intervalo_rotacion = 15 * 60;
+        if (!isset($_SESSION['creada_en'])) {
+            $_SESSION['creada_en'] = $ahora;
+        } elseif ($ahora - $_SESSION['creada_en'] > $intervalo_rotacion) {
+            session_regenerate_id(true);
+            $_SESSION['creada_en'] = $ahora;
+        }
     }
 }
 
@@ -83,6 +86,18 @@ function csrf_token(): string {
     if (empty($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
+    return $_SESSION['csrf_token'];
+}
+
+/**
+ * Regenera y renueva el token CSRF (llamado obligatoriamente tras login y logout).
+ * Elimina la posibilidad de Session Fixation de token o reuso de token pre-autenticación.
+ */
+function csrf_regenerar_token(): string {
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        iniciar_sesion_segura();
+    }
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     return $_SESSION['csrf_token'];
 }
 
@@ -144,7 +159,6 @@ function csrf_rechazar(): void {
         'tipo'  => 'error',
         'texto' => 'Solicitud no autorizada o sesión caducada. Por favor, intenta de nuevo.'
     ];
-    // Redirigir al origen o a login
     $destino = !empty($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'login.php';
     header("Location: {$destino}");
     exit;
