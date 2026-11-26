@@ -2,6 +2,7 @@
 require_once 'config/seguridad.php';
 iniciar_sesion_segura();
 require_once 'config/database.php';
+require_once 'config/reservas.php';
 
 // Si alguien intenta entrar directo a index.php sin loguearse, lo devolvemos al login
 if (!isset($_SESSION['usuario_nombre']) || !isset($_SESSION['id_usuario'])) {
@@ -11,6 +12,9 @@ if (!isset($_SESSION['usuario_nombre']) || !isset($_SESSION['id_usuario'])) {
 
 $id_usuario     = (int)$_SESSION['id_usuario'];
 $nombre_usuario = $_SESSION['usuario_nombre'];
+
+// Expiración perezosa: libera las fichas pendientes que superaron el límite de tiempo
+liberar_reservas_vencidas($pdo);
 
 // Extraer y limpiar mensajes flash
 $flash_tipo  = $_SESSION['flash_message']['tipo'] ?? null;

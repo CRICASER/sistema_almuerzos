@@ -2,6 +2,7 @@
 require_once 'config/seguridad.php';
 iniciar_sesion_segura();
 require_once 'config/database.php';
+require_once 'config/reservas.php';
 
 // 1. Control de Rol: solo administradores o personal de cocina
 if (!isset($_SESSION['id_usuario']) || !in_array($_SESSION['rol'] ?? '', ['administrador', 'cocina'])) {
@@ -10,6 +11,9 @@ if (!isset($_SESSION['id_usuario']) || !in_array($_SESSION['rol'] ?? '', ['admin
 }
 
 $fecha_hoy = date('Y-m-d');
+
+// Expiración perezosa: libera fichas vencidas al entrar al panel
+liberar_reservas_vencidas($pdo);
 $aprendiz_validado = null;
 
 // 2. Manejo de Formularios POST

@@ -2,6 +2,7 @@
 require_once 'config/seguridad.php';
 iniciar_sesion_segura();
 require_once 'config/database.php';
+require_once 'config/reservas.php';
 
 // Bypass de simulación exclusivo para tests de concurrencia automatizados
 $es_modo_test = (isset($_GET['test']) && $_GET['test'] === 'true');
@@ -36,6 +37,10 @@ while ($intento < $max_reintentos) {
     $intento++;
     try {
         $pdo->beginTransaction();
+
+        // 0. Liberar fichas vencidas DENTRO de la transacción (antes de verificar cupos)
+        //    Garantiza que los cupos liberados por timeout estén disponibles al instante.
+        liberar_reservas_vencidas($pdo);
 
         // 1. Bloquear y verificar si el usuario ya tiene una reserva activa hoy
         $stmt_user = $pdo->prepare("
