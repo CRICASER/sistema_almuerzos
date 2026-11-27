@@ -20,5 +20,9 @@ return [
         'cupo_maximo_diario'     => 100,
         'pago_nequi_simulado'    => true,
         'entorno'                => 'local', // 'local' o 'produccion'
-    ]
+    ],
+    // Clave secreta para firmar los tokens QR (HMAC-SHA256).
+    // Genera la tuya con:  php -r "echo bin2hex(random_bytes(32));"
+    // Debe tener 64+ caracteres hexadecimales y NUNCA subirse al repositorio.
+    'qr_secret' => 'REEMPLAZA_ESTO_POR_64_CARACTERES_HEX_GENERADOS_ALEATORIAMENTE_0000',
 ];

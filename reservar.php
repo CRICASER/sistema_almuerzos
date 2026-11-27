@@ -4,6 +4,7 @@ iniciar_sesion_segura();
 require_once 'config/database.php';
 require_once 'config/reservas.php';
 require_once 'config/auditoria.php';
+require_once 'config/qr.php';
 
 // Bypass de simulación exclusivo para tests de concurrencia automatizados
 $es_modo_test = (isset($_GET['test']) && $_GET['test'] === 'true');
@@ -30,6 +31,32 @@ if ($es_modo_test) {
 
 $id_usuario = (int)$_SESSION['id_usuario'];
 $fecha_hoy  = date('Y-m-d');
+
+// ---------------------------------------------------------------------------
+// Token QR criptográfico de la ficha
+// ---------------------------------------------------------------------------
+// Se genera UNA sola vez por petición: 32 bytes aleatorios (64 hex), firmados
+// con HMAC-SHA256. Al cliente viaja "token.firma"; en la BD solo el hash.
+// Si la clave secreta no está configurada, se aborta con un mensaje claro.
+try {
+    $qr_token   = qr_generar_token();
+    $qr_hash    = qr_hash_token($qr_token);
+    $qr_valor   = qr_construir_valor($qr_token);
+} catch (RuntimeException $e) {
+    error_log('[RESERVA QR ERROR] ' . $e->getMessage());
+    if ($es_modo_test) {
+        http_response_code(500);
+        header('Content-Type: application/json');
+        echo json_encode(['error' => 'Firma QR no configurada']);
+        exit;
+    }
+    $_SESSION['flash_message'] = [
+        'tipo'  => 'error',
+        'texto' => 'El servicio de fichas digitales no está disponible en este momento. Contacta a Bienestar al Aprendiz.'
+    ];
+    header('Location: index.php');
+    exit;
+}
 
 $max_reintentos = 3;
 $intento = 0;
@@ -121,13 +148,14 @@ while ($intento < $max_reintentos) {
         $codigo_ficha = '#' . str_pad($nuevo_consecutivo, 3, '0', STR_PAD_LEFT);
 
         $stmt_insert = $pdo->prepare("
-            INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha) 
-            VALUES (:id_usuario, :fecha, 'pendiente', :codigo_ficha)
+            INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha, qr_token_hash) 
+            VALUES (:id_usuario, :fecha, 'pendiente', :codigo_ficha, :qr_token_hash)
         ");
         $stmt_insert->execute([
-            ':id_usuario'   => $id_usuario,
-            ':fecha'        => $fecha_hoy,
-            ':codigo_ficha' => $codigo_ficha
+            ':id_usuario'    => $id_usuario,
+            ':fecha'         => $fecha_hoy,
+            ':codigo_ficha'  => $codigo_ficha,
+            ':qr_token_hash' => $qr_hash
         ]);
         $id_reserva = (int)$pdo->lastInsertId();
 
@@ -149,6 +177,9 @@ while ($intento < $max_reintentos) {
         $_SESSION['tiene_ficha']  = true;
         $_SESSION['id_reserva']   = $id_reserva;
         $_SESSION['codigo_ficha'] = $codigo_ficha;
+        // Valor firmado que se codifica en el QR (solo vive en la sesión)
+        $_SESSION['qr_token']     = $qr_valor;
+        $_SESSION['qr_reserva_id'] = $id_reserva;
 
         // Auditoría: reserva creada (después del commit para no alterar la transacción)
         registrar_auditoria(
@@ -164,7 +195,8 @@ while ($intento < $max_reintentos) {
                 'success'      => true,
                 'codigo_ficha' => $codigo_ficha,
                 'id_reserva'   => $id_reserva,
-                'consecutivo'  => $nuevo_consecutivo
+                'consecutivo'  => $nuevo_consecutivo,
+                'qr_valor'     => $qr_valor
             ]);
             exit;
         }

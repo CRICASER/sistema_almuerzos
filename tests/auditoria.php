@@ -165,9 +165,9 @@ $pdo->prepare("DELETE FROM reservas WHERE id_usuario IN (:a, :b) AND fecha = :f"
     ->execute([':a' => $uid_test, ':b' => $uid_ajeno, ':f' => $fecha_hoy]);
 
 $pdo->prepare("
-    INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha)
-    VALUES (:uid, :fecha, 'pendiente', '#X01')
-")->execute([':uid' => $uid_ajeno, ':fecha' => $fecha_hoy]);
+    INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha, qr_token_hash)
+    VALUES (:uid, :fecha, 'pendiente', '#X01', :hash)
+")->execute([':uid' => $uid_ajeno, ':fecha' => $fecha_hoy, ':hash' => hash('sha256', 'test-x01-' . $uid_ajeno)]);
 $id_reserva_ajena = (int) $pdo->lastInsertId();
 
 // Simular el UPDATE blindado: la condición incluye id_usuario = :id_usuario
@@ -198,11 +198,12 @@ $pdo->prepare("DELETE FROM reservas WHERE id_usuario = :uid AND fecha = :f")
 
 // Reserva creada hace 31 minutos -> ya venció
 $pdo->prepare("
-    INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha, fecha_creacion)
-    VALUES (:uid, :fecha, 'pendiente', '#X02', :fc)
+    INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha, qr_token_hash, fecha_creacion)
+    VALUES (:uid, :fecha, 'pendiente', '#X02', :hash, :fc)
 ")->execute([
     ':uid'   => $uid_test,
     ':fecha' => $fecha_hoy,
+    ':hash'  => hash('sha256', 'test-x02-' . $uid_test),
     ':fc'    => date('Y-m-d H:i:s', strtotime('-31 minutes')),
 ]);
 $id_vencida = (int) $pdo->lastInsertId();

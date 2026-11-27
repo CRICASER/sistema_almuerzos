@@ -3,6 +3,7 @@ require_once 'config/seguridad.php';
 iniciar_sesion_segura();
 require_once 'config/database.php';
 require_once 'config/reservas.php';
+require_once 'config/qr_generator.php';
 
 // Si alguien intenta entrar directo a index.php sin loguearse, lo devolvemos al login
 if (!isset($_SESSION['usuario_nombre']) || !isset($_SESSION['id_usuario'])) {
@@ -26,6 +27,8 @@ $cupos_disponibles = 100;
 $tiene_ficha = false;
 $codigo_ficha = null;
 $estado_reserva = null;
+$qr_valor = null;
+$qr_data_uri = null;
 $user_doc = $_SESSION['documento'] ?? '';
 $user_jornada = 'MAÑANA';
 
@@ -48,10 +51,19 @@ try {
         $_SESSION['tiene_ficha']  = true;
         $_SESSION['id_reserva']   = $reserva['id'];
         $_SESSION['codigo_ficha'] = $codigo_ficha;
+
+        // El token firmado solo existe en la sesión donde se creó la ficha.
+        // Si la sesión se perdió (logout, otro dispositivo), no se puede
+        // reconstruir desde la BD: solo se guarda su hash. En ese caso el
+        // aprendiz presenta el código de ficha (contingencia).
+        if (!empty($_SESSION['qr_token'])
+            && (int) ($_SESSION['qr_reserva_id'] ?? 0) === (int) $reserva['id']) {
+            $qr_valor = $_SESSION['qr_token'];
+        }
     } else {
         $tiene_ficha = false;
         $_SESSION['tiene_ficha'] = false;
-        unset($_SESSION['id_reserva'], $_SESSION['codigo_ficha']);
+        unset($_SESSION['id_reserva'], $_SESSION['codigo_ficha'], $_SESSION['qr_token'], $_SESSION['qr_reserva_id']);
     }
 
     // 3. Traer datos complementarios del usuario
@@ -67,6 +79,30 @@ try {
 } catch (PDOException $e) {
     $cupos_disponibles = 0;
 }
+
+// Generar el QR como PNG en Base64 (sin APIs externas ni GD).
+// Solo mientras la ficha sea válida y el token viva en esta sesión.
+if ($tiene_ficha && !empty($qr_valor) && in_array($estado_reserva, ['pendiente', 'pagado'], true)) {
+    try {
+        $qr_data_uri = qr_data_uri($qr_valor, 6, 4);
+    } catch (Throwable $e) {
+        error_log('[QR GENERATION ERROR] ' . $e->getMessage());
+        $qr_data_uri = null;
+    }
+}
+
+// Etiquetas legibles del estado de la ficha
+$estado_etiqueta = match ($estado_reserva) {
+    'pagado'    => 'PAGADO',
+    'entregado' => 'ENTREGADO',
+    default     => 'PENDIENTE DE PAGO',
+};
+
+$qr_validez_texto = match ($estado_reserva) {
+    'pagado'    => 'PAGO VERIFICADO',
+    'entregado' => 'FICHA ENTREGADA',
+    default     => 'PAGO PENDIENTE',
+};
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -156,7 +192,7 @@ try {
                     <div class="ticket-top">
                         <div class="ticket-header">
                             <span class="ticket-brand">SENA / ALIMENTACIÓN</span>
-                            <span class="ticket-warning"><?= $estado_reserva === 'pagado' ? 'PAGADO' : 'PENDIENTE DE PAGO' ?></span>
+                            <span class="ticket-warning ticket-warning--<?= htmlspecialchars($estado_reserva ?? 'pendiente', ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($estado_etiqueta, ENT_QUOTES, 'UTF-8') ?></span>
                         </div>
                         <h3 class="ticket-title">FICHA <?= htmlspecialchars($codigo_ficha ?? '#000', ENT_QUOTES, 'UTF-8') ?></h3>
                         <div class="ticket-info-row">
@@ -172,16 +208,30 @@ try {
                         </div>
                         <div class="ticket-qr-section">
                             <div class="qr-container">
-                                <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=Ficha<?= urlencode(str_replace('#', '', $codigo_ficha ?? '')) ?>" alt="Código QR">
+                                <?php if ($qr_data_uri): ?>
+                                    <img src="<?= $qr_data_uri ?>" alt="Código QR de la ficha <?= htmlspecialchars($codigo_ficha ?? '', ENT_QUOTES, 'UTF-8') ?>" width="132" height="132">
+                                <?php elseif ($estado_reserva === 'entregado'): ?>
+                                    <div class="qr-placeholder">✓<span>ENTREGADO</span></div>
+                                <?php else: ?>
+                                    <div class="qr-placeholder">#<span><?= htmlspecialchars(str_replace('#', '', $codigo_ficha ?? ''), ENT_QUOTES, 'UTF-8') ?></span></div>
+                                <?php endif; ?>
                             </div>
                             <div class="qr-instructions">
-                                <p>PRESENTA TU QR<br>EN CAFETERÍA</p>
-                                <p class="qr-validity"><?= $estado_reserva === 'pagado' ? 'PAGO VERIFICADO' : 'PAGO PENDIENTE' ?></p>
+                                <?php if ($qr_data_uri): ?>
+                                    <p>PRESENTA TU QR<br>EN CAFETERÍA</p>
+                                    <p class="qr-validity"><?= htmlspecialchars($qr_validez_texto, ENT_QUOTES, 'UTF-8') ?></p>
+                                <?php elseif ($estado_reserva === 'entregado'): ?>
+                                    <p>ALMUERZO<br>YA ENTREGADO</p>
+                                    <p class="qr-validity">FICHA CANJEADA</p>
+                                <?php else: ?>
+                                    <p>QR NO DISPONIBLE<br>EN ESTA SESIÓN</p>
+                                    <p class="qr-validity">USA TU CÓDIGO <?= htmlspecialchars($codigo_ficha ?? '', ENT_QUOTES, 'UTF-8') ?></p>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
                 </div>
-                <p class="ticket-disclaimer">RESERVA OFICIAL DE BIENESTAR AL APRENDIZ.</p>
+                <p class="ticket-disclaimer">RESERVA OFICIAL DE BIENESTAR AL APRENDIZ · QR FIRMADO DIGITALMENTE.</p>
 
             <?php else: ?>
                 

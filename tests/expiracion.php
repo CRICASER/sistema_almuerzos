@@ -88,15 +88,15 @@ $limite_vencida = date('Y-m-d H:i:s', strtotime('-31 minutes'));
 $limite_vigente = date('Y-m-d H:i:s', strtotime('-10 minutes'));
 
 $pdo->prepare("
-    INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha, fecha_creacion)
-    VALUES (:uid, :fecha, 'pendiente', '#T01', :fc)
-")->execute([':uid' => 99001, ':fecha' => $fecha_hoy, ':fc' => $limite_vencida]);
+    INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha, qr_token_hash, fecha_creacion)
+    VALUES (:uid, :fecha, 'pendiente', '#T01', :hash, :fc)
+")->execute([':uid' => 99001, ':fecha' => $fecha_hoy, ':hash' => hash('sha256', 'test-t01-99001'), ':fc' => $limite_vencida]);
 $id_A = (int) $pdo->lastInsertId();
 
 $pdo->prepare("
-    INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha, fecha_creacion)
-    VALUES (:uid, :fecha, 'pendiente', '#T02', :fc)
-")->execute([':uid' => 99002, ':fecha' => $fecha_hoy, ':fc' => $limite_vigente]);
+    INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha, qr_token_hash, fecha_creacion)
+    VALUES (:uid, :fecha, 'pendiente', '#T02', :hash, :fc)
+")->execute([':uid' => 99002, ':fecha' => $fecha_hoy, ':hash' => hash('sha256', 'test-t02-99002'), ':fc' => $limite_vigente]);
 $id_B = (int) $pdo->lastInsertId();
 
 echo "Reserva A (vencida, id={$id_A}, fc={$limite_vencida}) insertada.\n";

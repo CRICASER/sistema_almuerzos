@@ -34,11 +34,13 @@ CREATE TABLE IF NOT EXISTS `reservas` (
     `fecha` DATE NOT NULL,
     `estado` ENUM('pendiente', 'pagado', 'entregado', 'liberado') NOT NULL DEFAULT 'pendiente',
     `codigo_ficha` VARCHAR(20) NOT NULL,
+    `qr_token_hash` VARCHAR(64) NOT NULL,
     `fecha_creacion` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT `fk_reservas_usuario` 
         FOREIGN KEY (`id_usuario`) 
         REFERENCES `usuarios` (`id`) 
         ON DELETE CASCADE 
         ON UPDATE CASCADE,
+    UNIQUE KEY `uq_reservas_qr_token_hash` (`qr_token_hash`),
     INDEX `idx_fecha_estado` (`fecha`, `estado`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
