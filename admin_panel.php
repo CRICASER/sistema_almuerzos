@@ -547,7 +547,7 @@ try {
 </head>
 <body>
 
-    <div class="app-container">
+    <div class="app-container admin-panel">
 
         <!-- Header Institucional -->
         <header class="app-header">
@@ -608,7 +608,7 @@ try {
 
             <div class="greeting-section">
                 <p class="date-text">MÓDULO DE ATENCIÓN</p>
-                <h1 style="font-size: 1.75rem;">Validación de Fichas</h1>
+                <h1>Validación de Fichas</h1>
                 <p class="subtitle">Verifica el código de reserva presentado por el aprendiz antes de despachar el almuerzo.</p>
             </div>
 
@@ -638,7 +638,7 @@ try {
             <?php endif; ?>
 
             <!-- Formulario de Validación de Ficha -->
-            <form action="admin_panel.php" method="POST" class="scan-form" style="margin-bottom: var(--space-24);">
+            <form action="admin_panel.php" method="POST" class="scan-form">
                 <?= csrf_field() ?>
 
                 <!-- Campo principal: QR firmado -->
@@ -776,11 +776,9 @@ try {
             </form>
 
             <!-- Historial de Fichas Validadas Hoy -->
-            <section class="history-section" style="margin-top: var(--space-24);">
+            <section class="history-section">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
-                    <h3 style="font-size: 1.125rem; font-weight: 800; color: var(--text-primary);">
-                        Fichas de Hoy
-                    </h3>
+                    <h3>Fichas de Hoy</h3>
                     <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
                         Entregados: <?= $total_entregados ?>
                     </span>
@@ -788,7 +786,7 @@ try {
 
                 <?php if (empty($historial)): ?>
                     <!-- Empty State (distingue "sin datos" de "sin resultados") -->
-                    <div class="empty-state">
+                    <div class="empty-state empty-state--vacio">
                         <?php if ($hay_filtro): ?>
                             <p style="font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); margin: 0 0 var(--space-8);">
                                 No se encontraron resultados para la búsqueda
@@ -798,9 +796,11 @@ try {
                                 <a href="admin_panel.php" style="color: var(--sena-green-dark); font-weight: 700;">Limpiar filtro</a>
                             </p>
                         <?php else: ?>
-                            <p style="font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); margin: 0;">
-                                Aún no hay fichas registradas el día de hoy
-                            </p>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true" style="width: 48px; height: 48px; color: #CBD5E1; margin: 0 auto 16px auto; display: block;">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <p class="empty-state__title">No hay fichas registradas</p>
+                            <p class="empty-state__text">Las validaciones del día aparecerán aquí.</p>
                         <?php endif; ?>
                     </div>
                 <?php else: ?>
@@ -863,11 +863,9 @@ try {
             </section>
 
             <!-- Auditoría: Últimos Movimientos del Sistema -->
-            <section class="history-section" style="margin-top: var(--space-32);">
+            <section class="history-section">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
-                    <h3 style="font-size: 1.125rem; font-weight: 800; color: var(--text-primary);">
-                        Últimos Movimientos
-                    </h3>
+                    <h3>Últimos Movimientos</h3>
                     <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
                         Registro de auditoría
                     </span>
@@ -875,7 +873,7 @@ try {
 
                 <?php if (empty($movimientos)): ?>
                     <!-- Empty State (distingue "sin datos" de "sin resultados") -->
-                    <div class="empty-state">
+                    <div class="empty-state empty-state--vacio">
                         <?php if ($hay_filtro): ?>
                             <p style="font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); margin: 0 0 var(--space-8);">
                                 No se encontraron resultados para la búsqueda
@@ -885,9 +883,11 @@ try {
                                 <a href="admin_panel.php" style="color: var(--sena-green-dark); font-weight: 700;">Limpiar filtro</a>
                             </p>
                         <?php else: ?>
-                            <p style="font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); margin: 0;">
-                                Aún no hay movimientos registrados en el sistema
-                            </p>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true" style="width: 48px; height: 48px; color: #CBD5E1; margin: 0 auto 16px auto; display: block;">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <p class="empty-state__title">No hay movimientos registrados</p>
+                            <p class="empty-state__text">La actividad del sistema aparecerá aquí.</p>
                         <?php endif; ?>
                     </div>
                 <?php else: ?>
