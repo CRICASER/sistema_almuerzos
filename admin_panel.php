@@ -106,6 +106,88 @@ function admin_etiqueta_movimiento(string $accion): array
 }
 
 
+/**
+ * Limpia el término de búsqueda que llega por GET.
+ *
+ * - Recorta espacios y limita a 80 caracteres (protege el LIKE y el input).
+ * - Descarta caracteres de control (saltos de línea, tabs) que romperían el
+ *   atributo value y el propio patrón de búsqueda.
+ * - Devuelve '' si la cadena no es UTF-8 válido: nunca se busca basura binaria.
+ */
+function admin_texto_busqueda(string $valor): string
+{
+    if (!mb_check_encoding($valor, 'UTF-8')) {
+        return '';
+    }
+
+    $valor = trim($valor);
+    $valor = mb_substr($valor, 0, 80, 'UTF-8');
+
+    return (string) preg_replace('/[\x00-\x1F\x7F]/', '', $valor);
+}
+
+/**
+ * Escapa los comodines de LIKE para que el usuario busque TEXTO LITERAL.
+ *
+ * En MySQL solo '%' y '_' son comodines; '*' es un carácter normal y se
+ * conserva tal cual (buscar "*" encuentra el asterisco literal). El carácter
+ * de escape es '!' y las consultas declaran ESCAPE '!', de modo que el
+ * patrón no depende de sql_mode (NO_BACKSLASH_ESCAPES).
+ */
+function admin_escapar_like(string $valor): string
+{
+    // El orden importa: primero se duplica el propio carácter de escape.
+    return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $valor);
+}
+
+/**
+ * Lee de la URL un número de página validado (entero >= 1, por defecto 1).
+ *
+ * filter_input devuelve null si el parámetro no existe y false si no pasa el
+ * filtro; en ambos casos se trabaja sobre la primera página.
+ */
+function admin_pagina_solicitada(string $parametro): int
+{
+    $valor = filter_input(INPUT_GET, $parametro, FILTER_VALIDATE_INT, [
+        'options' => [
+            'default'   => 1,
+            'min_range' => 1,
+        ],
+    ]);
+
+    return ($valor === null || $valor === false) ? 1 : (int) $valor;
+}
+
+/**
+ * Construye la URL del listado conservando los filtros y la paginación
+ * actuales (buscar, pagina, pagina_aud). Solo se sobrescriben las claves
+ * recibidas en $cambios, de ahí que se use http_build_query().
+ */
+function admin_url_listado(array $cambios = []): string
+{
+    $parametros = $_GET;
+
+    foreach ($cambios as $clave => $valor) {
+        if ($valor === null) {
+            unset($parametros[$clave]);
+        } else {
+            $parametros[$clave] = $valor;
+        }
+    }
+
+    // Descarta claves no escalares o vacías (p. ej. buscar[]=x) para no
+    // generar URLs extrañas ni avisos de conversión.
+    foreach ($parametros as $clave => $valor) {
+        if (!is_scalar($valor) || (string) $valor === '') {
+            unset($parametros[$clave]);
+        }
+    }
+
+    $cadena = http_build_query($parametros);
+
+    return 'admin_panel.php' . ($cadena !== '' ? '?' . $cadena : '');
+}
+
 // Expiración perezosa: libera fichas vencidas al entrar al panel
 liberar_reservas_vencidas($pdo);
 $aprendiz_validado = null;
@@ -278,7 +360,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $flash = $_SESSION['flash'] ?? $_SESSION['flash_message'] ?? null;
 unset($_SESSION['flash'], $_SESSION['flash_message']);
 
-// 4. Calcular Estadísticas para el Sidebar
+// 4. Filtros de búsqueda y parámetros de paginación
+//
+// Un único campo "buscar" alimenta los dos listados (fichas de hoy y
+// auditoría). El término se limpia y sus comodines de LIKE se escapan para
+// que el usuario busque texto literal, no patrones.
+// Si llega como array (?buscar[]=x) se ignora: nunca se busca con basura.
+$buscar_crudo    = is_string($_GET['buscar'] ?? null) ? $_GET['buscar'] : '';
+$buscar_texto    = admin_texto_busqueda($buscar_crudo);
+$hay_filtro      = ($buscar_texto !== '');
+$patron_busqueda = '%' . admin_escapar_like($buscar_texto) . '%';
+
+// 20 registros por página en cada listado.
+$por_pagina = 20;
+
+// Paginación de "Fichas de Hoy" (se acota al total real más abajo).
+$pagina          = admin_pagina_solicitada('pagina');
+$total_registros = 0;
+$total_paginas   = 1;
+$offset          = 0;
+
+// Paginación de "Últimos Movimientos" (tabla auditoría, misma vista).
+$pagina_aud        = admin_pagina_solicitada('pagina_aud');
+$total_auditoria   = 0;
+$total_paginas_aud = 1;
+$offset_aud        = 0;
+
+$historial   = [];
+$movimientos = [];
+
+// Filtros dinámicos. Cada columna usa un placeholder propio (:buscar1..3)
+// porque con ATTR_EMULATE_PREPARES desactivado no se puede repetir el mismo
+// parámetro nombrado en una consulta: MySQL respondería SQLSTATE[HY093].
+// ESCAPE '!' fija el carácter de escape de forma explícita, así el patrón no
+// depende de sql_mode (NO_BACKSLASH_ESCAPES).
+$filtro_fichas = $hay_filtro ? "
+            AND (
+                r.codigo_ficha LIKE :buscar1 ESCAPE '!'
+                OR u.nombre_completo LIKE :buscar2 ESCAPE '!'
+                OR r.estado LIKE :buscar3 ESCAPE '!'
+            )" : '';
+
+$filtro_auditoria = $hay_filtro ? "
+            AND (
+                a.accion LIKE :buscar1 ESCAPE '!'
+                OR a.detalle LIKE :buscar2 ESCAPE '!'
+                OR u.nombre_completo LIKE :buscar3 ESCAPE '!'
+            )" : '';
+
+// 5. Estadísticas del sidebar y listados paginados
 try {
     // Total Reservas Hoy
     $stmt_tot = $pdo->prepare("SELECT COUNT(*) FROM reservas WHERE fecha = :fecha");
@@ -295,35 +425,108 @@ try {
     $stmt_pen->execute([':fecha' => $fecha_hoy]);
     $total_pendientes = (int) $stmt_pen->fetchColumn();
 
-    // 5. Historial de las últimas 10 fichas de hoy (canjeadas o pendientes)
+    // 6. Fichas de hoy: COUNT con exactamente los mismos filtros que el listado.
+    $stmt_hist_count = $pdo->prepare("
+        SELECT COUNT(*)
+        FROM reservas r
+        JOIN usuarios u ON r.id_usuario = u.id
+        WHERE r.fecha = :fecha AND r.estado <> 'liberado'
+        {$filtro_fichas}
+    ");
+    $stmt_hist_count->bindValue(':fecha', $fecha_hoy, PDO::PARAM_STR);
+    if ($hay_filtro) {
+        $stmt_hist_count->bindValue(':buscar1', $patron_busqueda, PDO::PARAM_STR);
+        $stmt_hist_count->bindValue(':buscar2', $patron_busqueda, PDO::PARAM_STR);
+        $stmt_hist_count->bindValue(':buscar3', $patron_busqueda, PDO::PARAM_STR);
+    }
+    $stmt_hist_count->execute();
+    $total_registros = (int) $stmt_hist_count->fetchColumn();
+
+    // Total de páginas y acotado de la página pedida ANTES de calcular el offset.
+    $total_paginas = max(1, (int) ceil($total_registros / $por_pagina));
+    $pagina        = min($pagina, $total_paginas);
+    $offset        = ($pagina - 1) * $por_pagina;
+
+    // 7. Página actual del historial de fichas.
+    //    LIMIT/OFFSET se vinculan SIEMPRE con PARAM_INT: con
+    //    ATTR_EMULATE_PREPARES desactivado MySQL recibe LIMIT ? OFFSET ? y
+    //    los enteros deben llegar tipados como enteros.
     $stmt_hist = $pdo->prepare("
         SELECT r.codigo_ficha, r.estado, u.nombre_completo
         FROM reservas r
         JOIN usuarios u ON r.id_usuario = u.id
         WHERE r.fecha = :fecha AND r.estado <> 'liberado'
+        {$filtro_fichas}
         ORDER BY r.id DESC
-        LIMIT 10
+        LIMIT :limit OFFSET :offset
     ");
-    $stmt_hist->execute([':fecha' => $fecha_hoy]);
+    $stmt_hist->bindValue(':fecha', $fecha_hoy, PDO::PARAM_STR);
+    if ($hay_filtro) {
+        $stmt_hist->bindValue(':buscar1', $patron_busqueda, PDO::PARAM_STR);
+        $stmt_hist->bindValue(':buscar2', $patron_busqueda, PDO::PARAM_STR);
+        $stmt_hist->bindValue(':buscar3', $patron_busqueda, PDO::PARAM_STR);
+    }
+    $stmt_hist->bindValue(':limit', $por_pagina, PDO::PARAM_INT);
+    $stmt_hist->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt_hist->execute();
     $historial = $stmt_hist->fetchAll();
 
-    // 6. Últimos 10 movimientos de auditoría (trazabilidad del sistema)
+    // 8. Auditoría: mismo esquema de conteo + página (tabla separada, con su
+    //    propio parámetro pagina_aud y sus propios placeholders únicos).
+    $stmt_aud_count = $pdo->prepare("
+        SELECT COUNT(*)
+        FROM auditoria a
+        LEFT JOIN usuarios u ON u.id = a.id_usuario
+        WHERE 1 = 1
+        {$filtro_auditoria}
+    ");
+    if ($hay_filtro) {
+        $stmt_aud_count->bindValue(':buscar1', $patron_busqueda, PDO::PARAM_STR);
+        $stmt_aud_count->bindValue(':buscar2', $patron_busqueda, PDO::PARAM_STR);
+        $stmt_aud_count->bindValue(':buscar3', $patron_busqueda, PDO::PARAM_STR);
+    }
+    $stmt_aud_count->execute();
+    $total_auditoria = (int) $stmt_aud_count->fetchColumn();
+
+    $total_paginas_aud = max(1, (int) ceil($total_auditoria / $por_pagina));
+    $pagina_aud        = min($pagina_aud, $total_paginas_aud);
+    $offset_aud        = ($pagina_aud - 1) * $por_pagina;
+
     $stmt_aud = $pdo->prepare("
         SELECT a.accion, a.detalle, a.ip, a.fecha, u.nombre_completo
         FROM auditoria a
         LEFT JOIN usuarios u ON u.id = a.id_usuario
+        WHERE 1 = 1
+        {$filtro_auditoria}
         ORDER BY a.id DESC
-        LIMIT 10
+        LIMIT :limit OFFSET :offset
     ");
+    if ($hay_filtro) {
+        $stmt_aud->bindValue(':buscar1', $patron_busqueda, PDO::PARAM_STR);
+        $stmt_aud->bindValue(':buscar2', $patron_busqueda, PDO::PARAM_STR);
+        $stmt_aud->bindValue(':buscar3', $patron_busqueda, PDO::PARAM_STR);
+    }
+    $stmt_aud->bindValue(':limit', $por_pagina, PDO::PARAM_INT);
+    $stmt_aud->bindValue(':offset', $offset_aud, PDO::PARAM_INT);
     $stmt_aud->execute();
     $movimientos = $stmt_aud->fetchAll();
 
 } catch (PDOException $e) {
+    // La vista debe seguir renderizando aunque falle el listado: se dejan
+    // los valores neutros para que la paginación muestre "Página 1 de 1".
     $total_reservas = 0;
     $total_entregados = 0;
     $total_pendientes = 0;
     $historial = [];
     $movimientos = [];
+    $total_registros = 0;
+    $total_paginas = 1;
+    $pagina = 1;
+    $offset = 0;
+    $total_auditoria = 0;
+    $total_paginas_aud = 1;
+    $pagina_aud = 1;
+    $offset_aud = 0;
 }
 ?>
 <!DOCTYPE html>
@@ -543,6 +746,35 @@ try {
                 </div>
             <?php endif; ?>
 
+            <!-- Buscador con debounce (300 ms): filtra fichas de hoy y auditoría -->
+            <form action="admin_panel.php" method="GET" class="search-bar" role="search">
+                <label for="buscador" class="search-bar__label">Buscar en fichas y auditoría</label>
+                <div class="search-bar__row">
+                    <input
+                        type="text"
+                        id="buscador"
+                        name="buscar"
+                        class="form-control"
+                        value="<?= htmlspecialchars($buscar_texto, ENT_QUOTES, 'UTF-8') ?>"
+                        placeholder="Código de ficha, aprendiz, estado o detalle"
+                        autocomplete="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        maxlength="80"
+                    >
+                    <button type="submit" class="btn-outline-primary search-bar__submit">Buscar</button>
+                    <?php if ($hay_filtro): ?>
+                        <a href="admin_panel.php" class="btn-outline-primary search-bar__clear">Limpiar</a>
+                    <?php endif; ?>
+                </div>
+                <?php if ($hay_filtro): ?>
+                    <p class="search-bar__hint">
+                        Filtro activo: “<?= htmlspecialchars($buscar_texto, ENT_QUOTES, 'UTF-8') ?>”
+                        · <?= (int) $total_registros ?> ficha(s) y <?= (int) $total_auditoria ?> movimiento(s)
+                    </p>
+                <?php endif; ?>
+            </form>
+
             <!-- Historial de Fichas Validadas Hoy -->
             <section class="history-section" style="margin-top: var(--space-24);">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
@@ -555,11 +787,21 @@ try {
                 </div>
 
                 <?php if (empty($historial)): ?>
-                    <!-- Empty State -->
+                    <!-- Empty State (distingue "sin datos" de "sin resultados") -->
                     <div class="empty-state">
-                        <p style="font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); margin: 0;">
-                            Aún no hay fichas registradas el día de hoy
-                        </p>
+                        <?php if ($hay_filtro): ?>
+                            <p style="font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); margin: 0 0 var(--space-8);">
+                                No se encontraron resultados para la búsqueda
+                            </p>
+                            <p style="font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); margin: 0;">
+                                Ninguna ficha de hoy coincide con “<?= htmlspecialchars($buscar_texto, ENT_QUOTES, 'UTF-8') ?>”.
+                                <a href="admin_panel.php" style="color: var(--sena-green-dark); font-weight: 700;">Limpiar filtro</a>
+                            </p>
+                        <?php else: ?>
+                            <p style="font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); margin: 0;">
+                                Aún no hay fichas registradas el día de hoy
+                            </p>
+                        <?php endif; ?>
                     </div>
                 <?php else: ?>
                     <div class="data-table-container">
@@ -598,6 +840,26 @@ try {
                         </table>
                     </div>
                 <?php endif; ?>
+
+                <?php if ($total_paginas > 1): ?>
+                    <nav class="pagination" aria-label="Paginación de fichas de hoy">
+                        <?php if ($pagina > 1): ?>
+                            <a class="pagination__link" rel="prev" href="<?= htmlspecialchars(admin_url_listado(['pagina' => $pagina - 1]), ENT_QUOTES, 'UTF-8') ?>">« Anterior</a>
+                        <?php else: ?>
+                            <span class="pagination__link pagination__link--disabled" aria-disabled="true">« Anterior</span>
+                        <?php endif; ?>
+
+                        <span class="pagination__info">
+                            Página <?= (int) $pagina ?> de <?= (int) $total_paginas ?> · <?= (int) $total_registros ?> fichas
+                        </span>
+
+                        <?php if ($pagina < $total_paginas): ?>
+                            <a class="pagination__link" rel="next" href="<?= htmlspecialchars(admin_url_listado(['pagina' => $pagina + 1]), ENT_QUOTES, 'UTF-8') ?>">Siguiente »</a>
+                        <?php else: ?>
+                            <span class="pagination__link pagination__link--disabled" aria-disabled="true">Siguiente »</span>
+                        <?php endif; ?>
+                    </nav>
+                <?php endif; ?>
             </section>
 
             <!-- Auditoría: Últimos Movimientos del Sistema -->
@@ -612,11 +874,21 @@ try {
                 </div>
 
                 <?php if (empty($movimientos)): ?>
-                    <!-- Empty State -->
+                    <!-- Empty State (distingue "sin datos" de "sin resultados") -->
                     <div class="empty-state">
-                        <p style="font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); margin: 0;">
-                            Aún no hay movimientos registrados en el sistema
-                        </p>
+                        <?php if ($hay_filtro): ?>
+                            <p style="font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); margin: 0 0 var(--space-8);">
+                                No se encontraron resultados para la búsqueda
+                            </p>
+                            <p style="font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); margin: 0;">
+                                Ningún movimiento de auditoría coincide con “<?= htmlspecialchars($buscar_texto, ENT_QUOTES, 'UTF-8') ?>”.
+                                <a href="admin_panel.php" style="color: var(--sena-green-dark); font-weight: 700;">Limpiar filtro</a>
+                            </p>
+                        <?php else: ?>
+                            <p style="font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); margin: 0;">
+                                Aún no hay movimientos registrados en el sistema
+                            </p>
+                        <?php endif; ?>
                     </div>
                 <?php else: ?>
                     <div class="data-table-container">
@@ -657,11 +929,79 @@ try {
                         </table>
                     </div>
                 <?php endif; ?>
+
+                <?php if ($total_paginas_aud > 1): ?>
+                    <nav class="pagination" aria-label="Paginación de movimientos de auditoría">
+                        <?php if ($pagina_aud > 1): ?>
+                            <a class="pagination__link" rel="prev" href="<?= htmlspecialchars(admin_url_listado(['pagina_aud' => $pagina_aud - 1]), ENT_QUOTES, 'UTF-8') ?>">« Anterior</a>
+                        <?php else: ?>
+                            <span class="pagination__link pagination__link--disabled" aria-disabled="true">« Anterior</span>
+                        <?php endif; ?>
+
+                        <span class="pagination__info">
+                            Página <?= (int) $pagina_aud ?> de <?= (int) $total_paginas_aud ?> · <?= (int) $total_auditoria ?> movimientos
+                        </span>
+
+                        <?php if ($pagina_aud < $total_paginas_aud): ?>
+                            <a class="pagination__link" rel="next" href="<?= htmlspecialchars(admin_url_listado(['pagina_aud' => $pagina_aud + 1]), ENT_QUOTES, 'UTF-8') ?>">Siguiente »</a>
+                        <?php else: ?>
+                            <span class="pagination__link pagination__link--disabled" aria-disabled="true">Siguiente »</span>
+                        <?php endif; ?>
+                    </nav>
+                <?php endif; ?>
             </section>
 
         </main>
 
     </div>
+
+    <!-- Buscador: debounce de 300 ms antes de filtrar en el servidor -->
+    <script>
+    (function () {
+        'use strict';
+
+        var input = document.getElementById('buscador');
+        if (!input) {
+            return;
+        }
+
+        var DEBOUNCE_MS = 300;
+        var temporizador = null;
+
+        // Al cargar con un filtro activo: foco y cursor al final, para que el
+        // usuario pueda seguir escribiendo donde se quedó.
+        if (input.value.trim() !== '') {
+            input.focus();
+            var fin = input.value.length;
+            try {
+                input.setSelectionRange(fin, fin);
+            } catch (error) {
+                // Algunos tipos de input no admiten setSelectionRange; el foco basta.
+            }
+        }
+
+        function aplicarFiltro() {
+            // Toda búsqueda nueva reinicia la paginación de ambos listados a 1.
+            var destino = 'admin_panel.php?buscar=' + encodeURIComponent(input.value.trim())
+                + '&pagina=1&pagina_aud=1';
+            window.location.assign(destino);
+        }
+
+        // Debounce: solo se navega cuando el usuario deja de escribir 300 ms.
+        input.addEventListener('input', function () {
+            window.clearTimeout(temporizador);
+            temporizador = window.setTimeout(aplicarFiltro, DEBOUNCE_MS);
+        });
+
+        // Enter envía el formulario GET al instante: se cancela el temporizador
+        // pendiente para no lanzar dos navegaciones seguidas.
+        if (input.form) {
+            input.form.addEventListener('submit', function () {
+                window.clearTimeout(temporizador);
+            });
+        }
+    })();
+    </script>
 
 </body>
 </html>

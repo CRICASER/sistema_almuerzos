@@ -26,7 +26,12 @@ export type UseSesionResult = {
   refetchSesion: () => void;
 };
 
-const SESION_QUERY_KEY = ['sesion'] as const;
+/**
+ * Clave unica y estable de la cache. React Query deduplica por esta clave:
+ * todos los componentes que llaman a useSesion() comparten una sola peticion
+ * en vuelo (App y cualquier panel montado a la vez).
+ */
+export const SESION_QUERY_KEY = ['sesion'] as const;
 
 /**
  * Consulta el estado de la sesion al backend.
@@ -76,17 +81,23 @@ const consultarSesion = async (): Promise<EstadoSesion> => {
  * Hook de estado de sesion con role-gating.
  *
  * - `sesion`: estado actual o null mientras carga.
- * - `cargando`: true durante la resolucion inicial.
+ * - `cargando`: true durante la resolucion inicial (API v5: isPending).
  * - `error`: mensaje de error cuando la consulta falla.
  * - `refetchSesion`: fuerza una nueva consulta de la sesion.
+ *
+ * Los nombres devueltos se mantienen intactos a proposito: App y los paneles
+ * consumen `cargando`, no el `isPending` interno de React Query v5.
  */
 export const useSesion = (): UseSesionResult => {
   const consulta = useQuery({
     queryKey: SESION_QUERY_KEY,
     queryFn: consultarSesion,
-    staleTime: 60 * 1000,
+    // 5 minutos: dentro de la ventana no se repite el GET aunque el usuario
+    // cambie de vista, y el estado se comparte con los demas consumidores.
+    staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
     retry: 1,
+    // En movil, volver a la pestana no debe disparar una peticion extra.
     refetchOnWindowFocus: false,
   });
 
@@ -96,6 +107,7 @@ export const useSesion = (): UseSesionResult => {
 
   return {
     sesion: consulta.data ?? null,
+    // v5: isPending = no hay datos todavia (equivalente al antiguo isLoading).
     cargando: consulta.isPending,
     error: consulta.error instanceof Error ? consulta.error.message : null,
     refetchSesion,

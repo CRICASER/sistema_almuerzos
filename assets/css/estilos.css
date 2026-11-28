@@ -911,9 +911,6 @@ p {
 
 .detail-value-large {
     font-size: 1.35rem;
-    font-weight: 700;
-    color: var(--sena-green-dark);
-}
     font-weight: 800;
     color: var(--sena-green-dark);
     font-variant-numeric: tabular-nums;
@@ -1834,5 +1831,164 @@ p {
 
     .input-qr {
         min-height: 56px;
+    }
+}
+
+/* ============================================================================
+   17. BUSCADOR, PAGINACIÓN Y ESTADOS DE BÚSQUEDA
+   Reutiliza los tokens del sistema (rejilla de 8px, radios y verde SENA).
+   ============================================================================ */
+
+.search-bar {
+    margin-top: var(--space-32);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--sena-green-btn);
+    border-radius: var(--radius-sm);
+    padding: var(--space-16);
+    box-shadow: var(--shadow-card);
+}
+
+.search-bar__label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-secondary);
+    margin-bottom: var(--space-8);
+}
+
+.search-bar__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--space-8);
+}
+
+/* Campo de búsqueda: misma altura y foco que .input-ficha del panel QR */
+.form-control {
+    flex: 1 1 240px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 var(--space-12);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background-color: #ffffff;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-control::placeholder {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: var(--sena-green-btn);
+    box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.18);
+}
+
+/* Los botones del buscador no deben ocupar el 100% del ancho que impone
+   .btn-outline-primary. */
+.search-bar__submit,
+.search-bar__clear {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 120px;
+    min-height: 44px;
+    padding: 0 var(--space-16);
+    white-space: nowrap;
+}
+
+.search-bar__clear {
+    border-style: dashed;
+}
+
+.search-bar__hint {
+    margin-top: var(--space-8);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+/* Paginación: misma rejilla y tipografía que .data-table */
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8);
+    margin-top: var(--space-12);
+}
+
+.pagination__link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 var(--space-16);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.pagination__link:hover,
+.pagination__link:focus-visible {
+    border-color: var(--sena-green-btn);
+    color: var(--sena-green-btn);
+    background-color: var(--sena-green-surface);
+    outline: none;
+}
+
+.pagination__link--disabled {
+    color: var(--text-muted);
+    background-color: var(--bg-canvas);
+    box-shadow: none;
+    pointer-events: none;
+}
+
+.pagination__info {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+    .search-bar {
+        padding: var(--space-12);
+    }
+
+    .form-control,
+    .search-bar__submit,
+    .search-bar__clear {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    .pagination {
+        justify-content: center;
+    }
+
+    .pagination__link {
+        flex: 1 1 auto;
+    }
+
+    .pagination__info {
+        flex: 1 1 100%;
+        text-align: center;
+        order: -1;
     }
 }

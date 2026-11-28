@@ -22,7 +22,12 @@ export type UseCsrfTokenResult = {
   refetchCsrf: () => Promise<string>;
 };
 
-const CSRF_QUERY_KEY = ['csrf-token'] as const;
+/**
+ * Clave unica de la cache. Al ser la misma para todos los consumidores
+ * (App, AprendizPanel y CanjeCocinaScanner), React Query deduplica la
+ * peticion: si los tres piden el token al montar, sale UN solo GET.
+ */
+export const CSRF_QUERY_KEY = ['csrf-token'] as const;
 
 /**
  * Descarga y valida el token CSRF de la sesion activa.
@@ -72,7 +77,8 @@ const descargarToken = async (): Promise<string> => {
  * Hook de consumo dinamico del token CSRF.
  *
  * - `csrfToken`: token actual o null mientras carga / si hay error.
- * - `isLoading`: true durante la primera carga o una recarga manual.
+ * - `isLoading`: true durante la primera carga o una recarga manual
+ *   (por dentro es el `isPending` de React Query v5).
  * - `error`: ultimo error ocurrido, listo para mostrarse en la UI.
  * - `refetchCsrf`: fuerza la recarga y resuelve con el token valido.
  *
@@ -85,9 +91,12 @@ export const useCsrfToken = (): UseCsrfTokenResult => {
   const consulta = useQuery({
     queryKey: CSRF_QUERY_KEY,
     queryFn: descargarToken,
-    staleTime: 5 * 60 * 1000,
+    // 10 minutos: el token sigue viviendo en la sesion PHP; aqui solo se
+    // evita volver a pedirlo en cada montaje y en cada panel.
+    staleTime: 10 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     retry: 1,
+    // No re-pedir el token al volver a la pestana (ahorra datos en movil).
     refetchOnWindowFocus: false,
   });
 
@@ -110,6 +119,7 @@ export const useCsrfToken = (): UseCsrfTokenResult => {
 
   return {
     csrfToken: consulta.data ?? null,
+    // Nombre publico intacto; por dentro, la API v5 (isPending).
     isLoading: consulta.isPending,
     error: consulta.error instanceof Error ? consulta.error : null,
     refetchCsrf,

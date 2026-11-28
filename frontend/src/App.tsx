@@ -3,6 +3,8 @@ import { QrCode, ScanLine, ShieldAlert, User } from 'lucide-react';
 import AprendizPanel from '@/components/AprendizPanel';
 import CanjeCocinaScanner from '@/components/CanjeCocinaScanner';
 import NotFound from '@/components/NotFound';
+import { SkeletonApp, TarjetaErrorBrutalista } from '@/components/SkeletonBrutalista';
+import { useCsrfToken } from '@/hooks/useCsrfToken';
 import { useSesion } from '@/hooks/useSesion';
 import { esRutaRaiz, normalizarRuta, RUTA_LOGIN, urlVista } from '@/lib/rutas';
 
@@ -25,13 +27,28 @@ const ROLES_COCINA: readonly string[] = ['cocina', 'administrador'];
  * - Rol 'aprendiz'     -> solo vista de Aprendiz; '/cocina' queda bloqueada.
  * - Rol cocina/admin   -> vista de escaner por defecto en la raiz y acceso
  *                         completo a '/cocina'.
+ *
+ * Rendimiento (WPO movil):
+ * - useSesion() y useCsrfToken() se invocan en el mismo render de montaje,
+ *   de modo que sus dos GET salen EN PARALELO (antes el CSRF solo se pedia
+ *   cuando montaba el panel, en serie detras de la sesion).
+ * - Ambas consultas comparten queryKey estable, asi que React Query
+ *   deduplica: los paneles que tambien llaman a los hooks reutilizan la
+ *   respuesta cacheada en vez de repetir la peticion.
+ * - Mientras se resuelve la sesion se pinta un skeleton con las dimensiones
+ *   reales del layout final, para no provocar Layout Shift (CLS).
  */
 const App = () => {
   const [ruta, setRuta] = useState<string>(() =>
     typeof window !== 'undefined' ? normalizarRuta(window.location.pathname) : '',
   );
   const [vista, setVista] = useState<Vista>('aprendiz');
+
+  // Ambas consultas se disparan en paralelo al montar. El token CSRF se
+  // calienta aqui para que AprendizPanel/CanjeCocinaScanner lo encuentren
+  // ya en cache cuando se monten (misma queryKey => una sola peticion).
   const { sesion, cargando, error, refetchSesion } = useSesion();
+  useCsrfToken();
 
   const autenticado = sesion?.autenticado === true;
   const rol = sesion?.rol ?? '';
@@ -80,28 +97,14 @@ const App = () => {
 
   // -------------------------------------------------------------------
   // Caso 1: resolviendo el estado de la sesion.
+  //
+  // El skeleton reutiliza el armazon de la vista autenticada (mismo
+  // contenedor, mismo ancho de encabezado y de panel) con las alturas
+  // medidas de los componentes reales; al llegar la sesion solo cambia el
+  // contenido interno, no la estructura de la pagina.
   // -------------------------------------------------------------------
   if (cargando) {
-    return (
-      <main className="min-h-screen bg-[#FFFF00] text-black font-mono flex items-center justify-center p-6">
-        <section className="w-full max-w-lg border-4 border-black bg-[#FFFF00] shadow-[4px_4px_0px_0px_#000000] p-8 text-center">
-          <div
-            role="status"
-            aria-live="polite"
-            className="text-2xl font-bold uppercase tracking-tight"
-          >
-            Verificando sesion...
-          </div>
-          <p className="mt-4 text-sm font-bold uppercase">Sistema de Almuerzos Subsidiados SENA</p>
-          <div
-            className="mt-6 mx-auto h-4 w-2/3 border-4 border-black bg-white overflow-hidden"
-            aria-hidden="true"
-          >
-            <div className="h-full w-1/3 bg-black animate-pulse" />
-          </div>
-        </section>
-      </main>
-    );
+    return <SkeletonApp />;
   }
 
   // -------------------------------------------------------------------
@@ -109,28 +112,22 @@ const App = () => {
   // -------------------------------------------------------------------
   if (error && !sesion) {
     return (
-      <main className="min-h-screen bg-[#FFFF00] text-black font-mono flex items-center justify-center p-6">
-        <section className="w-full max-w-lg border-4 border-black bg-[#FFFF00] shadow-[4px_4px_0px_0px_#000000] p-8">
-          <div role="alert" className="text-2xl font-bold uppercase tracking-tight">
-            No se pudo verificar la sesion
-          </div>
-          <p className="mt-4 text-sm leading-relaxed">{error}</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={refetchSesion}
-              className="px-5 py-3 bg-black text-white font-bold border-4 border-black hover:bg-white hover:text-black"
-            >
-              Reintentar
-            </button>
-            <a
-              href={RUTA_LOGIN}
-              className="px-5 py-3 bg-white text-black font-bold border-4 border-black"
-            >
-              Ir al inicio de sesion
-            </a>
-          </div>
-        </section>
+      <main className="min-h-screen bg-neutral-100 py-10 font-mono text-black">
+        <div className="mx-auto max-w-2xl px-6">
+          <TarjetaErrorBrutalista
+            titulo="No se pudo verificar la sesión"
+            mensaje={error}
+            onReintentar={refetchSesion}
+            extra={
+              <a
+                href={RUTA_LOGIN}
+                className="inline-flex items-center gap-2 px-5 py-3 bg-white text-black font-bold border-4 border-black hover:bg-black hover:text-white"
+              >
+                Ir al inicio de sesión
+              </a>
+            }
+          />
+        </div>
       </main>
     );
   }
