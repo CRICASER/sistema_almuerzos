@@ -16,8 +16,8 @@ const NotFound: React.FC = () => {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-6">
-      <section className="w-full max-w-2xl overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-sm">
-        <header className="border-b border-[#CBD5E1] bg-[#144522] px-6 py-5 text-white">
+      <section className="w-full max-w-lg overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-md">
+        <header className="rounded-t-xl border-b border-[#CBD5E1] bg-[#144522] px-6 py-5 text-white">
           <h1 className="text-2xl font-semibold sm:text-3xl">404 · Recurso no encontrado</h1>
         </header>
 
@@ -38,7 +38,7 @@ const NotFound: React.FC = () => {
 
           <a
             href={destinoInicio}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#2e7d32] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1b5e20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2e7d32] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1b5e20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2"
           >
             <Home size={18} aria-hidden="true" />
             <ArrowLeft size={18} aria-hidden="true" />

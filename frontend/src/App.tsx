@@ -143,8 +143,8 @@ const App = () => {
   if (!autenticado) {
     return (
       <main className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-        <section className="w-full max-w-xl overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-sm">
-          <header className="border-b border-[#CBD5E1] bg-[#144522] px-6 py-5 text-white">
+        <section className="w-full max-w-md overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-md">
+          <header className="rounded-t-xl border-b border-[#CBD5E1] bg-[#144522] px-6 py-5 text-white">
             <h1 className="flex items-center gap-3 text-xl font-semibold sm:text-2xl">
               <ShieldAlert size={24} aria-hidden="true" />
               Sesión requerida
@@ -164,7 +164,7 @@ const App = () => {
 
             <a
               href={RUTA_LOGIN}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#2e7d32] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1b5e20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2e7d32] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1b5e20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2"
             >
               <User size={18} aria-hidden="true" />
               Iniciar sesión
@@ -188,8 +188,8 @@ const App = () => {
   if (rutaActual === 'cocina' && !esOperador) {
     return (
       <main className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-        <section className="w-full max-w-xl overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-sm">
-          <header className="border-b border-[#CBD5E1] bg-[#144522] px-6 py-5 text-white">
+        <section className="w-full max-w-md overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-md">
+          <header className="rounded-t-xl border-b border-[#CBD5E1] bg-[#144522] px-6 py-5 text-white">
             <h1 className="flex items-center gap-3 text-xl font-semibold sm:text-2xl">
               <ShieldAlert size={24} aria-hidden="true" />
               Acceso denegado
@@ -209,7 +209,7 @@ const App = () => {
             <button
               type="button"
               onClick={() => navegar('aprendiz')}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#2e7d32] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1b5e20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2e7d32] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1b5e20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2"
             >
               <QrCode size={18} aria-hidden="true" />
               Volver a mi ficha de Aprendiz
