@@ -8,9 +8,13 @@ require_once 'config/qr.php';
 
 // 1. Control de Rol: solo administradores o personal de cocina
 if (!isset($_SESSION['id_usuario']) || !in_array($_SESSION['rol'] ?? '', ['administrador', 'cocina'])) {
-    header('Location: index.php');
+    header('Location: login.php');
     exit;
 }
+
+// Evita que "Atrás" muestre el panel después de cerrar sesión.
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 
 $fecha_hoy = date('Y-m-d');
 
@@ -357,7 +361,10 @@ try {
                     <?= htmlspecialchars($_SESSION['usuario_nombre'] ?? 'Administrador', ENT_QUOTES, 'UTF-8') ?>
                     (<?= htmlspecialchars(strtoupper($_SESSION['rol'] ?? 'ADMIN'), ENT_QUOTES, 'UTF-8') ?>)
                 </span>
-                <a href="logout.php" class="back-link" style="color: var(--danger-accent);">Cerrar Sesión</a>
+                <form action="logout.php" method="POST" style="margin: 0;">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="back-link" style="color: var(--danger-accent); background: none; border: none; font: inherit; cursor: pointer;">Cerrar Sesión</button>
+                </form>
             </div>
         </header>
 
@@ -390,7 +397,6 @@ try {
 
             <nav class="nav-sidebar">
                 <a href="admin_panel.php" class="sidebar-link" style="border-left-color: var(--sena-green-dark); font-weight: 700; color: var(--sena-green-dark); background-color: var(--sena-green-surface);">Validación de Fichas</a>
-                <a href="logout.php" class="sidebar-link">Cerrar Sesión</a>
             </nav>
         </aside>
 

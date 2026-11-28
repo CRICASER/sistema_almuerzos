@@ -48,6 +48,12 @@ function qr_secreto(): string
         throw new RuntimeException('La clave secreta de firma QR no está configurada.');
     }
 
+    // Rechaza el placeholder de config.example.php: si se copió sin editar,
+    // cualquiera podría forjar QR válidos con una clave pública y conocida.
+    if (strpos($secreto, 'REEMPLAZA_ESTO') === 0) {
+        throw new RuntimeException('La clave QR sigue siendo el placeholder de ejemplo.');
+    }
+
     // La clave debe ser hex de al menos 32 bytes (64 caracteres) de entropía real.
     if (strlen($secreto) < 64) {
         error_log('[QR ERROR] "qr_secret" es demasiado corta (' . strlen($secreto) . ' caracteres).');

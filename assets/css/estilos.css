@@ -1476,7 +1476,8 @@ p {
 
 /* Input de Ficha estilizado */
 .input-ficha {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 150px;
     min-height: 48px;
     border: 2px solid #cbd5e1;
     border-radius: 8px;
@@ -1485,7 +1486,7 @@ p {
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     transition: border-color 0.2s ease;
-    width: 100%;
+    width: auto;
 }
 
 .input-ficha:focus {
@@ -1687,7 +1688,10 @@ p {
 
 .btn-scan {
     flex: 0 0 auto;
+    flex-shrink: 0;
+    width: auto;
     min-width: 150px;
+    padding: 0 var(--space-24);
     min-height: 64px;
     font-size: 0.9375rem;
     font-weight: 700;
@@ -1703,7 +1707,7 @@ p {
     display: flex;
     align-items: center;
     gap: var(--space-12);
-    margin: var(--space-20) 0 var(--space-16);
+    margin: 12px 0;
     color: var(--text-muted);
     font-size: 0.6875rem;
     font-weight: 600;

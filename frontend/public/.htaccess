@@ -1,0 +1,10 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /sistema_almuerzos/frontend/dist/
+
+    # No reescribir el documento raiz ni los assets reales.
+    RewriteRule ^index\.html$ - [L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule . /sistema_almuerzos/frontend/dist/index.html [L]
+</IfModule>

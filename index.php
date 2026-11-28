@@ -5,11 +5,15 @@ require_once 'config/database.php';
 require_once 'config/reservas.php';
 require_once 'config/qr_generator.php';
 
-// Si alguien intenta entrar directo a index.php sin loguearse, lo devolvemos al login
-if (!isset($_SESSION['usuario_nombre']) || !isset($_SESSION['id_usuario'])) {
+// Bloqueo de seguridad: index.php es una vista protegida y no se sirve sin sesión.
+if (!isset($_SESSION['id_usuario']) || !isset($_SESSION['rol'])) {
     header("Location: login.php");
     exit;
 }
+
+// Evita que "Atrás" muestre la vista después de cerrar sesión.
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 
 $id_usuario     = (int)$_SESSION['id_usuario'];
 $nombre_usuario = $_SESSION['usuario_nombre'];
@@ -133,7 +137,10 @@ $qr_validez_texto = match ($estado_reserva) {
                     <span>ALMUERZOS SUBSIDIADOS</span>
                 </div>
             </div>
-            <a href="logout.php" class="btn-salir">Salir</a>
+            <form action="logout.php" method="POST" style="margin: 0;">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn-salir" style="font-family: inherit; cursor: pointer;">Cerrar Sesión</button>
+            </form>
         </header>
 
         <?php include 'sidebar.php'; ?>

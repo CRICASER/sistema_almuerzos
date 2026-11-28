@@ -18,8 +18,17 @@ $charset  = $config['db']['charset']  ?? getenv('DB_CHARSET')  ?: 'utf8mb4';
 $timezone = $config['app']['timezone'] ?? 'America/Bogota';
 date_default_timezone_set($timezone);
 
-// Si viene cabecera o flag de test, enrutar de forma estricta a la base de pruebas
-if ((isset($_GET['test']) && $_GET['test'] === 'true') || (!empty($_SERVER['HTTP_X_TEST_ENV']) && $_SERVER['HTTP_X_TEST_ENV'] === 'true')) {
+// Conmutación a la BD de pruebas: solo CLI o entorno local + loopback.
+// En producción, ?test=true y X-Test-Env se ignoran por completo.
+$entornoApp = (string) ($config['app']['entorno'] ?? 'produccion');
+$ipCliente = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+$esLoopback = in_array($ipCliente, ['127.0.0.1', '::1'], true);
+$permiteEntornoPruebas = PHP_SAPI === 'cli' || ($entornoApp === 'local' && $esLoopback);
+
+$pideEntornoPruebas = (isset($_GET['test']) && $_GET['test'] === 'true')
+    || (!empty($_SERVER['HTTP_X_TEST_ENV']) && $_SERVER['HTTP_X_TEST_ENV'] === 'true');
+
+if ($pideEntornoPruebas && $permiteEntornoPruebas) {
     $dbname = 'sena_almuerzos_test';
 }
 

@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS `reservas` (
     `id` INT AUTO_INCREMENT PRIMARY KEY,
     `id_usuario` INT NOT NULL,
     `fecha` DATE NOT NULL,
-    `estado` ENUM('pendiente', 'pagado', 'entregado', 'liberado') NOT NULL DEFAULT 'pendiente',
+    `estado` ENUM('pendiente', 'pagado', 'entregado', 'cancelado', 'liberado') NOT NULL DEFAULT 'pendiente',
     `codigo_ficha` VARCHAR(20) NOT NULL,
     `qr_token_hash` VARCHAR(64) NOT NULL,
     `fecha_creacion` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

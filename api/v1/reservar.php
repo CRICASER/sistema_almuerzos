@@ -1,0 +1,118 @@
+<?php
+declare(strict_types=1);
+
+// Limpieza de buffers para asegurar salida JSON pura
+while (ob_get_level()) {
+    ob_end_clean();
+}
+header('Content-Type: application/json; charset=utf-8');
+
+require_once __DIR__ . '/../../config/seguridad.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../config/qr.php';
+require_once __DIR__ . '/../../models/ReservaModel.php';
+
+iniciar_sesion_segura();
+
+try {
+    // Método permitido
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['success' => false, 'error' => 'Método no permitido', 'code' => 'METHOD_NOT_ALLOWED'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // Autenticación
+    if (!isset($_SESSION['id_usuario'])) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'No autenticado', 'code' => 'UNAUTHORIZED'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $idUsuario = (int) $_SESSION['id_usuario'];
+
+    // Control estricto de roles: solo aprendices pueden reservar.
+    if (($_SESSION['rol'] ?? '') !== 'aprendiz') {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Acceso denegado: Rol no autorizado para reservar', 'code' => 'FORBIDDEN'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // Leer payload raw JSON si existe
+    $raw = file_get_contents('php://input');
+    $json = json_decode($raw, true);
+    if (!is_array($json)) {
+        $json = [];
+    }
+
+    // CSRF token: preferir header X-CSRF-Token, luego body JSON, luego $_POST
+    $csrfHeader = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+    $csrfBody = $json['csrf_token'] ?? ($_POST['csrf_token'] ?? '');
+    $csrfToken = $csrfHeader !== '' ? $csrfHeader : $csrfBody;
+
+    $sessionCsrf = $_SESSION['csrf_token'] ?? '';
+
+    if (empty($csrfToken) || empty($sessionCsrf) || !hash_equals((string)$sessionCsrf, (string)$csrfToken)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'CSRF inválido', 'code' => 'INVALID_CSRF'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // Generar token y firma
+    $token = qr_generar_token(); // token hex 64
+    $qrValorFirmado = qr_construir_valor($token); // token.firma
+    $qrHash = qr_hash_token($token); // sha256(token)
+
+    $fechaHoy = date('Y-m-d');
+
+    try {
+        $reserva = ReservaModel::crearReservaTransaccional($pdo, $idUsuario, $fechaHoy, $qrHash);
+    } catch (Exception $e) {
+        $codeEx = (int)$e->getCode();
+        $msg = $e->getMessage();
+        if ($codeEx === 409) {
+            // Distinguir entre "Ya tienes..." y "Cupos agotados" por mensaje esperado
+            $label = stripos($msg, 'Ya tienes') !== false ? 'ALREADY_RESERVED' : 'NO_CUPOS';
+            http_response_code(409);
+            echo json_encode(['success' => false, 'error' => $msg, 'code' => $label], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        http_response_code(500);
+        echo json_encode(['success' => false, 'error' => 'Error creando la reserva', 'code' => 'SERVER_ERROR'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // Generar PNG Base64 (data URI). Si falla, devolveremos el token firmado en texto
+    try {
+        $qrDataUri = qr_data_uri($qrValorFirmado, 6, 4);
+    } catch (Throwable $e) {
+        $qrDataUri = 'data:application/octet-stream;base64,' . base64_encode($qrValorFirmado);
+    }
+
+    // Actualizar sesión
+    $_SESSION['tiene_ficha'] = true;
+    $_SESSION['id_reserva'] = (int)$reserva['id'];
+    $_SESSION['codigo_ficha'] = '#' . str_pad((string)$reserva['consecutivo'], 3, '0', STR_PAD_LEFT);
+    $_SESSION['qr_token'] = $qrValorFirmado;
+    $_SESSION['qr_reserva_id'] = (int)$reserva['id'];
+
+    // Responder
+    http_response_code(201);
+    echo json_encode([
+        'success' => true,
+        'data' => [
+            'reservaId' => (int)$reserva['id'],
+            'consecutivo' => (int)$reserva['consecutivo'],
+            'fecha' => $reserva['fecha'],
+            'estado' => $reserva['estado'],
+            'qrBase64' => $qrDataUri,
+            'qr_token' => $qrValorFirmado,
+        ]
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'error' => 'Error interno del servidor', 'code' => 'SERVER_ERROR'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+

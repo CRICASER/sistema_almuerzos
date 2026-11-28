@@ -4,9 +4,11 @@ iniciar_sesion_segura();
 require_once 'config/database.php';
 require_once 'config/auditoria.php';
 
-// Speculation Rules y seguridad: logout DEBE ser estrictamente POST con token CSRF
+// Speculation Rules y seguridad: el logout DEBE ser POST con token CSRF.
+// Cualquier acceso directo (GET, enlace, prerender) se manda SIEMPRE al login,
+// nunca a una vista protegida como index.php.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header("Location: index.php");
+    header('Location: login.php');
     exit;
 }
 
@@ -23,23 +25,28 @@ if (isset($_SESSION['id_usuario'])) {
     );
 }
 
-// Vaciar datos de sesión
+// 1. Vaciar todas las variables de sesión
+session_unset();
 $_SESSION = [];
 
-// Eliminar cookie de sesión
-if (ini_get("session.use_cookies")) {
+// 2. Eliminar la cookie de sesión del navegador
+if (ini_get('session.use_cookies')) {
     $params = session_get_cookie_params();
+    setcookie(session_name(), '', time() - 3600, '/');
     setcookie(
         session_name(),
         '',
-        time() - 42000,
-        $params["path"],
-        $params["domain"],
-        $params["secure"],
-        $params["httponly"]
+        time() - 3600,
+        $params['path'],
+        $params['domain'],
+        $params['secure'],
+        $params['httponly']
     );
 }
 
+// 3. Invalidar la sesión en el servidor
 session_destroy();
-header("Location: login.php");
+
+// 4. Redirección estricta al login (jamás a index.php)
+header('Location: login.php');
 exit;

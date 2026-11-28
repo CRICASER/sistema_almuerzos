@@ -1,5 +1,6 @@
 # Configuración local sensible
 config/config.local.php
+config.local.php
 .env
 
 # Respaldos y dumps de base de datos
@@ -16,3 +17,13 @@ config/config.local.php
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Dependencias frontend y artefactos de build
+frontend/node_modules/
+frontend/dist/
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Sistema de control de versiones
+.git/
