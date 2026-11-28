@@ -4,6 +4,14 @@ import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 
 export default defineConfig({
+  // Produccion: el build se sirve desde htdocs/sistema_almuerzos/frontend/dist/.
+  // Sin este 'base', index.html pide /assets/index-*.js en la RAIZ del sitio;
+  // Apache responde ahi el 404 en HTML y el navegador bloquea el modulo por
+  // tipo MIME no permitido ("text/html"). Con el base, todos los chunks
+  // (assets/*.js y assets/*.css) se resuelven bajo
+  // /sistema_almuerzos/frontend/dist/assets/ y los deep links de la SPA
+  // coinciden con el RewriteBase del .htaccess.
+  base: '/sistema_almuerzos/frontend/dist/',
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
