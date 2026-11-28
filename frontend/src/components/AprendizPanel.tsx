@@ -7,7 +7,8 @@ import {
   ReservaResponseSchema,
 } from '../schemas/reserva.schema';
 import { useCsrfToken } from '../hooks/useCsrfToken';
-import { SkeletonPanelAprendiz, TarjetaErrorBrutalista } from './SkeletonBrutalista';
+import { SkeletonPanelAprendiz } from './SkeletonLoader';
+import { TarjetaError } from './TarjetaError';
 import { apiUrl } from '../lib/rutas';
 
 type Props = {
@@ -27,13 +28,17 @@ type CrearReservaResponse = {
  * - POST /api/v1/reservar.php con header X-CSRF-Token y credentials same-origin.
  * - Valida respuesta con ReservaResponseSchema.safeParse.
  *
+ * Identidad visual: tarjeta blanca rounded-xl con borde #CBD5E1 y sombra
+ * suave, titulo en #0B3B1E y accion principal en verde institucional
+ * #2e7d32 (hover #1b5e20), igual que login.php.
+ *
  * Estados de carga (WPO movil):
  * - Mientras el token CSRF no está disponible se pinta <SkeletonPanelAprendiz />,
  *   que replica las dimensiones reales de la tarjeta (min-h-[200px]) para no
  *   provocar Layout Shift cuando llegan los datos.
  * - Si la petición del token falla, el skeleton desaparece y se muestra la
- *   tarjeta de error brutalista (borde rojo) con su botón Reintentar,
- *   conectado a refetchCsrf() de React Query.
+ *   TarjetaError (fondo rojo suave) con su botón Reintentar, conectado a
+ *   refetchCsrf() de React Query.
  */
 const AprendizPanel: React.FC<Props> = ({ csrfTokenProp }) => {
   const [error, setError] = useState<string | null>(null);
@@ -136,11 +141,11 @@ const AprendizPanel: React.FC<Props> = ({ csrfTokenProp }) => {
     }
   };
 
-  // Sin token y con error: el skeleton se retira y aparece la tarjeta roja.
+  // Sin token y con error: el skeleton se retira y aparece la tarjeta de error.
   if (csrfError && !csrfToken) {
     return (
-      <div className="p-6 max-w-2xl mx-auto">
-        <TarjetaErrorBrutalista
+      <div className="mx-auto max-w-2xl p-6">
+        <TarjetaError
           titulo="Error de conexión"
           mensaje={`No se pudo obtener el token de seguridad: ${csrfError.message}`}
           onReintentar={() => {
@@ -158,31 +163,33 @@ const AprendizPanel: React.FC<Props> = ({ csrfTokenProp }) => {
   }
 
   return (
-    <section className="p-6 max-w-2xl mx-auto">
-      <div className="bg-[#FFFF00] border-4 border-black shadow-[4px_4px_0px_0px_#000000] p-6 font-mono min-h-[200px]">
-        <h1 className="text-2xl font-bold text-black mb-4 flex items-center gap-2">
-          <Ticket aria-hidden="true" />
+    <section className="mx-auto max-w-2xl p-6">
+      <div className="min-h-[200px] rounded-xl border border-[#CBD5E1] bg-white p-6 shadow-sm">
+        <h1 className="mb-4 flex items-center gap-2 text-2xl font-semibold text-[#0B3B1E]">
+          <Ticket aria-hidden="true" className="text-[#2e7d32]" />
           Reservar Ficha · SENA
         </h1>
 
         {error && (
           <div
             role="alert"
-            className="mb-4 p-3 border-4 border-red-600 bg-white text-black"
+            className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
           >
-            <strong>ERROR:</strong> <span>{error}</span>
+            <strong className="font-semibold">Error:</strong> <span>{error}</span>
           </div>
         )}
 
         {!reserva && (
           <>
-            <p className="mb-4 text-black">Reserva tu almuerzo subsidiado por $2.000 COP.</p>
+            <p className="mb-4 text-slate-600">
+              Reserva tu almuerzo subsidiado por $2.000 COP.
+            </p>
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => mutation.mutate()}
                 disabled={loading}
-                className="flex items-center gap-2 px-4 py-3 bg-black text-white font-bold border-4 border-black disabled:opacity-60 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#2e7d32] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1b5e20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? (
                   <Loader2 className="animate-spin" size={18} aria-hidden="true" />
@@ -197,27 +204,27 @@ const AprendizPanel: React.FC<Props> = ({ csrfTokenProp }) => {
 
         {reserva && (
           <div className="mt-6">
-            <div className="mb-4 p-4 border-4 border-black bg-white">
-              <div className="text-black text-lg font-bold">
+            <div className="mb-4 rounded-lg border border-[#CBD5E1] bg-[#f2f8f3] p-4">
+              <div className="font-mono text-lg font-semibold text-[#0B3B1E]">
                 FICHA {formatConsecutivo(reserva.consecutivo)}
               </div>
-              <div className="text-black">
-                Estado: <strong>{reserva.estado}</strong>
+              <div className="mt-1 text-sm text-slate-600">
+                Estado: <strong className="font-semibold text-[#0B3B1E]">{reserva.estado}</strong>
               </div>
-              <div className="text-black">Fecha: {reserva.fecha}</div>
+              <div className="text-sm text-slate-600">Fecha: {reserva.fecha}</div>
             </div>
 
-            <div className="p-4 border-4 border-black bg-white inline-block">
+            <div className="inline-block rounded-lg border border-[#CBD5E1] bg-white p-3">
               {reserva.qrBase64 ? (
                 <img
                   src={reserva.qrBase64}
                   alt={`QR ficha ${reserva.consecutivo}`}
                   width={192}
                   height={192}
-                  className="w-48 h-48"
+                  className="h-48 w-48 rounded-md"
                 />
               ) : (
-                <pre className="text-black break-all">{reserva.qr_token}</pre>
+                <pre className="break-all text-xs text-slate-700">{reserva.qr_token}</pre>
               )}
             </div>
 
@@ -227,7 +234,7 @@ const AprendizPanel: React.FC<Props> = ({ csrfTokenProp }) => {
                 setReserva(null);
                 setError(null);
               }}
-              className="mt-4 flex items-center gap-2 px-4 py-2 bg-white text-black font-bold border-4 border-black"
+              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2"
             >
               <RotateCcw size={16} aria-hidden="true" />
               Limpiar

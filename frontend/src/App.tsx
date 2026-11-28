@@ -3,7 +3,8 @@ import { QrCode, ScanLine, ShieldAlert, User } from 'lucide-react';
 import AprendizPanel from '@/components/AprendizPanel';
 import CanjeCocinaScanner from '@/components/CanjeCocinaScanner';
 import NotFound from '@/components/NotFound';
-import { SkeletonApp, TarjetaErrorBrutalista } from '@/components/SkeletonBrutalista';
+import { SkeletonApp } from '@/components/SkeletonLoader';
+import { TarjetaError } from '@/components/TarjetaError';
 import { useCsrfToken } from '@/hooks/useCsrfToken';
 import { useSesion } from '@/hooks/useSesion';
 import { esRutaRaiz, normalizarRuta, RUTA_LOGIN, urlVista } from '@/lib/rutas';
@@ -27,6 +28,10 @@ const ROLES_COCINA: readonly string[] = ['cocina', 'administrador'];
  * - Rol 'aprendiz'     -> solo vista de Aprendiz; '/cocina' queda bloqueada.
  * - Rol cocina/admin   -> vista de escaner por defecto en la raiz y acceso
  *                         completo a '/cocina'.
+ *
+ * Identidad visual institucional (SENA): tarjetas blancas con borde
+ * #CBD5E1, radio rounded-xl, sombra suave, acentos en verde #2e7d32 y
+ * encabezados en #0B3B1E / #144522, igual que login.php y estilos.css.
  *
  * Rendimiento (WPO movil):
  * - useSesion() y useCsrfToken() se invocan en el mismo render de montaje,
@@ -112,16 +117,16 @@ const App = () => {
   // -------------------------------------------------------------------
   if (error && !sesion) {
     return (
-      <main className="min-h-screen bg-neutral-100 py-10 font-mono text-black">
+      <main className="min-h-screen bg-[#F8FAFC] py-10">
         <div className="mx-auto max-w-2xl px-6">
-          <TarjetaErrorBrutalista
+          <TarjetaError
             titulo="No se pudo verificar la sesión"
             mensaje={error}
             onReintentar={refetchSesion}
             extra={
               <a
                 href={RUTA_LOGIN}
-                className="inline-flex items-center gap-2 px-5 py-3 bg-white text-black font-bold border-4 border-black hover:bg-black hover:text-white"
+                className="inline-flex items-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-5 py-3 text-sm font-semibold text-[#0B3B1E] transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2"
               >
                 Ir al inicio de sesión
               </a>
@@ -137,32 +142,32 @@ const App = () => {
   // -------------------------------------------------------------------
   if (!autenticado) {
     return (
-      <main className="min-h-screen bg-[#FFFF00] text-black font-mono flex items-center justify-center p-6">
-        <section className="w-full max-w-xl border-4 border-black bg-[#FFFF00] shadow-[4px_4px_0px_0px_#000000]">
-          <header className="border-b-4 border-black bg-black text-white px-6 py-4">
-            <h1 className="text-2xl sm:text-3xl font-bold uppercase tracking-tight flex items-center gap-3">
-              <ShieldAlert size={26} aria-hidden="true" />
-              Sesion requerida
+      <main className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
+        <section className="w-full max-w-xl overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-sm">
+          <header className="border-b border-[#CBD5E1] bg-[#144522] px-6 py-5 text-white">
+            <h1 className="flex items-center gap-3 text-xl font-semibold sm:text-2xl">
+              <ShieldAlert size={24} aria-hidden="true" />
+              Sesión requerida
             </h1>
           </header>
 
           <div className="px-6 py-8">
-            <p className="text-lg font-bold uppercase mb-4">
-              Debes iniciar sesion para acceder al sistema de almuerzos subsidiados.
+            <p className="mb-4 text-base font-semibold text-[#0B3B1E]">
+              Debes iniciar sesión para acceder al sistema de almuerzos subsidiados.
             </p>
 
-            <p className="mb-8 text-sm leading-relaxed">
-              El acceso esta reservado para aprendices, personal de cocina y administradores
-              registrados por el SENA. Autenticandote, tu rol determinara los modulos
+            <p className="mb-8 text-sm leading-relaxed text-slate-600">
+              El acceso está reservado para aprendices, personal de cocina y administradores
+              registrados por el SENA. Al autenticarte, tu rol determina los módulos
               disponibles.
             </p>
 
             <a
               href={RUTA_LOGIN}
-              className="inline-flex items-center gap-2 px-5 py-3 bg-black text-white font-bold border-4 border-black hover:bg-white hover:text-black"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#2e7d32] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1b5e20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2"
             >
               <User size={18} aria-hidden="true" />
-              Iniciar sesion
+              Iniciar sesión
             </a>
           </div>
         </section>
@@ -182,29 +187,29 @@ const App = () => {
   // -------------------------------------------------------------------
   if (rutaActual === 'cocina' && !esOperador) {
     return (
-      <main className="min-h-screen bg-[#FFFF00] text-black font-mono flex items-center justify-center p-6">
-        <section className="w-full max-w-xl border-4 border-black bg-[#FFFF00] shadow-[4px_4px_0px_0px_#000000]">
-          <header className="border-b-4 border-black bg-black text-white px-6 py-4">
-            <h1 className="text-2xl sm:text-3xl font-bold uppercase tracking-tight flex items-center gap-3">
-              <ShieldAlert size={26} aria-hidden="true" />
+      <main className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
+        <section className="w-full max-w-xl overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-sm">
+          <header className="border-b border-[#CBD5E1] bg-[#144522] px-6 py-5 text-white">
+            <h1 className="flex items-center gap-3 text-xl font-semibold sm:text-2xl">
+              <ShieldAlert size={24} aria-hidden="true" />
               Acceso denegado
             </h1>
           </header>
 
           <div className="px-6 py-8">
-            <p className="text-lg font-bold uppercase mb-4">
-              ACCESO DENEGADO: Tu rol de Aprendiz no tiene permisos para el modulo de Cocina
+            <p className="mb-4 text-base font-semibold text-[#0B3B1E]">
+              Tu rol de Aprendiz no tiene permisos para el módulo de Cocina.
             </p>
 
-            <p className="mb-8 text-sm leading-relaxed">
-              El modulo de Cocina y el escaner de codigos QR solo estan disponibles para
+            <p className="mb-8 text-sm leading-relaxed text-slate-600">
+              El módulo de Cocina y el escáner de códigos QR solo están disponibles para
               personal de Cocina y Administradores.
             </p>
 
             <button
               type="button"
               onClick={() => navegar('aprendiz')}
-              className="inline-flex items-center gap-2 px-5 py-3 bg-black text-white font-bold border-4 border-black hover:bg-white hover:text-black"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#2e7d32] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1b5e20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2"
             >
               <QrCode size={18} aria-hidden="true" />
               Volver a mi ficha de Aprendiz
@@ -222,29 +227,37 @@ const App = () => {
   const vistaEfectiva: Vista =
     esOperador && esRutaRaiz(rutaActual) ? 'cocina' : vista === 'cocina' ? 'cocina' : 'aprendiz';
 
+  const claseBotonNav = (activa: boolean): string =>
+    `inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2 ${
+      activa
+        ? 'bg-[#2e7d32] text-white shadow-sm'
+        : 'border border-[#CBD5E1] bg-white text-slate-700 hover:bg-slate-50'
+    }`;
+
   return (
-    <main className="min-h-screen bg-neutral-100 py-10">
+    <main className="min-h-screen bg-[#F8FAFC] py-10">
       <header className="mx-auto mb-8 max-w-3xl px-6">
-        <div className="border-4 border-black bg-[#FFFF00] shadow-[4px_4px_0px_0px_#000000] px-4 py-3 font-mono flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-h-[80px] flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBD5E1] bg-white px-5 py-4 shadow-sm">
           <div className="flex items-center gap-3">
-            <User size={20} aria-hidden="true" />
-            <div>
-              <div className="font-bold uppercase text-sm leading-tight">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#f2f8f3] text-[#2e7d32]">
+              <User size={20} aria-hidden="true" />
+            </span>
+            <div className="leading-tight">
+              <div className="text-sm font-semibold text-[#0B3B1E]">
                 {sesion?.nombre || 'Usuario activo'}
               </div>
-              <div className="text-xs uppercase font-bold leading-tight">
+              <div className="mt-0.5 text-xs font-medium text-slate-500">
                 Rol: {rol || 'aprendiz'}
               </div>
             </div>
           </div>
 
-          <nav className="flex flex-wrap gap-3">
+          <nav className="flex flex-wrap gap-2" aria-label="Secciones del sistema">
             <button
               type="button"
               onClick={() => navegar('aprendiz')}
-              className={`flex items-center gap-2 border-4 border-black px-4 py-2 font-mono font-bold ${
-                vistaEfectiva === 'aprendiz' ? 'bg-black text-white' : 'bg-white text-black'
-              }`}
+              aria-current={vistaEfectiva === 'aprendiz' ? 'page' : undefined}
+              className={claseBotonNav(vistaEfectiva === 'aprendiz')}
             >
               <QrCode size={18} aria-hidden="true" />
               Aprendiz
@@ -254,9 +267,8 @@ const App = () => {
               <button
                 type="button"
                 onClick={() => navegar('cocina')}
-                className={`flex items-center gap-2 border-4 border-black px-4 py-2 font-mono font-bold ${
-                  vistaEfectiva === 'cocina' ? 'bg-black text-white' : 'bg-white text-black'
-                }`}
+                aria-current={vistaEfectiva === 'cocina' ? 'page' : undefined}
+                className={claseBotonNav(vistaEfectiva === 'cocina')}
               >
                 <ScanLine size={18} aria-hidden="true" />
                 Cocina

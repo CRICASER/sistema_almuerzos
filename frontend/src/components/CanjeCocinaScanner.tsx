@@ -30,6 +30,12 @@ const REGION_ID = 'qr-scanner-region';
  * - POST /api/v1/canjear.php con body JSON { qr_signed_token }.
  * - Token CSRF obtenido dinamicamente via useCsrfToken().
  * - Valida respuesta con CanjeResponseSchema.safeParse.
+ *
+ * Identidad visual: tarjeta blanca rounded-xl con borde #CBD5E1 y sombra
+ * suave; titulo en #0B3B1E, accion principal en verde #2e7d32 y resultados
+ * en tarjetas suaves (verde para exito, rojo para error), igual que
+ * login.php y assets/css/estilos.css. El token firmado se conserva en
+ * font-mono porque es un codigo de maquina, no texto de lectura.
  */
 const CanjeCocinaScanner: React.FC<Props> = ({ csrfTokenProp }) => {
   const [token, setToken] = useState('');
@@ -187,15 +193,18 @@ const CanjeCocinaScanner: React.FC<Props> = ({ csrfTokenProp }) => {
 
   const formatConsecutivo = (n: number) => `#${String(n).padStart(3, '0')}`;
 
+  const botonSecundario =
+    'inline-flex items-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2';
+
   return (
-    <section className="p-6 max-w-xl mx-auto">
-      <div className="bg-[#FFFF00] border-4 border-black shadow-[4px_4px_0px_0px_#000000] p-6 font-mono">
-        <h2 className="text-xl font-bold text-black mb-4 flex items-center gap-2">
-          <ScanLine aria-hidden="true" />
+    <section className="mx-auto max-w-xl p-6">
+      <div className="rounded-xl border border-[#CBD5E1] bg-white p-6 shadow-sm">
+        <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-[#0B3B1E]">
+          <ScanLine aria-hidden="true" className="text-[#2e7d32]" />
           Canje · Cocina / Administración
         </h2>
 
-        <label htmlFor="qr-token" className="block mb-2 text-black">
+        <label htmlFor="qr-token" className="mb-2 block text-sm font-medium text-slate-700">
           Token QR firmado
         </label>
         <textarea
@@ -203,13 +212,17 @@ const CanjeCocinaScanner: React.FC<Props> = ({ csrfTokenProp }) => {
           value={token}
           onChange={(e) => setToken(e.target.value)}
           rows={4}
-          className="w-full p-2 border-4 border-black mb-3 font-mono"
+          className="mb-3 w-full rounded-lg border border-[#CBD5E1] bg-white p-3 font-mono text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#2e7d32] focus:outline-none focus:ring-2 focus:ring-[#2e7d32]/30"
           placeholder="token.firma..."
         />
 
         {csrfLoading && (
-          <div role="status" className="mb-4 p-3 border-4 border-black bg-white text-black">
-            <strong>ESTADO:</strong> <span>Obteniendo token de seguridad...</span>
+          <div
+            role="status"
+            className="mb-4 rounded-lg border border-[#CBD5E1] bg-[#f2f8f3] px-4 py-3 text-sm text-slate-700"
+          >
+            <strong className="font-semibold text-[#0B3B1E]">Estado:</strong>{' '}
+            <span>Obteniendo token de seguridad...</span>
           </div>
         )}
 
@@ -218,7 +231,7 @@ const CanjeCocinaScanner: React.FC<Props> = ({ csrfTokenProp }) => {
             type="button"
             onClick={() => mutation.mutate(token)}
             disabled={loading || token.trim() === ''}
-            className="flex items-center gap-2 px-4 py-2 bg-black text-white font-bold border-4 border-black disabled:opacity-60 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#2e7d32] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1b5e20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2e7d32] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? (
               <Loader2 className="animate-spin" size={16} aria-hidden="true" />
@@ -229,29 +242,17 @@ const CanjeCocinaScanner: React.FC<Props> = ({ csrfTokenProp }) => {
           </button>
 
           {!scannerActivo ? (
-            <button
-              type="button"
-              onClick={() => void iniciarEscaner()}
-              className="flex items-center gap-2 px-4 py-2 bg-white text-black font-bold border-4 border-black"
-            >
+            <button type="button" onClick={() => void iniciarEscaner()} className={botonSecundario}>
               <Camera size={16} aria-hidden="true" />
               Escanear QR
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => detenerEscaner()}
-              className="px-4 py-2 bg-white text-black font-bold border-4 border-black"
-            >
+            <button type="button" onClick={() => detenerEscaner()} className={botonSecundario}>
               Detener escáner
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={limpiar}
-            className="flex items-center gap-2 px-4 py-2 bg-white text-black font-bold border-4 border-black"
-          >
+          <button type="button" onClick={limpiar} className={botonSecundario}>
             <Trash2 size={16} aria-hidden="true" />
             Limpiar
           </button>
@@ -260,18 +261,30 @@ const CanjeCocinaScanner: React.FC<Props> = ({ csrfTokenProp }) => {
         <div id={REGION_ID} className="mt-4 w-full" />
 
         {error && (
-          <div role="alert" className="mt-4 p-3 border-4 border-black bg-red-500 text-white">
-            <strong>ERROR:</strong> {error}
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+          >
+            <strong className="font-semibold">Error:</strong> {error}
           </div>
         )}
 
         {resultado && (
-          <div className="mt-4 p-4 border-4 border-black bg-green-400 text-black">
-            <div className="text-lg font-bold">LISTO PARA ENTREGA</div>
-            <div>Reserva ID: {resultado.reservaId}</div>
-            <div>Consecutivo: {formatConsecutivo(resultado.consecutivo)}</div>
-            <div>Operación realizada: {resultado.nuevoEstado}</div>
-            <div>Hora: {resultado.timestamp}</div>
+          <div className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4 text-[#0B3B1E]">
+            <div className="text-base font-semibold">Listo para entrega</div>
+            <div className="mt-1 text-sm text-slate-600">
+              Reserva ID: <span className="font-medium text-[#0B3B1E]">{resultado.reservaId}</span>
+            </div>
+            <div className="text-sm text-slate-600">
+              Consecutivo:{' '}
+              <span className="font-mono font-semibold text-[#0B3B1E]">
+                {formatConsecutivo(resultado.consecutivo)}
+              </span>
+            </div>
+            <div className="text-sm text-slate-600">
+              Operación realizada: <span className="font-medium text-[#0B3B1E]">{resultado.nuevoEstado}</span>
+            </div>
+            <div className="text-sm text-slate-600">Hora: {resultado.timestamp}</div>
           </div>
         )}
       </div>
