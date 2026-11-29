@@ -556,7 +556,7 @@ p {
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
     overflow: hidden;
-    margin-bottom: var(--space-16);
+    margin-bottom: 32px;
     box-shadow: var(--shadow-card);
 }
 
@@ -609,13 +609,20 @@ p {
 }
 
 .ticket-bottom {
-    padding: var(--space-24) var(--space-24) var(--space-32);
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    gap: 24px;
     flex-wrap: wrap;
-    gap: var(--space-16);
+    padding: 24px 24px 32px;
     background-color: var(--bg-surface);
+}
+
+.ticket-user {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 200px;
+    overflow-wrap: anywhere;
 }
 
 .ticket-user .small-label {
@@ -647,20 +654,26 @@ p {
 }
 
 .qr-container {
-    padding: 16px;
-    background-color: var(--bg-surface);
+    padding: 12px;
+    background-color: #FFFFFF;
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
+    border-radius: 12px;
     box-shadow: var(--shadow-card);
     line-height: 0;
     max-width: 100%;
+    flex-shrink: 0;
+    margin-left: auto;
+    margin-right: 0;
 }
 
+/* Legibilidad 1:1: 228 px para 57 módulos = 4 px por módulo, sin reescalado. */
 .qr-container img {
     width: 228px;
-    height: auto;
+    height: 228px;
     max-width: 100%;
     display: block;
+    margin: 0 auto;
+    object-fit: contain;
     image-rendering: pixelated;
 }
 
@@ -2380,12 +2393,22 @@ p {
 
     .ticket-bottom {
         flex-direction: column;
-        align-items: stretch;
-        padding: var(--space-16) var(--space-16) var(--space-24);
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        padding: 16px 16px 32px;
+        text-align: center;
+    }
+
+    .ticket-user {
+        flex: 0 1 auto;
+        width: 100%;
+        text-align: center;
     }
 
     .ticket-qr-section {
         width: 100%;
+        align-items: center;
     }
 
     .qr-container {
@@ -2396,6 +2419,7 @@ p {
         width: 100%;
         height: auto;
         max-width: 228px;
+        aspect-ratio: 1 / 1;
         margin: 0 auto;
     }
 
