@@ -5,6 +5,14 @@ if (!isset($_SESSION['usuario_nombre'])) {
     header("Location: login.php");
     exit;
 }
+
+$nombre_usuario = (string) $_SESSION['usuario_nombre'];
+
+// Fecha legible del menú: solo presentación, sin lógica de negocio.
+$dias_semana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+$meses       = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+                'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+$fecha_menu  = $dias_semana[(int) date('w')] . ' ' . (int) date('j') . ' de ' . $meses[(int) date('n') - 1];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -25,11 +33,27 @@ if (!isset($_SESSION['usuario_nombre'])) {
 <body>
 
     <div class="app-container">
-        
-        <!-- Header con Volver y Fecha/Precio -->
-        <header class="app-header-simple flex-between">
-            <a href="index.php" class="back-link">← Volver</a>
-            <span class="header-info-text">FECHA: MIÉRCOLES 18 NOV · $2.000 COP</span>
+
+        <!-- Header institucional unificado (idéntico en index.php) -->
+        <header class="app-header">
+            <div class="logo-container">
+                <strong class="logo-sena">SENA</strong>
+                <div class="logo-divider"></div>
+                <div class="logo-text">
+                    <span>BIENESTAR AL APRENDIZ</span>
+                    <span>ALMUERZOS SUBSIDIADOS</span>
+                </div>
+            </div>
+            <div class="header-user">
+                <div class="header-user__identity">
+                    <span class="header-user__greeting">Hola, <?= htmlspecialchars($nombre_usuario, ENT_QUOTES, 'UTF-8'); ?></span>
+                    <span class="header-user__role">Aprendiz</span>
+                </div>
+                <form action="logout.php" method="POST" class="header-user__logout">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn-salir">Cerrar Sesión</button>
+                </form>
+            </div>
         </header>
 
         <?php include 'sidebar.php'; ?>
@@ -38,16 +62,18 @@ if (!isset($_SESSION['usuario_nombre'])) {
             <!-- Título -->
             <div class="page-header">
                 <h1 class="page-title">Menú de Hoy</h1>
-                <p class="page-subtitle">MINUTA OFICIAL ·<br>BIENESTAR AL APRENDIZ</p>
+                <p class="page-subtitle">MINUTA OFICIAL · BIENESTAR AL APRENDIZ</p>
+                <p class="menu-meta">
+                    <span><?= htmlspecialchars($fecha_menu, ENT_QUOTES, 'UTF-8'); ?></span>
+                    <span class="menu-meta__price">$2.000 COP</span>
+                </p>
             </div>
 
             <!-- Imagen del Almuerzo -->
             <div class="menu-image-container">
                 <span class="badge-foto">FOTO REAL DEL DÍA</span>
-                <!-- Imagen de referencia (puedes cambiarla por una tuya) -->
                 <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1000&auto=format&fit=crop" alt="Almuerzo del día" class="menu-image">
             </div>
-            <p class="image-disclaimer">VISTA PREVIA · IMAGEN GENERADA DE REFERENCIA</p>
 
             <!-- Lista de Ingredientes -->
             <ul class="menu-list">
@@ -70,7 +96,7 @@ if (!isset($_SESSION['usuario_nombre'])) {
             </ul>
 
             <!-- Botón de Reserva -->
-            <a href="pago_efectivo.php" class="btn-primary" style="display:block; text-align:center; text-decoration:none;">Reservar Este Almuerzo</a>
+            <a href="pago_efectivo.php" class="btn-primary btn-full">Reservar Este Almuerzo</a>
 
         </main>
     </div>

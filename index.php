@@ -88,7 +88,9 @@ try {
 // Solo mientras la ficha sea válida y el token viva en esta sesión.
 if ($tiene_ficha && !empty($qr_valor) && in_array($estado_reserva, ['pendiente', 'pagado'], true)) {
     try {
-        $qr_data_uri = qr_data_uri($qr_valor, 6, 4);
+        // Escala 4 => módulo de 4 px reales; se muestra a tamaño natural (228 px
+        // para la versión 8) para que la cámara del móvil lo lea nítido.
+        $qr_data_uri = qr_data_uri($qr_valor, 4, 4);
     } catch (Throwable $e) {
         error_log('[QR GENERATION ERROR] ' . $e->getMessage());
         $qr_data_uri = null;
@@ -127,7 +129,7 @@ $qr_validez_texto = match ($estado_reserva) {
 <body>
 
     <div class="app-container">
-        <!-- Header -->
+        <!-- Header institucional unificado (idéntico en menu.php) -->
         <header class="app-header">
             <div class="logo-container">
                 <strong class="logo-sena">SENA</strong>
@@ -137,18 +139,24 @@ $qr_validez_texto = match ($estado_reserva) {
                     <span>ALMUERZOS SUBSIDIADOS</span>
                 </div>
             </div>
-            <form action="logout.php" method="POST" style="margin: 0;">
-                <?= csrf_field() ?>
-                <button type="submit" class="btn-salir" style="font-family: inherit; cursor: pointer;">Cerrar Sesión</button>
-            </form>
+            <div class="header-user">
+                <div class="header-user__identity">
+                    <span class="header-user__greeting">Hola, <?= htmlspecialchars($nombre_usuario, ENT_QUOTES, 'UTF-8'); ?></span>
+                    <span class="header-user__role">Aprendiz</span>
+                </div>
+                <form action="logout.php" method="POST" class="header-user__logout">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn-salir">Cerrar Sesión</button>
+                </form>
+            </div>
         </header>
 
         <?php include 'sidebar.php'; ?>
 
         <main class="app-main">
-            <!-- Saludo -->
+            <!-- Saludo: el nombre ya vive en el header institucional -->
             <div class="greeting-section">
-                <h1>Hola, <?= htmlspecialchars($nombre_usuario, ENT_QUOTES, 'UTF-8'); ?></h1>
+                <h1>Tu ficha de hoy</h1>
                 <p class="date-text">JORNADA: <?= htmlspecialchars($user_jornada, ENT_QUOTES, 'UTF-8'); ?></p>
                 <p class="subtitle">Tu almuerzo, sin hacer fila.</p>
             </div>
@@ -166,7 +174,9 @@ $qr_validez_texto = match ($estado_reserva) {
                     <span class="quota-price">$2.000 COP</span>
                 </div>
                 <div class="quota-number">
-                    <?= $cupos_disponibles ?> <span class="quota-total">/ 100</span> <span class="quota-text">CUPOS</span>
+                    <span class="quota-value"><?= $cupos_disponibles ?></span>
+                    <span class="quota-total">/ 100</span>
+                    <span class="quota-text">CUPOS</span>
                 </div>
                 <p class="quota-desc">DISPONIBLES · EN TIEMPO REAL</p>
             </div>
@@ -214,27 +224,34 @@ $qr_validez_texto = match ($estado_reserva) {
                             <p class="user-doc">DOC. <?= htmlspecialchars($user_doc, ENT_QUOTES, 'UTF-8'); ?></p>
                         </div>
                         <div class="ticket-qr-section">
-                            <div class="qr-container">
-                                <?php if ($qr_data_uri): ?>
-                                    <img src="<?= $qr_data_uri ?>" alt="Código QR de la ficha <?= htmlspecialchars($codigo_ficha ?? '', ENT_QUOTES, 'UTF-8') ?>" width="132" height="132">
-                                <?php elseif ($estado_reserva === 'entregado'): ?>
-                                    <div class="qr-placeholder">✓<span>ENTREGADO</span></div>
-                                <?php else: ?>
-                                    <div class="qr-placeholder">#<span><?= htmlspecialchars(str_replace('#', '', $codigo_ficha ?? ''), ENT_QUOTES, 'UTF-8') ?></span></div>
-                                <?php endif; ?>
-                            </div>
-                            <div class="qr-instructions">
-                                <?php if ($qr_data_uri): ?>
+                            <?php if ($qr_data_uri): ?>
+                                <div class="qr-container">
+                                    <img src="<?= $qr_data_uri ?>" alt="Código QR de la ficha <?= htmlspecialchars($codigo_ficha ?? '', ENT_QUOTES, 'UTF-8') ?>" width="228" height="228">
+                                </div>
+                                <div class="qr-instructions">
                                     <p>PRESENTA TU QR<br>EN CAFETERÍA</p>
                                     <p class="qr-validity"><?= htmlspecialchars($qr_validez_texto, ENT_QUOTES, 'UTF-8') ?></p>
-                                <?php elseif ($estado_reserva === 'entregado'): ?>
+                                </div>
+                            <?php elseif ($estado_reserva === 'entregado'): ?>
+                                <div class="qr-container">
+                                    <div class="qr-placeholder">✓<span>ENTREGADO</span></div>
+                                </div>
+                                <div class="qr-instructions">
                                     <p>ALMUERZO<br>YA ENTREGADO</p>
                                     <p class="qr-validity">FICHA CANJEADA</p>
-                                <?php else: ?>
+                                </div>
+                            <?php else: ?>
+                                <!-- Sin token QR en esta sesión: se muestra el código de contingencia real, no un QR falso. -->
+                                <div class="qr-contingencia" role="note" aria-label="Código de contingencia de la ficha">
+                                    <span class="qr-contingencia__label">Código de contingencia</span>
+                                    <span class="qr-contingencia__codigo"><?= htmlspecialchars($codigo_ficha ?? '#000', ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span class="qr-contingencia__nota">No pudimos mostrar tu QR en esta sesión. Presenta este código en cafetería.</span>
+                                </div>
+                                <div class="qr-instructions">
                                     <p>QR NO DISPONIBLE<br>EN ESTA SESIÓN</p>
                                     <p class="qr-validity">USA TU CÓDIGO <?= htmlspecialchars($codigo_ficha ?? '', ENT_QUOTES, 'UTF-8') ?></p>
-                                <?php endif; ?>
-                            </div>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>

@@ -609,10 +609,12 @@ p {
 }
 
 .ticket-bottom {
-    padding: var(--space-24);
+    padding: var(--space-24) var(--space-24) var(--space-32);
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-16);
     background-color: var(--bg-surface);
 }
 
@@ -651,11 +653,13 @@ p {
     border-radius: var(--radius-sm);
     box-shadow: var(--shadow-card);
     line-height: 0;
+    max-width: 100%;
 }
 
 .qr-container img {
-    width: 132px;
-    height: 132px;
+    width: 228px;
+    height: auto;
+    max-width: 100%;
     display: block;
     image-rendering: pixelated;
 }
@@ -2167,4 +2171,237 @@ p {
         font-size: 1.5rem;
     }
 }
+
+/* ============================================================================
+   19. VISTAS DEL APRENDIZ UNIFICADAS (index.php · menu.php · sidebar.php)
+   Header único, navegación con estado activo, ticket con aire y QR legible.
+   ============================================================================ */
+
+/* --- Identidad del usuario en el header institucional --- */
+.header-user {
+    display: flex;
+    align-items: center;
+    gap: var(--space-16);
+    min-width: 0;
+}
+
+.header-user__identity {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    min-width: 0;
+}
+
+.header-user__greeting {
+    color: var(--text-inverted);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.header-user__role {
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.header-user__logout {
+    margin: 0;
+}
+
+.header-user .btn-salir {
+    cursor: pointer;
+    font-family: inherit;
+}
+
+/* --- Navegación lateral: etiqueta y estado activo --- */
+.sidebar-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: var(--space-8);
+}
+
+.sidebar-link--active,
+.sidebar-link--active:hover {
+    background-color: #F0FDF4;
+    color: #144522;
+    border-left-color: #2e7d32;
+    font-weight: 700;
+}
+
+/* --- Cupos: "99" y "/ 100 CUPOS" sobre la misma línea base --- */
+.quota-value {
+    font-size: 3rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Menú del día: fecha y precio bajo el título --- */
+.menu-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px var(--space-12);
+    margin-top: var(--space-12);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.menu-meta__price {
+    color: var(--sena-green-btn);
+}
+
+/* --- Ticket: instrucciones con aire suficiente bajo el QR --- */
+.ticket-qr-section {
+    gap: var(--space-4);
+}
+
+/* --- Sin QR en sesión: código de contingencia legible (nunca un QR falso) --- */
+.qr-contingencia {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 228px;
+    padding: var(--space-16);
+    background-color: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-radius: var(--radius-sm);
+    text-align: center;
+}
+
+.qr-contingencia__label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #B45309;
+}
+
+.qr-contingencia__codigo {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: #0F172A;
+    font-variant-numeric: tabular-nums;
+}
+
+.qr-contingencia__nota {
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #92400E;
+}
+
+/* --- Móvil y tablet: la navegación deja de ocultarse --- */
+@media (max-width: 1023px) {
+    .sidebar:not(.admin-sidebar) {
+        display: block;
+        padding: var(--space-8) var(--space-16);
+        background-color: var(--bg-surface);
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .sidebar:not(.admin-sidebar) .sidebar-label {
+        display: none;
+    }
+
+    .sidebar:not(.admin-sidebar) .nav-sidebar {
+        flex-direction: row;
+        gap: var(--space-8);
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .sidebar:not(.admin-sidebar) .nav-sidebar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .sidebar:not(.admin-sidebar) .sidebar-link {
+        border-left: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+        padding: var(--space-8) var(--space-12);
+        white-space: nowrap;
+    }
+
+    .sidebar:not(.admin-sidebar) .sidebar-link--active {
+        border-bottom-color: var(--sena-green-btn);
+    }
+}
+
+@media (max-width: 640px) {
+    .app-header {
+        flex-wrap: wrap;
+        row-gap: var(--space-8);
+        padding: var(--space-12) var(--space-16);
+    }
+
+    .app-header .logo-text {
+        display: none;
+    }
+
+    .header-user {
+        margin-left: auto;
+        gap: var(--space-12);
+    }
+
+    .header-user__greeting {
+        font-size: 0.8125rem;
+        max-width: 140px;
+    }
+
+    .header-user__role {
+        font-size: 0.625rem;
+    }
+
+    .header-user .btn-salir {
+        padding: var(--space-4) var(--space-8);
+        font-size: 0.6875rem;
+    }
+
+    .ticket-bottom {
+        flex-direction: column;
+        align-items: stretch;
+        padding: var(--space-16) var(--space-16) var(--space-24);
+    }
+
+    .ticket-qr-section {
+        width: 100%;
+    }
+
+    .qr-container {
+        margin: 0 auto;
+    }
+
+    .qr-container img {
+        width: 100%;
+        height: auto;
+        max-width: 228px;
+        margin: 0 auto;
+    }
+
+    .qr-instructions p {
+        font-size: 0.75rem;
+    }
+}
+
 
