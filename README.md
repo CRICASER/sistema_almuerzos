@@ -1,131 +1,367 @@
-# Sistema de Almuerzos Subsidiados SENA
+# Sistema de Gestión y Validación de Almuerzos Subsidiados
 
-Plataforma web institucional desarrollada en PHP nativo para la reserva, gestión de pagos y entrega de almuerzos subsidiados para aprendices del SENA.
+**SENA — Barbosa, Santander** · Bienestar al Aprendiz
 
----
-
-## 1. Requisitos Previos
-
-- **PHP**: 8.1 o superior con extensiones `pdo`, `pdo_mysql`, `curl` y `json` activadas.
-- **Base de Datos**: MariaDB 10.4+ o MySQL 8.0+ (disponible en XAMPP).
-- **Servidor Web**: Apache (mediante XAMPP en `htdocs/sistema_almuerzos`).
+Plataforma web institucional para reservar, pagar y validar almuerzos subsidiados de **$2.000 COP**. Sustituye la fila presencial por una ficha digital con código y QR firmado, controla el cupo diario y deja trazabilidad de cada movimiento.
 
 ---
 
-## 2. Configuración e Instalación
+## 1. Descripción del Proyecto
 
-1. **Clonar o ubicar el proyecto**:
-   Asegúrate de que el directorio del proyecto se encuentre en:
+El sistema cubre el ciclo completo del apoyo alimentario:
+
+1. El aprendiz se autentica en `login.php` con su documento y contraseña.
+2. En `index.php` consulta los cupos del día y solicita una ficha. `reservar.php` la crea en estado `pendiente` dentro de una transacción que descuenta el cupo y asigna el consecutivo.
+3. El pago se realiza desde `pago_efectivo.php` o `pago_nequi.php`. Ambos formularios envían a `procesar_pago.php`, que valida la pertenencia de la ficha, el estado y la ventana de pago de 30 minutos, y la marca como `pagado`.
+4. Con la ficha pagada, `index.php` y `pago_nequi.php` muestran el QR firmado y el código visual (`#001`).
+5. Cocina o administración ingresan a `admin_panel.php` para validar y canjear el QR o el código de contingencia. El canje es atómico y queda auditado.
+6. Si el pago no ocurre dentro de la ventana configurada, `config/reservas.php` libera la ficha de forma perezosa al inicio de las vistas principales.
+
+> **Importante:** el pago es **simulado**. No existe pasarela real de Nequi ni de efectivo: el formulario solo confirma la ficha contra la base de datos. La selección de método es parte de la interfaz.
+
+### 1.1 Roles del sistema
+
+| Rol | Punto de entrada | Funciones implementadas |
+|---|---|---|
+| **Aprendiz** | `login.php` → `index.php` | Consultar cupos, reservar ficha, pagar (simulado), ver y presentar el QR o el código de ficha. |
+| **Cocina** | `login.php` → `admin_panel.php` | Validar QR o código, canjear fichas, consultar métricas del día y el historial de auditoría. |
+| **Administrador** | `login.php` → `admin_panel.php` | Las mismas funciones del panel que cocina; el rol se controla en la base de datos. |
+
+El autorregistro (`registro.php`) solo está habilitado cuando existe un `codigo_registro` institucional configurado. Si la clave está vacía, el registro público queda cerrado y el formulario no se muestra. El módulo `restablecer.php` existe como vista, pero está marcado **en construcción**: no hay recuperación de contraseña implementada.
+
+---
+
+## 2. Arquitectura y Stack Tecnológico
+
+| Capa | Tecnología | Detalle |
+|---|---|---|
+| Backend | **PHP 8.1+** nativo | Sin framework ni Composer; módulos propios en `config/` y `models/`. |
+| Base de datos | **MariaDB 10.4+ / MySQL 8.0+** (InnoDB) | Acceso exclusivo mediante **PDO** con sentencias preparadas. |
+| Frontend | **React 18 + TypeScript 5 + Vite 5** | SPA en `frontend/` con TanStack Query, Zod, Tailwind CSS 4, lucide-react y `html5-qrcode` para el escáner. |
+| Servidor web | **Apache 2.4** | `.htaccess` en la raíz y en `frontend/public/` para seguridad, rewrite y caché. |
+| QR | **PHP puro + zlib** | Codificador propio en `config/qr_generator.php`; sin GD, sin APIs externas y sin dependencias de terceros. |
+| Sesiones | Sesiones nativas de PHP | Cookies `HttpOnly`, `SameSite=Lax` y `Secure` automático sobre HTTPS. |
+
+La aplicación combina dos modos de entrega:
+
+- **Vistas PHP renderizadas en servidor** para el flujo institucional (login, reserva, pago, panel administrativo).
+- **API REST JSON v1** (`api/v1/`) para la SPA React: `csrf.php`, `sesion.php`, `reservar.php` y `canjear.php`. La API reutiliza la misma sesión y el mismo token CSRF.
+
+### 2.1 Estructura del repositorio
+
+```text
+sistema_almuerzos/
+├── index.php                 # Panel del aprendiz: cupos, ficha y QR
+├── login.php                 # Autenticación y rate limiting
+├── registro.php              # Autorregistro con código institucional
+├── restablecer.php           # Vista de recuperación (en construcción)
+├── reservar.php              # Creación transaccional de la reserva
+├── pago_efectivo.php         # Formulario de pago en efectivo (simulado)
+├── pago_nequi.php            # Formulario de pago Nequi (simulado)
+├── procesar_pago.php         # Confirma el pago y aplica expiración
+├── ficha_liberada.php        # Aviso de ficha vencida
+├── admin_panel.php           # Panel de cocina/administración
+├── logout.php
+├── menu.php / sidebar.php    # Navegación de las vistas PHP
+├── assets/
+│   ├── css/estilos.css
+│   └── img/cuchara.png
+├── api/v1/
+│   ├── csrf.php              # Bootstrap del token CSRF
+│   ├── sesion.php            # Estado de la sesión para React
+│   ├── reservar.php          # POST: crear reserva (solo aprendiz)
+│   └── canjear.php           # POST: canjear QR (cocina/administrador)
+├── config/
+│   ├── seguridad.php         # Sesión segura, CSRF y cabeceras de origen
+│   ├── database.php          # Conexión PDO y zona horaria
+│   ├── reservas.php          # Expiración perezosa de fichas
+│   ├── auditoria.php         # Registro no bloqueante de acciones
+│   ├── qr.php                # Token y firma HMAC-SHA256
+│   ├── qr_generator.php      # Codificador QR y PNG nativo
+│   ├── rate_limit.php        # Rate limiting anti-fuerza bruta
+│   └── config.example.php    # Plantilla de configuración local
+├── models/ReservaModel.php   # Persistencia transaccional de reservas
+├── migrations/               # 001 a 006 (ver sección 2.3)
+├── tests/                    # Suites CLI y E2E
+├── frontend/                 # SPA React + Vite
+├── database.sql              # Esquema base: usuarios y reservas
+├── .htaccess                 # Blindaje Apache de la raíz
+└── README.md
+```
+
+### 2.2 Modelo de datos
+
+- **`usuarios`**: documento único, nombre, ficha, programa, jornada, `password_hash`, rol (`aprendiz`, `cocina`, `administrador`) y estado (`activo`/`inactivo`).
+- **`reservas`**: usuario, fecha, estado (`pendiente`, `pagado`, `entregado`, `cancelado`, `liberado`), código de ficha, `qr_token_hash` y marcas de creación. La columna generada `usuario_reserva_activa` impide dos reservas activas del mismo usuario en la misma fecha.
+- **`cupos_dia`**: cupos disponibles y último consecutivo por fecha; es la fila que se bloquea con `FOR UPDATE` al reservar.
+- **`auditoria`**: usuario u operador, acción, detalle, IP y fecha.
+
+### 2.3 Migraciones
+
+| Archivo | Propósito |
+|---|---|
+| `001_cupos_dia_y_unicidad.sql` | Crea `cupos_dia`, la columna generada de reserva activa y los índices únicos por fecha/código y fecha/usuario. |
+| `002_indice_expiracion.sql` | Índice `idx_estado_fecha_creacion` para la expiración perezosa. |
+| `003_auditoria.sql` | Crea la tabla `auditoria` (usuario, acción, detalle, IP, fecha). |
+| `004_qr_tokens.sql` | Incorporación histórica de `qr_token_hash`. **`database.sql` ya crea esta columna**; aplica 004 solo sobre bases antiguas que aún no la tengan. |
+| `005_refactor_schema.sql` | Alinea el esquema con `consecutivo`, `created_at` y columnas de auditoría; es idempotente. |
+| `006_fix_enum_liberado.sql` | Reconciliación del `ENUM` de estado para incluir `liberado`. |
+
+---
+
+## 3. Controles de Seguridad Implementados (AppSec)
+
+### 3.1 Tokens QR firmados y almacenamiento del hash
+
+- `reservar.php` genera un token opaco de **32 bytes** con `random_bytes(32)` (64 caracteres hexadecimales).
+- El token se firma con **HMAC-SHA256** usando `qr_secret`, que vive únicamente en `config/config.local.php`. El valor del QR es `<token>.<firma>`.
+- En la base de datos **nunca** se guarda el token ni el QR: solo `hash('sha256', $token)` en `qr_token_hash` (columna `UNIQUE`).
+- La validación recalcula la firma y la compara con `hash_equals()`, en tiempo constante. Un QR manipulado se rechaza antes de consultar la base de datos.
+- El PNG se construye **byte a byte** en `config/qr_generator.php` con `zlib`/`gzcompress` y CRC32, sin GD, sin Composer, sin APIs externas y sin librerías de terceros. En `index.php` se renderiza a escala 4, lo que produce **228×228 px** para el QR de versión 8 (49 módulos + borde de 4, a 4 px por módulo). `pago_nequi.php` usa escala 8 para pantalla.
+- El valor firmado vive en la sesión del aprendiz y solo mientras la ficha es válida. Si la sesión se pierde, no puede reconstruirse desde la base de datos; en ese caso se usa el **código de contingencia** (`#001`). Las fichas heredadas con hash `LEGACY...` tampoco pueden validarse por QR.
+
+### 3.2 Concurrencia y canje atómico
+
+- La creación de reservas en `models/ReservaModel.php` y el canje en `admin_panel.php` se ejecutan con `beginTransaction()`.
+- La fila de `cupos_dia` y la reserva se bloquean con `SELECT ... FOR UPDATE` antes de decidir, lo que serializa dos peticiones simultáneas y evita sobreventa o doble entrega.
+- Los índices `UNIQUE` (`qr_token_hash`, `fecha` + `codigo_ficha`, `fecha` + reserva activa) actúan como red de seguridad a nivel de base de datos.
+- El canje exige `estado = 'pagado'` en el `UPDATE` y comprueba `rowCount()`. Un segundo intento devuelve el mensaje de doble canje.
+- `reservar.php` también soporta la API v1 (`api/v1/reservar.php`), que responde `409 ALREADY_RESERVED` o `409 NO_CUPOS` según el caso.
+
+### 3.3 CSRF, XSS, inyección SQL, IDOR y privilegios
+
+| Control | Implementación |
+|---|---|
+| **CSRF** | `csrf_verificar()` en `config/seguridad.php` valida `hash_equals()` sobre el token de sesión y además revisa `Sec-Fetch-Site` y `Origin`. Se regenera el token al iniciar sesión. La API acepta `X-CSRF-Token` o el campo del cuerpo. |
+| **XSS** | Los datos de usuario (nombres, documentos, códigos de ficha y mensajes flash) se imprimen con `htmlspecialchars(..., ENT_QUOTES, 'UTF-8')`. El atributo `value` del panel también se escapa. |
+| **Inyección SQL** | PDO con sentencias preparadas y `PDO::ATTR_EMULATE_PREPARES => false`. La búsqueda del panel enlaza sus parámetros, incluido el `LIKE`. |
+| **IDOR** | `procesar_pago.php` carga la reserva filtrando por `id` **y** `id_usuario` de la sesión; `index.php` y `admin_panel.php` derivan el usuario de la sesión, nunca de un parámetro. |
+| **Escalada de privilegios** | `admin_panel.php` exige rol `cocina` o `administrador`; `api/v1/reservar.php` exige `aprendiz`; `api/v1/canjear.php` exige `cocina` o `administrador`. Las rutas protegidas redirigen a `login.php` sin sesión. |
+
+### 3.4 Blindaje de producción
+
+#### Registro público cerrado por defecto
+
+`registro.php` lee `app.codigo_registro`. Si está vacío, el formulario no se muestra y todo `POST` se rechaza. Si está configurado, el código se compara con `hash_equals()` para evitar fugas por temporización.
+
+#### Rate limiting anti-fuerza bruta
+
+`config/rate_limit.php` implementa un limitador por archivos JSON atómicos:
+
+- Archivos en `sys_get_temp_dir()` con el prefijo `sena_almuerzos_rl_` y un hash SHA-256 de la clave en el nombre (nunca el documento en claro).
+- Ciclo leer → modificar → escribir protegido con `fopen(..., 'c+')` y `flock($handle, LOCK_EX)`, lo que elimina la carrera entre peticiones simultáneas.
+- Un archivo ausente, vacío o con JSON corrupto se interpreta como **cero intentos** y se sobrescribe; nunca lanza una excepción que rompa el login.
+- Si el archivo no puede abrirse o bloquearse, el limitador **deja pasar** la petición (fail-open) y registra el problema en `error_log`: se prioriza no dejar el acceso fuera de servicio.
+- Claves: `login` = `REMOTE_ADDR | documento`; `registro` = `REMOTE_ADDR`.
+- Umbral: **5 intentos fallidos por ventana de 600 segundos**. Al alcanzarlo, la vista muestra los minutos restantes calculados con `ceil($espera_seg / 60)`.
+- Login correcto y registro exitoso limpian el contador.
+
+La IP se toma **siempre** de `$_SERVER['REMOTE_ADDR']`. No se confía en `X-Forwarded-For` porque el cliente puede falsificarla y evadir el bloqueo. Detrás de un proxy inverso se limitaría la IP del proxy; habilitar la IP real exigiría una lista explícita de proxies de confianza.
+
+#### Aislamiento de secretos
+
+- Las credenciales y `qr_secret` viven en `config/config.local.php`, ignorado por Git.
+- `config/qr.php` rechaza el placeholder de `config.example.php` y exige una clave de al menos 64 caracteres; registra el problema en el log sin exponer la clave.
+- `.htaccess` bloquea por HTTP los directorios `config`, `migrations`, `models`, `tests`, `backups` y `.git`, y la descarga de archivos `.env`, `.ini`, `.log`, `.sql`, `.bak`, `.old`, `.sh`, `.lock`, `.yml`, `.yaml` y `.md`.
+
+#### Cabeceras HTTP y cookies
+
+- `.htaccess` aplica `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` y `Referrer-Policy: strict-origin-when-cross-origin`.
+- Fuerza HTTPS con `mod_rewrite` salvo en `localhost` y `127.0.0.1`, para no romper el entorno local.
+- `config/seguridad.php` activa `session.use_strict_mode`, `session.use_only_cookies`, `HttpOnly`, `SameSite=Lax` y `Secure` automático cuando detecta HTTPS.
+- Cierre de sesión por 30 minutos de inactividad y rotación del identificador cada 15 minutos en sesiones autenticadas.
+- `session_regenerate_id(true)` al iniciar sesión y regeneración del token CSRF.
+
+#### Contraseñas y trazabilidad
+
+- `password_hash()` con `PASSWORD_BCRYPT` en el registro y `password_verify()` en el login.
+- Rehash automático con `password_needs_rehash()` cuando cambia el algoritmo o el costo.
+- `registrar_auditoria()` guarda acciones sensibles (`INICIO_SESION`, `REGISTRO`, `RESERVA`, `PAGO`, `QR_CANJEADO`, `CIERRE_SESION`, etc.) con IP y detalle. Si el `INSERT` falla, el error se silencia y el flujo del usuario continúa.
+- Los errores de conexión y de pago se registran en `error_log`; al usuario se le muestra un mensaje genérico, sin credenciales ni trazas.
+
+### 3.5 Limitaciones conocidas
+
+- No hay recuperación de contraseña: `restablecer.php` es solo una vista informativa.
+- El pago es simulado; no se integra con una pasarela real ni concilia transacciones externas.
+- El limitador es local al servidor (archivos en el directorio temporal). En un despliegue con varios nodos, cada nodo mantiene su propio contador.
+- La aplicación no define CSP ni HSTS; si se requieren, deben configurarse en Apache.
+- El QR solo puede mostrarse en la sesión que creó la ficha; la contingencia cubre la pérdida de sesión.
+
+---
+
+## 4. Suite de Pruebas Automatizadas
+
+Las pruebas se ejecutan desde la raíz del proyecto, con el CLI de PHP en el `PATH`.
+
+### 4.1 Requisitos
+
+1. `config/config.local.php` con credenciales válidas de MariaDB/MySQL.
+2. Base de datos **`sena_almuerzos_test`** creada y con el esquema completo (tablas `usuarios`, `reservas`, `cupos_dia`, `auditoria` y migraciones aplicadas).
+3. Para las suites HTTP, Apache activo y el proyecto accesible en `http://127.0.0.1/sistema_almuerzos`.
+4. `qr_secret` configurado: `tests/qr_token.php` firma y valida tokens reales.
+
+Las suites CLI se niegan a ejecutarse si la conexión no apunta a `sena_almuerzos_test`; no tocan la base operativa.
+
+### 4.2 Comandos principales
+
+```bash
+# Tokens QR firmados, manipulación, PNG, persistencia del hash y canje atómico
+php tests/qr_token.php
+
+# Expiración perezosa de reservas pendientes a los 30 minutos
+php tests/expiracion.php
+
+# Suite E2E de la API v1 (requiere Apache en el puerto 80)
+php tests/test_api_v1.php
+```
+
+- **`tests/qr_token.php`**: **49 aserciones**. Cubre formato y firma HMAC-SHA256, detección de QR manipulado, normalización del código de contingencia, dimensiones y firma del PNG, comprobación de que la base guarda solo el hash, canje atómico con `FOR UPDATE`, bloqueo del doble canje y canje por código.
+- **`tests/expiracion.php`**: verifica que una reserva `pendiente` de hace 31 minutos pasa a `liberado` y que una de hace 10 minutos permanece `pendiente`.
+- **`tests/test_api_v1.php`**: ejecuta la API real por HTTP con cURL. Comprueba reserva exitosa (`201`), reserva duplicada (`409 ALREADY_RESERVED`), canje por cocina (`200`), doble canje (`409 ALREADY_REDEEMED`) y token manipulado (`422 INVALID_SIGNATURE`). Inyecta sesiones PHP en el directorio de sesiones de Apache y requiere que `app.entorno` sea `local`.
+
+### 4.3 Otras suites disponibles
+
+```bash
+php tests/concurrencia_reservas.php   # 50 peticiones concurrentes reales
+php tests/auditoria.php               # integridad de auditoría y blindaje IDOR
+php tests/qr_e2e_http.php             # flujo HTTP completo: login, reserva, QR y canje
+```
+
+`concurrencia_reservas.php` y `qr_e2e_http.php` dependen de Apache y de rutas/credenciales locales; revisa sus constantes antes de ejecutarlos. `auditoria.php` prueba además que un fallo de auditoría no interrumpe el flujo.
+
+---
+
+## 5. Guía de Instalación Local (XAMPP) y Despliegue en Producción
+
+### 5.1 Requisitos
+
+- **PHP 8.1+** con extensiones `pdo_mysql`, `mbstring`, `json`, `zlib` y `curl` (esta última para las suites HTTP). No se requiere GD ni Composer.
+- **Apache 2.4** con `mod_rewrite` y `mod_headers`.
+- **MariaDB 10.4+** o **MySQL 8.0+**.
+- **Node.js 18+** solo si se va a compilar o ejecutar el frontend React.
+
+### 5.2 Instalación local en XAMPP
+
+1. Instala XAMPP e inicia **Apache** y **MySQL** desde el panel de control.
+2. Copia el proyecto en:
+
    ```text
    C:\xampp\htdocs\sistema_almuerzos
    ```
 
-2. **Configuración de credenciales**:
-   Copia el archivo de plantilla a tu configuración local si aún no existe:
+3. Crea la configuración local a partir de la plantilla:
+
    ```bash
-   cp config/config.example.php config/config.local.php
+   copy config\config.example.php config\config.local.php
    ```
-   Ajusta los parámetros de base de datos (`host`, `dbname`, `username`, `password`) en `config/config.local.php`. Este archivo está explícitamente ignorado por Git.
 
-   Además, define la clave secreta de firma de los QR en `config/config.local.php`:
-   ```php
-   $config['qr_secret'] = 'CADENA_ALEATORIA_DE_64_O_MAS_CARACTERES';
+   Ajusta `db.host`, `db.dbname`, `db.username` y `db.password`. Mantén `app.timezone` en `America/Bogota` y `app.entorno` en `local` para habilitar la base de pruebas. Define `app.tiempo_expiracion_min` (30 por defecto) y `app.codigo_registro` (déjalo vacío para cerrar el autorregistro).
+
+4. Genera la clave de firma QR y cópiala en `qr_secret`:
+
+   ```bash
+   php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
    ```
-   Genera una con `bin2hex(random_bytes(32))` (64 caracteres hexadecimales). La clave
-   **nunca** debe guardarse en archivos públicos ni subirse al repositorio: `config/qr.php`
-   exige un mínimo de 64 caracteres y registra en `error_log` si falta o es débil.
 
-3. **Creación e importación de la base de datos principal**:
-   En el cliente de MySQL / phpMyAdmin o terminal:
+   Debe ser una cadena hexadecimal de 64 caracteres. No uses el placeholder de la plantilla: `config/qr.php` lo rechaza.
+
+5. Importa el esquema base:
+
    ```bash
    mysql -u root -p < database.sql
    ```
 
-4. **Base de datos de pruebas (Obligatoria para tests)**:
-   Para ejecutar la suite de pruebas sin alterar datos operativos:
-   ```sql
-   CREATE DATABASE IF NOT EXISTS `sena_almuerzos_test` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+6. Aplica las migraciones que completan el esquema (001, 002, 003, 005 y 006). No apliques 004 sobre una base recién creada con `database.sql`, porque esa columna ya existe:
+
+   ```bash
+   mysql -u root -p -D sena_almuerzos < migrations/001_cupos_dia_y_unicidad.sql
+   mysql -u root -p -D sena_almuerzos < migrations/002_indice_expiracion.sql
+   mysql -u root -p -D sena_almuerzos < migrations/003_auditoria.sql
+   mysql -u root -p -D sena_almuerzos < migrations/005_refactor_schema.sql
+   mysql -u root -p -D sena_almuerzos < migrations/006_fix_enum_liberado.sql
    ```
 
----
+   La migración 002 también puede aplicarse con `php migrations/apply_002.php sena_almuerzos`.
 
-## 3. Migraciones de Esquema
+7. Crea la base de pruebas reutilizando el esquema ya migrado:
 
-Las modificaciones estructurales se gestionan de forma idempotente en el directorio `/migrations`:
-- Ejecución secuencial en MySQL/MariaDB:
-  ```bash
-  mysql -u root -p -D sena_almuerzos < migrations/001_cupos_dia_y_unicidad.sql
-  mysql -u root -p -D sena_almuerzos < migrations/002_indice_expiracion.sql
-  mysql -u root -p -D sena_almuerzos < migrations/003_auditoria.sql
-  mysql -u root -p -D sena_almuerzos < migrations/004_qr_tokens.sql
-  ```
+   ```bash
+   mysql -u root -p -e 'CREATE DATABASE IF NOT EXISTS sena_almuerzos_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;'
+   mysqldump -u root -p --no-data sena_almuerzos > C:\xampp\tmp\esquema.sql
+   mysql -u root -p sena_almuerzos_test < C:\xampp\tmp\esquema.sql
+   ```
 
-  Nota: las migraciones `001`, `002`, `003` y `004` no incluyen `USE <base>`; se
-  aplican sobre la base seleccionada en el cliente MySQL o con el flag `-D`.
+   `database.sql` incluye `USE sena_almuerzos`, por lo que no debe importarse directamente con `-D sena_almuerzos_test`.
 
-### 3.1 Migracion 004 - Tokens QR firmados
+8. Crea el primer usuario administrador (no hay usuarios sembrados en el esquema). Genera el hash y ejecuta el `INSERT`:
 
-`migrations/004_qr_tokens.sql` agrega a `reservas` la columna
-`qr_token_hash VARCHAR(64) UNIQUE NOT NULL`. En la base de datos se almacena
-**unicamente el hash SHA-256 del token**; el token firmado jamas se persiste.
+   ```bash
+   php -r "echo password_hash('TuClaveSegura', PASSWORD_BCRYPT), PHP_EOL;"
+   ```
 
-La migracion es idempotente y se aplica en cuatro pasos (columna nullable,
-indice unico, poblar placeholders `LEGACY`, y finalmente `NOT NULL`). Las fichas
-heredadas quedan con hash placeholder y **no pueden validarse por QR**, solo por
-el codigo de contingencia (`#001`).
+   ```sql
+   INSERT INTO usuarios (documento, nombre_completo, ficha, programa, jornada, password_hash, rol, estado)
+   VALUES ('1000000000', 'Administrador SENA', '0000000', 'Bienestar al Aprendiz', 'manana', '<hash_generado>', 'administrador', 'activo');
+   ```
 
-Para aplicacion en ambas bases:
-```bash
-mysql -u root -p -D sena_almuerzos < migrations/004_qr_tokens.sql
-mysql -u root -p -D sena_almuerzos_test < migrations/004_qr_tokens.sql
-```
+9. Verifica que Apache tenga `AllowOverride All` en `htdocs` para que se apliquen los `.htaccess`, y que el usuario de Apache pueda escribir en `sys_get_temp_dir()` (el rate limiting crea allí sus archivos).
 
-### 3.2 Flujo del QR firmado
+10. Abre `http://localhost/sistema_almuerzos/login.php`.
 
-1. `reservar.php` genera un token aleatorio de 32 bytes
-   (`bin2hex(random_bytes(32))`) y lo firma con HMAC-SHA256 usando `qr_secret`.
-2. El valor del QR es `token.firma` y se guarda en `$_SESSION`; en la base de datos
-   solo se persiste `hash('sha256', $token)`.
-3. El QR se dibuja en `index.php` y `pago_nequi.php` como PNG **Base64 embebido**
-   (`data:image/png;base64,...`), generado por un codificador QR propio en PHP
-   puro: **no usa APIs externas, ni GD, ni Composer, ni librerias de terceros**.
-4. En pantalla se muestra el codigo visual `#001`; el QR contiene el valor
-   criptografico, no el codigo numerico.
-5. `admin_panel.php` valida el token firmado con `hash_equals()` y bloquea la fila
-   con `beginTransaction()` + `SELECT ... FOR UPDATE` antes de validar o canjear.
-
-> **Importante:** como la base de datos solo guarda el hash, el token firmado vive
-> unicamente en la sesion del aprendiz. Si se pierde la sesion, el QR no puede
-> reconstruirse y solo queda disponible el canje por contingencia (`#001`).
-
-
----
-
-## 4. Ejecución de Tests Automatizados (CLI)
-
-Los tests se ejecutan desde la línea de comandos mediante el CLI de PHP y apuntan **estrictamente** a `sena_almuerzos_test`:
+### 5.3 Frontend React (opcional para el flujo PHP)
 
 ```bash
-# Validar concurrencia atómica de cupos
-php tests/concurrencia_reservas.php
-
-# Validar expiración perezosa a los 30 minutos
-php tests/expiracion.php
-
-# Validar el registro de auditoría y que sus fallos no rompen el flujo
-php tests/auditoria.php
-
-# Validar tokens QR firmados (HMAC), canje atomico y codigo de contingencia
-php tests/qr_token.php
-
-# Validar el flujo completo por HTTP real (login, reserva, QR, canje)
-# Requiere Apache activo en XAMPP
-php tests/qr_e2e_http.php
+cd frontend
+npm install
+npm run dev      # Vite en el puerto 5173 con proxy /api hacia Apache
+npm run typecheck
+npm run build    # genera frontend/dist
 ```
 
----
+El build se sirve en `http://localhost/sistema_almuerzos/frontend/dist/`; `vite.config.ts` fija ese `base` y `frontend/public/.htaccess` resuelve los deep links de la SPA hacia `index.html`.
 
-## 5. Roles y Acceso
+### 5.4 Despliegue en producción (Ubuntu + Apache + MariaDB)
 
-- **Aprendiz**: Acceso general a `index.php` (reservas, pagos Nequi/Efectivo, consulta de ficha).
-- **Administrador / Cocina**: Acceso a `admin_panel.php` (métrica en tiempo real, confirmación de pagos en efectivo, validación y entrega física de almuerzos).
+1. Instala el stack y habilita los módulos necesarios:
+
+   ```bash
+   sudo apt install apache2 mariadb-server php libapache2-mod-php php-mysql php-mbstring php-curl
+   sudo a2enmod rewrite headers
+   sudo systemctl restart apache2
+   ```
+
+2. Publica el código fuera del árbol de ejemplo y configura el `VirtualHost` con `DocumentRoot` al directorio del proyecto. Para que los `.htaccess` se apliquen:
+
+   ```apache
+   <Directory /var/www/sistema_almuerzos>
+       AllowOverride All
+       Require all granted
+   </Directory>
+   ```
+
+3. Crea la base de datos y un usuario dedicado con permisos mínimos sobre ella (no uses `root`):
+
+   ```sql
+   CREATE DATABASE sena_almuerzos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'sena_app'@'localhost' IDENTIFIED BY '<clave_fuerte>';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON sena_almuerzos.* TO 'sena_app'@'localhost';
+   FLUSH PRIVILEGES;
+   ```
+
+4. Importa `database.sql`, aplica las migraciones y crea `config/config.local.php` con `app.entorno = 'produccion'`, un `codigo_registro` real y un `qr_secret` de 64 caracteres generado en el servidor.
+
+5. Protege los permisos: el código propiedad de `root:www-data`, directorios `755`, archivos `644`; `config/config.local.php` en `640` y legible solo por el usuario de Apache. Asegura que `www-data` pueda escribir en el directorio temporal para el rate limiting.
+
+6. Configura TLS en Apache con el certificado de tu infraestructura. El `.htaccess` ya redirige a HTTPS cualquier host que no sea `localhost` ni `127.0.0.1`, y añade las cabeceras de seguridad. La aplicación no incluye CSP ni HSTS; si tu política los exige, añádelos en el servidor.
+
+7. Revisa `error_log` de PHP y los logs de Apache después del despliegue. La aplicación registra allí los fallos de conexión a base de datos, pago, QR y rate limiting, sin exponer secretos al usuario.
+
+> **Alcance del repositorio:** no incluye scripts de respaldo, automatizaciones de Let's Encrypt ni tareas programadas. Esas tareas deben resolverse con las herramientas de la infraestructura (cron, gestor de certificados, política de backups), no con artefactos de este proyecto.
+
+### 5.5 Comprobaciones posteriores
+
+- `http://<host>/login.php` responde y muestra el formulario.
+- Un login fallido repetido cinco veces muestra el bloqueo temporal con los minutos restantes.
+- El panel administrativo solo abre con rol `cocina` o `administrador`.
+- La ficha pagada muestra el QR y el código; el canje desde el panel cambia el estado a `entregado` una sola vez.
+- `php tests/qr_token.php`, `php tests/expiracion.php` y `php tests/test_api_v1.php` terminan sin fallos contra `sena_almuerzos_test`.

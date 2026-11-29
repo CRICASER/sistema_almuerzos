@@ -3,6 +3,7 @@ require_once 'config/seguridad.php';
 iniciar_sesion_segura();
 require_once 'config/database.php';
 require_once 'config/auditoria.php';
+require_once 'config/rate_limit.php';
 
 // El autorregistro solo se habilita si existe un código institucional configurado.
 // Si la clave está vacía, el registro público queda cerrado por completo.
@@ -27,6 +28,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     csrf_verificar();
 
+    // Rate limiting anti-fuerza bruta del código institucional de invitación.
+    // La clave es únicamente la IP real del cliente (REMOTE_ADDR).
+    $ip                = rate_limit_ip();
+    $estado_rate_limit = rate_limit_verificar('registro', $ip, 5, 600);
+
+    if (!$estado_rate_limit['permitido']) {
+        $minutos_espera = max(1, (int) ceil($estado_rate_limit['espera_seg'] / 60));
+        $_SESSION['flash_message'] = [
+            'tipo'  => 'warning',
+            'texto' => 'Demasiados intentos de registro. Por seguridad, espera '
+                . $minutos_espera
+                . ($minutos_espera === 1 ? ' minuto' : ' minutos')
+                . ' antes de volver a intentarlo.'
+        ];
+        header('Location: registro.php');
+        exit;
+    }
+
     $nombre_completo   = trim($_POST['nombre'] ?? '');
     $documento         = trim($_POST['documento'] ?? '');
     $ficha             = trim($_POST['ficha'] ?? '');
@@ -46,6 +65,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Validación del código institucional con comparación en tiempo constante.
     if (!hash_equals($codigo_registro, $codigo_invitacion)) {
+        // Código incorrecto: cuenta como intento fallido para esta IP.
+        rate_limit_registrar_fallo('registro', $ip, 600);
+
         $_SESSION['flash_message'] = [
             'tipo'  => 'error',
             'texto' => 'Código de invitación inválido. Verifica el código entregado por Bienestar al Aprendiz.'
@@ -91,6 +113,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'REGISTRO',
             'Cuenta creada: ' . $nombre_completo . ' / documento ' . $documento
         );
+
+        // Registro completado: se limpia el contador de intentos de esta IP.
+        rate_limit_limpiar('registro', $ip);
 
         $_SESSION['flash_message'] = [
             'tipo'  => 'exito',

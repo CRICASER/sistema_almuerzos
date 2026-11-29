@@ -3,6 +3,7 @@ require_once 'config/seguridad.php';
 iniciar_sesion_segura();
 require_once 'config/database.php';
 require_once 'config/auditoria.php';
+require_once 'config/rate_limit.php';
 
 // Si el usuario ya está autenticado, redirigir según su rol
 if (isset($_SESSION['id_usuario'])) {
@@ -34,12 +35,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // Rate limiting anti-fuerza bruta: la clave combina la IP real del cliente
+    // (REMOTE_ADDR, nunca X-Forwarded-For) con el documento intentado.
+    $ip                = rate_limit_ip();
+    $clave_rate_limit  = $ip . '|' . $documento;
+    $estado_rate_limit = rate_limit_verificar('login', $clave_rate_limit, 5, 600);
+
+    if (!$estado_rate_limit['permitido']) {
+        $minutos_espera = max(1, (int) ceil($estado_rate_limit['espera_seg'] / 60));
+        $_SESSION['flash_message'] = [
+            'tipo'  => 'error',
+            'texto' => 'Demasiados intentos fallidos. Por seguridad, espera '
+                . $minutos_espera
+                . ($minutos_espera === 1 ? ' minuto' : ' minutos')
+                . ' antes de volver a intentarlo.'
+        ];
+        header('Location: login.php');
+        exit;
+    }
+
     try {
         $stmt = $pdo->prepare('SELECT * FROM usuarios WHERE documento = :documento AND estado = "activo" LIMIT 1');
         $stmt->execute([':documento' => $documento]);
         $usuario = $stmt->fetch();
 
         if ($usuario && password_verify($password, $usuario['password_hash'])) {
+            // Credenciales válidas: el contador de fallos de esta IP/documento se reinicia.
+            rate_limit_limpiar('login', $clave_rate_limit);
+
             session_regenerate_id(true);
             csrf_regenerar_token(); // Renueva el token CSRF para el nuevo estado autenticado
 
@@ -84,6 +107,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             exit;
         } else {
+            // Credenciales inválidas (incluido un documento inexistente): se
+            // registra el fallo para frenar el ataque de fuerza bruta.
+            rate_limit_registrar_fallo('login', $clave_rate_limit, 600);
+
             $_SESSION['flash_message'] = [
                 'tipo'  => 'error',
                 'texto' => 'Documento o contraseña incorrectos.'
