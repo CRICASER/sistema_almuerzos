@@ -63,12 +63,23 @@ try {
     $qrHash = qr_hash_token($token); // sha256(token)
 
     $fechaHoy = date('Y-m-d');
+    $usarSaldoRaw = $json['usar_saldo'] ?? ($_POST['usar_saldo'] ?? false);
+    $usarSaldo = ($usarSaldoRaw === true || $usarSaldoRaw === 1 || $usarSaldoRaw === '1');
 
     try {
-        $reserva = ReservaModel::crearReservaTransaccional($pdo, $idUsuario, $fechaHoy, $qrHash);
+        $reserva = ReservaModel::crearReservaTransaccional($pdo, $idUsuario, $fechaHoy, $qrHash, $usarSaldo);
     } catch (Exception $e) {
         $codeEx = (int)$e->getCode();
         $msg = $e->getMessage();
+        if ($codeEx === 402) {
+            http_response_code(402);
+            echo json_encode([
+                'success' => false,
+                'error' => $msg,
+                'code' => 'INSUFFICIENT_BALANCE',
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         if ($codeEx === 409) {
             // Distinguir entre "Ya tienes..." y "Cupos agotados" por mensaje esperado
             $label = stripos($msg, 'Ya tienes') !== false ? 'ALREADY_RESERVED' : 'NO_CUPOS';
@@ -106,6 +117,8 @@ try {
             'estado' => $reserva['estado'],
             'qrBase64' => $qrDataUri,
             'qr_token' => $qrValorFirmado,
+            'pagoConSaldo' => (bool) ($reserva['pago_con_saldo'] ?? false),
+            'saldoRestante' => $reserva['saldo_restante'] ?? null,
         ]
     ], JSON_UNESCAPED_UNICODE);
     exit;

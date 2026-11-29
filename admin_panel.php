@@ -5,12 +5,15 @@ require_once 'config/database.php';
 require_once 'config/reservas.php';
 require_once 'config/auditoria.php';
 require_once 'config/qr.php';
+require_once 'models/BilleteraModel.php';
 
 // 1. Control de Rol: solo administradores o personal de cocina
 if (!isset($_SESSION['id_usuario']) || !in_array($_SESSION['rol'] ?? '', ['administrador', 'cocina'])) {
     header('Location: login.php');
     exit;
 }
+
+$es_admin = (($_SESSION['rol'] ?? '') === 'administrador');
 
 // Evita que "Atrás" muestre el panel después de cerrar sesión.
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -97,6 +100,9 @@ function admin_etiqueta_movimiento(string $accion): array
         'QR_CANJEADO', 'ENTREGA' => ['texto' => 'FICHA CANJEADA', 'clase' => 'badge-success'],
         'RESERVA'                => ['texto' => 'RESERVA PENDIENTE', 'clase' => 'badge-warning'],
         'PAGO'                   => ['texto' => 'PAGO APROBADO', 'clase' => 'badge-info'],
+        'PAGO_CON_SALDO'         => ['texto' => 'PAGO CON SALDO', 'clase' => 'badge-info'],
+        'RECARGA_APROBADA'       => ['texto' => 'RECARGA APROBADA', 'clase' => 'badge-success'],
+        'RECARGA_RECHAZADA'      => ['texto' => 'RECARGA RECHAZADA', 'clase' => 'badge-danger'],
         'PAGO_EXPIRADO'          => ['texto' => 'FICHA LIBERADA', 'clase' => 'badge-danger'],
         'REGISTRO'               => ['texto' => 'CUENTA CREADA', 'clase' => 'badge-neutral'],
         'INICIO_SESION'          => ['texto' => 'SESIÓN INICIADA', 'clase' => 'badge-neutral'],
@@ -528,6 +534,18 @@ try {
     $pagina_aud = 1;
     $offset_aud = 0;
 }
+
+// Recargas pendientes: consulta independiente para que un fallo de la tabla
+// no tumbe las fichas ni la auditoría del panel.
+$recargas_pendientes = [];
+if ($es_admin) {
+    try {
+        $recargas_pendientes = BilleteraModel::listarRecargasPendientes($pdo, 50);
+    } catch (Throwable $e) {
+        error_log('[ADMIN RECARGAS ERROR] ' . $e->getMessage());
+    }
+}
+$total_recargas_pendientes = count($recargas_pendientes);
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -600,6 +618,11 @@ try {
 
             <nav class="nav-sidebar">
                 <a href="admin_panel.php" class="sidebar-link" style="border-left-color: var(--sena-green-dark); font-weight: 700; color: var(--sena-green-dark); background-color: var(--sena-green-surface);">Validación de Fichas</a>
+                <?php if ($es_admin): ?>
+                    <a href="#recargas-saldo" class="sidebar-link">
+                        Recargas de Saldo (<?= $total_recargas_pendientes ?>)
+                    </a>
+                <?php endif; ?>
             </nav>
         </aside>
 
@@ -861,6 +884,69 @@ try {
                     </nav>
                 <?php endif; ?>
             </section>
+
+            <?php if ($es_admin): ?>
+            <!-- Recargas de saldo: aprobación o rechazo exclusivo del administrador -->
+            <section class="history-section" id="recargas-saldo">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
+                    <h3>Recargas de Saldo</h3>
+                    <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
+                        Pendientes: <?= $total_recargas_pendientes ?>
+                    </span>
+                </div>
+
+                <?php if (empty($recargas_pendientes)): ?>
+                    <div class="empty-state empty-state--vacio">
+                        <p class="empty-state__title">No hay recargas pendientes</p>
+                        <p class="empty-state__text">Las solicitudes de los aprendices aparecerán aquí para su aprobación.</p>
+                    </div>
+                <?php else: ?>
+                    <div class="data-table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Aprendiz</th>
+                                    <th>Monto</th>
+                                    <th>Método</th>
+                                    <th>Referencia</th>
+                                    <th>Fecha</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($recargas_pendientes as $recarga): ?>
+                                    <tr>
+                                        <td>
+                                            <strong><?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?></strong><br>
+                                            <span style="font-size: 0.75rem; color: var(--text-secondary);">
+                                                DOC. <?= htmlspecialchars((string) $recarga['documento'], ENT_QUOTES, 'UTF-8') ?>
+                                                · Saldo: $<?= number_format((int) $recarga['saldo_cop'], 0, ',', '.') ?>
+                                            </span>
+                                        </td>
+                                        <td style="font-weight: 700; font-variant-numeric: tabular-nums;">
+                                            $<?= number_format((int) $recarga['monto_cop'], 0, ',', '.') ?> COP
+                                        </td>
+                                        <td><?= $recarga['metodo'] === 'efectivo' ? 'Efectivo en caja' : 'Nequi' ?></td>
+                                        <td style="max-width: 180px; word-break: break-word;">
+                                            <?= !empty($recarga['referencia']) ? htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') : '—' ?>
+                                        </td>
+                                        <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td>
+                                            <form action="procesar_recarga.php" method="POST" class="recarga-acciones">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="recarga_id" value="<?= (int) $recarga['id'] ?>">
+                                                <button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>
+                                                <button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </section>
+            <?php endif; ?>
 
             <!-- Auditoría: Últimos Movimientos del Sistema -->
             <section class="history-section">

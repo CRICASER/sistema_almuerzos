@@ -4,6 +4,7 @@ iniciar_sesion_segura();
 require_once 'config/database.php';
 require_once 'config/reservas.php';
 require_once 'config/qr_generator.php';
+require_once 'models/BilleteraModel.php';
 
 // Bloqueo de seguridad: index.php es una vista protegida y no se sirve sin sesión.
 if (!isset($_SESSION['id_usuario']) || !isset($_SESSION['rol'])) {
@@ -17,6 +18,10 @@ header('Pragma: no-cache');
 
 $id_usuario     = (int)$_SESSION['id_usuario'];
 $nombre_usuario = $_SESSION['usuario_nombre'];
+$es_aprendiz    = (($_SESSION['rol'] ?? '') === 'aprendiz');
+$billetera_disponible = false;
+$saldo_cop = 0;
+$recargas_recientes = [];
 
 // Expiración perezosa: libera las fichas pendientes que superaron el límite de tiempo
 liberar_reservas_vencidas($pdo);
@@ -83,6 +88,20 @@ try {
 } catch (PDOException $e) {
     $cupos_disponibles = 0;
 }
+
+// La billetera se consulta aparte: si la migración 007 aún no está aplicada,
+// el resto del panel sigue funcionando y se conserva el flujo de pago normal.
+if ($es_aprendiz) {
+    try {
+        $saldo_cop = BilleteraModel::obtenerSaldo($pdo, $id_usuario);
+        $recargas_recientes = BilleteraModel::listarHistorialUsuario($pdo, $id_usuario, 5);
+        $billetera_disponible = true;
+    } catch (Throwable $e) {
+        error_log('[BILLETERA INDEX ERROR] ' . $e->getMessage());
+    }
+}
+
+$puede_pagar_saldo = $billetera_disponible && !$tiene_ficha && $cupos_disponibles > 0 && $saldo_cop >= 2000;
 
 // Generar el QR como PNG en Base64 (sin APIs externas ni GD).
 // Solo mientras la ficha sea válida y el token viva en esta sesión.
@@ -162,9 +181,113 @@ $qr_validez_texto = match ($estado_reserva) {
             </div>
 
             <?php if (isset($flash_texto)): ?>
-                <div class="alert-box-<?= $flash_tipo === 'exito' ? 'success' : 'danger' ?>" style="margin-bottom: 16px;">
+                <div class="alert-box-<?= $flash_tipo === 'exito' ? 'success' : ($flash_tipo === 'warning' ? 'warning' : 'danger') ?>" style="margin-bottom: 16px;">
                     <p style="margin: 0; font-size: 0.875rem; font-weight: 600;"><?= htmlspecialchars($flash_texto, ENT_QUOTES, 'UTF-8'); ?></p>
                 </div>
+            <?php endif; ?>
+
+            <?php if ($es_aprendiz && $billetera_disponible): ?>
+            <!-- Billetera interna: saldo a favor y solicitudes de recarga -->
+            <section class="wallet-card" id="billetera" aria-labelledby="wallet-title">
+                <div class="wallet-card__head">
+                    <div>
+                        <p class="wallet-card__eyebrow">BILLETERA INTERNA</p>
+                        <h2 class="wallet-card__title" id="wallet-title">Saldo disponible</h2>
+                    </div>
+                    <p class="wallet-card__amount">
+                        $<?= number_format($saldo_cop, 0, ',', '.') ?>
+                        <span>COP</span>
+                    </p>
+                </div>
+                <p class="wallet-card__hint">
+                    Paga tu almuerzo en 0,1 segundos, sin filas ni comisiones bancarias.
+                </p>
+                <details class="wallet-recharge">
+                    <summary class="wallet-recharge__toggle">+ Solicitar recarga</summary>
+                    <form action="solicitar_recarga.php" method="POST" class="wallet-form">
+                        <?= csrf_field() ?>
+                        <fieldset class="wallet-form__amounts">
+                            <legend>Monto de la recarga</legend>
+                            <label class="wallet-amount-option">
+                                <input type="radio" name="monto_opcion" value="10000" checked>
+                                <span>$10.000</span>
+                            </label>
+                            <label class="wallet-amount-option">
+                                <input type="radio" name="monto_opcion" value="20000">
+                                <span>$20.000</span>
+                            </label>
+                            <label class="wallet-amount-option">
+                                <input type="radio" name="monto_opcion" value="personalizado">
+                                <span>Otro monto</span>
+                            </label>
+                        </fieldset>
+                        <div class="wallet-form__grid">
+                            <div class="wallet-field">
+                                <label for="wallet-monto">Monto personalizado (COP)</label>
+                                <input type="number" id="wallet-monto" name="monto_personalizado"
+                                       min="2000" max="100000" step="1000" inputmode="numeric"
+                                       placeholder="Ej. 15000" disabled>
+                            </div>
+                            <div class="wallet-field">
+                                <label for="wallet-metodo">Método</label>
+                                <select id="wallet-metodo" name="metodo" required>
+                                    <option value="nequi">Nequi</option>
+                                    <option value="efectivo">Efectivo en caja</option>
+                                </select>
+                            </div>
+                            <div class="wallet-field wallet-field--full">
+                                <label for="wallet-referencia">Comprobante o referencia (opcional)</label>
+                                <input type="text" id="wallet-referencia" name="referencia" maxlength="100"
+                                       placeholder="Código de comprobante Nequi o nota de caja">
+                            </div>
+                        </div>
+                        <p class="wallet-form__hint">
+                            Monto entre $2.000 y $100.000 COP, múltiplo de $1.000. La recarga se acredita cuando el administrador verifica el pago.
+                        </p>
+                        <button type="submit" class="btn-primary btn-full">Enviar solicitud de recarga</button>
+                    </form>
+                </details>
+                <div class="wallet-history">
+                    <div class="wallet-history__head">
+                        <h3>Últimas recargas</h3>
+                        <span><?= count($recargas_recientes) ?> reciente(s)</span>
+                    </div>
+                    <?php if (empty($recargas_recientes)): ?>
+                        <p class="wallet-history__empty">Aún no has solicitado recargas.</p>
+                    <?php else: ?>
+                        <ul class="wallet-history__list">
+                            <?php foreach ($recargas_recientes as $recarga): ?>
+                                <?php
+                                    $estado_recarga = (string) ($recarga['estado'] ?? 'pendiente');
+                                    $etiqueta_recarga = match ($estado_recarga) {
+                                        'aprobada' => 'Aprobada',
+                                        'rechazada' => 'Rechazada',
+                                        default => 'Pendiente',
+                                    };
+                                    $clase_recarga = match ($estado_recarga) {
+                                        'aprobada' => 'badge-success',
+                                        'rechazada' => 'badge-danger',
+                                        default => 'badge-warning',
+                                    };
+                                ?>
+                                <li class="wallet-history__item">
+                                    <div>
+                                        <p class="wallet-history__amount">$<?= number_format((int) $recarga['monto_cop'], 0, ',', '.') ?> COP</p>
+                                        <p class="wallet-history__meta">
+                                            <?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?>
+                                            · <?= $recarga['metodo'] === 'efectivo' ? 'Efectivo en caja' : 'Nequi' ?>
+                                        </p>
+                                        <?php if (!empty($recarga['referencia'])): ?>
+                                            <p class="wallet-history__ref">Ref: <?= htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') ?></p>
+                                        <?php endif; ?>
+                                    </div>
+                                    <span class="badge <?= $clase_recarga ?>"><?= $etiqueta_recarga ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </div>
+            </section>
             <?php endif; ?>
 
             <!-- Contador de Cupos -->
@@ -183,10 +306,22 @@ $qr_validez_texto = match ($estado_reserva) {
 
             <?php if (!$tiene_ficha): ?>
                 <?php if ($cupos_disponibles > 0): ?>
-                    <form action="reservar.php" method="POST" style="margin-bottom: 1.5rem;">
-                        <?= csrf_field() ?>
-                        <button type="submit" class="btn-primary btn-full">Reservar Ficha Ahora</button>
-                    </form>
+                    <?php if ($puede_pagar_saldo): ?>
+                        <form action="reservar.php" method="POST" style="margin-bottom: 0.75rem;">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="usar_saldo" value="1">
+                            <button type="submit" class="btn-primary btn-full">Reservar y Pagar con Saldo ($2.000)</button>
+                        </form>
+                        <form action="reservar.php" method="POST" style="margin-bottom: 1.5rem;">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn-outline-primary btn-full">Reservar y pagar en efectivo o Nequi</button>
+                        </form>
+                    <?php else: ?>
+                        <form action="reservar.php" method="POST" style="margin-bottom: 1.5rem;">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn-primary btn-full">Reservar Ficha Ahora</button>
+                        </form>
+                    <?php endif; ?>
                 <?php else: ?>
                     <button type="button" class="btn-dark btn-full" disabled style="opacity: 0.5; cursor: not-allowed; margin-bottom: 1.5rem;">Cupos Agotados por Hoy</button>
                 <?php endif; ?>
@@ -272,6 +407,30 @@ $qr_validez_texto = match ($estado_reserva) {
 
         </main>
     </div>
+
+    <script>
+    (function () {
+        'use strict';
+        var radios = document.querySelectorAll('input[name="monto_opcion"]');
+        var input = document.getElementById('wallet-monto');
+        if (!radios.length || !input) {
+            return;
+        }
+        function sincronizarMonto() {
+            var elegido = document.querySelector('input[name="monto_opcion"]:checked');
+            var personalizado = elegido && elegido.value === 'personalizado';
+            input.disabled = !personalizado;
+            input.required = personalizado;
+            if (!personalizado) {
+                input.value = '';
+            }
+        }
+        radios.forEach(function (radio) {
+            radio.addEventListener('change', sincronizarMonto);
+        });
+        sincronizarMonto();
+    })();
+    </script>
 
 </body>
 </html>

@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
     `programa` VARCHAR(150) NOT NULL,
     `jornada` ENUM('manana', 'tarde', 'noche') NOT NULL DEFAULT 'manana',
     `password_hash` VARCHAR(255) NOT NULL,
+    `saldo_cop` INT UNSIGNED NOT NULL DEFAULT 0,
     `rol` ENUM('aprendiz', 'administrador', 'cocina') NOT NULL DEFAULT 'aprendiz',
     `estado` ENUM('activo', 'inactivo') NOT NULL DEFAULT 'activo',
     `fecha_registro` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -44,3 +45,31 @@ CREATE TABLE IF NOT EXISTS `reservas` (
     UNIQUE KEY `uq_reservas_qr_token_hash` (`qr_token_hash`),
     INDEX `idx_fecha_estado` (`fecha`, `estado`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 3. TABLA: recargas_saldo (billetera interna)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `recargas_saldo` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `usuario_id` INT NOT NULL,
+    `monto_cop` INT UNSIGNED NOT NULL,
+    `metodo` ENUM('nequi', 'efectivo') NOT NULL DEFAULT 'nequi',
+    `referencia` VARCHAR(100) NULL,
+    `estado` ENUM('pendiente', 'aprobada', 'rechazada') NOT NULL DEFAULT 'pendiente',
+    `aprobado_por` INT NULL,
+    `creado_en` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `procesado_en` DATETIME NULL,
+    INDEX `idx_recargas_estado_fecha` (`estado`, `creado_en`),
+    INDEX `idx_recargas_usuario_fecha` (`usuario_id`, `creado_en`),
+    CONSTRAINT `fk_recargas_usuario`
+        FOREIGN KEY (`usuario_id`)
+        REFERENCES `usuarios` (`id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT `fk_recargas_aprobador`
+        FOREIGN KEY (`aprobado_por`)
+        REFERENCES `usuarios` (`id`)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+

@@ -5,6 +5,7 @@ require_once 'config/database.php';
 require_once 'config/reservas.php';
 require_once 'config/auditoria.php';
 require_once 'config/qr.php';
+require_once 'models/BilleteraModel.php';
 
 // Bypass de simulación exclusivo para tests de concurrencia automatizados
 $es_modo_test = (isset($_GET['test']) && $_GET['test'] === 'true');
@@ -27,10 +28,19 @@ if ($es_modo_test) {
         header('Location: login.php');
         exit;
     }
+    if (($_SESSION['rol'] ?? '') !== 'aprendiz') {
+        $_SESSION['flash_message'] = [
+            'tipo' => 'error',
+            'texto' => 'Solo los aprendices pueden reservar fichas de almuerzo.',
+        ];
+        header('Location: index.php');
+        exit;
+    }
 }
 
 $id_usuario = (int)$_SESSION['id_usuario'];
 $fecha_hoy  = date('Y-m-d');
+$usar_saldo = !$es_modo_test && (($_POST['usar_saldo'] ?? '') === '1');
 
 // ---------------------------------------------------------------------------
 // Token QR criptográfico de la ficha
@@ -143,17 +153,38 @@ while ($intento < $max_reintentos) {
             exit;
         }
 
-        // 3. Generar consecutivo monótono e insertar la reserva
+        // 3. Si el aprendiz eligió saldo, cobrar el almuerzo en esta misma transacción.
+        $estado_inicial = 'pendiente';
+        $saldo_restante = null;
+        if ($usar_saldo) {
+            try {
+                $saldo_restante = BilleteraModel::descontarSaldoAlmuerzo($pdo, $id_usuario);
+                $estado_inicial = 'pagado';
+            } catch (RuntimeException $e) {
+                $pdo->rollBack();
+                error_log('[RESERVA SALDO ERROR] ' . $e->getMessage());
+                $_SESSION['flash_message'] = [
+                    'tipo' => 'error',
+                    'texto' => (int) $e->getCode() === 402
+                        ? 'Tu saldo no alcanza para pagar el almuerzo. Recarga tu billetera e inténtalo de nuevo.'
+                        : 'No se pudo pagar con saldo. Intenta nuevamente.'
+                ];
+                header('Location: index.php#billetera');
+                exit;
+            }
+        }
+
         $nuevo_consecutivo = $ultimo_consecutivo + 1;
         $codigo_ficha = '#' . str_pad($nuevo_consecutivo, 3, '0', STR_PAD_LEFT);
 
         $stmt_insert = $pdo->prepare("
             INSERT INTO reservas (id_usuario, fecha, estado, codigo_ficha, qr_token_hash) 
-            VALUES (:id_usuario, :fecha, 'pendiente', :codigo_ficha, :qr_token_hash)
+            VALUES (:id_usuario, :fecha, :estado, :codigo_ficha, :qr_token_hash)
         ");
         $stmt_insert->execute([
             ':id_usuario'    => $id_usuario,
             ':fecha'         => $fecha_hoy,
+            ':estado'        => $estado_inicial,
             ':codigo_ficha'  => $codigo_ficha,
             ':qr_token_hash' => $qr_hash
         ]);
@@ -170,7 +201,16 @@ while ($intento < $max_reintentos) {
             ':fecha' => $fecha_hoy
         ]);
 
-        // 5. Confirmar transacción atómica
+        // 5. Auditar el pago con saldo y confirmar la transacción atómica.
+        if ($usar_saldo) {
+            registrar_auditoria(
+                $pdo,
+                $id_usuario,
+                'PAGO_CON_SALDO',
+                'Reserva ' . $codigo_ficha . ' pagada con saldo. Saldo restante: $' .
+                    number_format((int) $saldo_restante, 0, ',', '.') . ' COP.'
+            );
+        }
         $pdo->commit();
 
         // Guardar estado en sesión
@@ -201,7 +241,15 @@ while ($intento < $max_reintentos) {
             exit;
         }
 
-        header('Location: pago_efectivo.php');
+        if ($usar_saldo) {
+            $_SESSION['flash_message'] = [
+                'tipo' => 'exito',
+                'texto' => 'Pago con saldo realizado. Saldo restante: $' .
+                    number_format((int) $saldo_restante, 0, ',', '.') . ' COP.',
+            ];
+        }
+
+        header('Location: ' . ($usar_saldo ? 'index.php#billetera' : 'pago_efectivo.php'));
         exit;
 
     } catch (PDOException $e) {

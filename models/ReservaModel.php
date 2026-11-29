@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/seguridad.php';
 require_once __DIR__ . '/../config/qr.php';
+require_once __DIR__ . '/BilleteraModel.php';
 
 class ReservaModel
 {
@@ -54,10 +55,11 @@ class ReservaModel
      * @param int $idUsuario
      * @param string $fecha YYYY-MM-DD
      * @param string $qrTokenHash SHA-256 hex string (64)
+     * @param bool $usarSaldo Si true, cobra $2.000 del saldo dentro de la misma transacción.
      * @return array Datos de la reserva creada
-     * @throws Exception (409 conflict if already has or no cupos, 500 other)
+     * @throws Exception (402 saldo insuficiente, 409 conflicto, 500 otro)
      */
-    public static function crearReservaTransaccional(PDO $pdo, int $idUsuario, string $fecha, string $qrTokenHash): array
+    public static function crearReservaTransaccional(PDO $pdo, int $idUsuario, string $fecha, string $qrTokenHash, bool $usarSaldo = false): array
     {
         try {
             $pdo->beginTransaction();
@@ -102,6 +104,11 @@ class ReservaModel
                 throw new Exception('Cupos agotados para la fecha indicada', 409);
             }
 
+            $saldoRestante = null;
+            if ($usarSaldo) {
+                $saldoRestante = BilleteraModel::descontarSaldoAlmuerzo($pdo, $idUsuario);
+            }
+
             $nuevoConsecutivo = $ultimoConsecutivo + 1;
             $nuevosCupos = $cuposDisponibles - 1;
             $codigoFicha = '#' . str_pad((string) $nuevoConsecutivo, 3, '0', STR_PAD_LEFT);
@@ -135,6 +142,16 @@ class ReservaModel
 
             $idReserva = (int)$pdo->lastInsertId();
 
+            if ($usarSaldo) {
+                registrar_auditoria(
+                    $pdo,
+                    $idUsuario,
+                    'PAGO_CON_SALDO',
+                    'Reserva ' . $codigoFicha . ' pagada con saldo. Saldo restante: $' .
+                        number_format((int) $saldoRestante, 0, ',', '.') . ' COP.'
+                );
+            }
+
             $pdo->commit();
 
             return [
@@ -146,17 +163,19 @@ class ReservaModel
                 'codigo_ficha' => $codigoFicha,
                 'qr_token_hash' => $qrTokenHash,
                 'created_at' => $now,
+                'pago_con_saldo' => $usarSaldo,
+                'saldo_restante' => $saldoRestante,
             ];
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
             $code = (int)$e->getCode();
-            if ($code === 409) {
-                // Re-throw preserving 409 for client handling
-                throw new Exception($e->getMessage(), 409, $e);
+            if (in_array($code, [402, 409, 422], true)) {
+                throw new Exception($e->getMessage(), $code, $e);
             }
-            throw new Exception('Error creando reserva: ' . $e->getMessage(), 500, $e);
+            error_log('[RESERVA MODEL ERROR] ' . $e->getMessage());
+            throw new Exception('Error creando la reserva.', 500, $e);
         }
     }
 
