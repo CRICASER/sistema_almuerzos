@@ -20,6 +20,9 @@ return [
         'cupo_maximo_diario'     => 100,
         'pago_nequi_simulado'    => true,
         'entorno'                => 'local', // 'local' o 'produccion'
+        // Código institucional requerido para el autorregistro de aprendices.
+        // Déjalo vacío para cerrar por completo el registro público.
+        'codigo_registro'        => 'CAMBIA_ESTE_CODIGO_SENA',
     ],
     // Clave secreta para firmar los tokens QR (HMAC-SHA256).
     // Genera la tuya con:  php -r "echo bin2hex(random_bytes(32));"

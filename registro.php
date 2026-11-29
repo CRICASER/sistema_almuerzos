@@ -4,25 +4,51 @@ iniciar_sesion_segura();
 require_once 'config/database.php';
 require_once 'config/auditoria.php';
 
+// El autorregistro solo se habilita si existe un código institucional configurado.
+// Si la clave está vacía, el registro público queda cerrado por completo.
+$codigo_registro     = trim((string) ($config['app']['codigo_registro'] ?? ''));
+$registro_habilitado = $codigo_registro !== '';
+
 // Extraer y limpiar mensajes flash
 $flash_tipo  = $_SESSION['flash_message']['tipo'] ?? null;
 $flash_texto = $_SESSION['flash_message']['texto'] ?? null;
 unset($_SESSION['flash_message']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Bloqueo temprano: si el registro público está cerrado, no se procesa nada.
+    if (!$registro_habilitado) {
+        $_SESSION['flash_message'] = [
+            'tipo'  => 'warning',
+            'texto' => 'El registro público de aprendices está deshabilitado. Solicita la creación de tu cuenta en Bienestar al Aprendiz.'
+        ];
+        header('Location: registro.php');
+        exit;
+    }
+
     csrf_verificar();
 
-    $nombre_completo = trim($_POST['nombre'] ?? '');
-    $documento       = trim($_POST['documento'] ?? '');
-    $ficha           = trim($_POST['ficha'] ?? '');
-    $programa        = trim($_POST['programa'] ?? '');
-    $jornada         = trim($_POST['jornada'] ?? 'manana');
-    $password        = trim($_POST['password'] ?? '');
+    $nombre_completo   = trim($_POST['nombre'] ?? '');
+    $documento         = trim($_POST['documento'] ?? '');
+    $ficha             = trim($_POST['ficha'] ?? '');
+    $programa          = trim($_POST['programa'] ?? '');
+    $jornada           = trim($_POST['jornada'] ?? 'manana');
+    $password          = trim($_POST['password'] ?? '');
+    $codigo_invitacion = trim($_POST['codigo_invitacion'] ?? '');
 
-    if (empty($nombre_completo) || empty($documento) || empty($ficha) || empty($programa) || empty($password)) {
+    if (empty($nombre_completo) || empty($documento) || empty($ficha) || empty($programa) || empty($password) || $codigo_invitacion === '') {
         $_SESSION['flash_message'] = [
             'tipo'  => 'error',
             'texto' => 'Por favor completa todos los campos obligatorios.'
+        ];
+        header('Location: registro.php');
+        exit;
+    }
+
+    // Validación del código institucional con comparación en tiempo constante.
+    if (!hash_equals($codigo_registro, $codigo_invitacion)) {
+        $_SESSION['flash_message'] = [
+            'tipo'  => 'error',
+            'texto' => 'Código de invitación inválido. Verifica el código entregado por Bienestar al Aprendiz.'
         ];
         header('Location: registro.php');
         exit;
@@ -121,6 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         <?php endif; ?>
 
+        <?php if ($registro_habilitado): ?>
         <!-- Formulario en Grid (2 Columnas) -->
         <form action="registro.php" method="POST" class="form-grid">
             <?= csrf_field() ?>
@@ -168,10 +195,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="password" id="password" name="password" placeholder="Crea tu contraseña" required>
             </div>
 
+            <div class="input-group">
+                <label for="codigo_invitacion">CÓDIGO DE INVITACIÓN</label>
+                <input type="password" id="codigo_invitacion" name="codigo_invitacion" placeholder="Ingresa el código entregado por Bienestar" autocomplete="off" required>
+            </div>
+
             <!-- Botón a lo ancho de las dos columnas -->
             <button type="submit" class="btn-primary btn-full" style="grid-column: span 2; margin-top: 1rem;">Registrarme Ahora</button>
 
         </form>
+        <?php else: ?>
+        <!-- Registro público cerrado: no se muestra el formulario -->
+        <div class="alert-box-warning" style="margin-bottom: 16px;">
+            <p style="margin: 0 0 12px; font-size: 0.875rem; font-weight: 600;">
+                El registro público de aprendices está deshabilitado. Para crear tu cuenta, acércate al área de Bienestar al Aprendiz y solicita el código institucional.
+            </p>
+            <a href="login.php" class="btn-primary" style="display: inline-block; text-decoration: none;">Ir a iniciar sesión</a>
+        </div>
+        <?php endif; ?>
     </main>
 
     <!-- Footer Inferior -->

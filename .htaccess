@@ -1,0 +1,38 @@
+# ============================================================================
+# SEGURIDAD DEL SITIO (RAÍZ DEL PROYECTO)
+# Proyecto: Sistema de Almuerzos Subsidiados SENA
+#
+# Este archivo aplica a todo el árbol del proyecto. El .htaccess de
+# frontend/public y frontend/dist se conserva intacto.
+# ============================================================================
+
+# 1. Impedir el listado de directorios.
+Options -Indexes
+
+# 2. Bloquear la descarga directa de archivos sensibles o de respaldo.
+<FilesMatch "\.(env|ini|log|sql|bak|old|sh|lock|yml|yaml|md)$">
+    Require all denied
+</FilesMatch>
+
+# 3. Bloquear por HTTP las rutas internas del proyecto.
+#    Funciona tanto en la raíz del dominio como en un subdirectorio
+#    (por ejemplo /sistema_almuerzos/config/...).
+RedirectMatch 403 ^/(?:.*/)?(config|migrations|models|tests|backups|\.git)(?:/|$)
+
+# 4. Forzar HTTPS en producción, sin romper el entorno local.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteCond %{HTTP_HOST} !^localhost(:[0-9]+)?$ [NC]
+    RewriteCond %{HTTP_HOST} !^127\.0\.0\.1(:[0-9]+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+# 5. Cabeceras de seguridad para todas las respuestas.
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

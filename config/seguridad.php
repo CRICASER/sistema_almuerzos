@@ -22,6 +22,12 @@ function iniciar_sesion_segura(): void {
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
 
+    // Refuerzo explícito de la cookie de sesión: Secure solo bajo HTTPS real,
+    // para no romper el entorno local (XAMPP sobre HTTP).
+    ini_set('session.cookie_secure', $es_https ? '1' : '0');
+    ini_set('session.cookie_httponly', '1');
+    ini_set('session.cookie_samesite', 'Lax');
+
     session_set_cookie_params([
         'lifetime' => 0,             // Cookie de sesión (se destruye al cerrar el navegador)
         'path'     => '/',
