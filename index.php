@@ -32,7 +32,9 @@ $flash_texto = $_SESSION['flash_message']['texto'] ?? null;
 unset($_SESSION['flash_message']);
 
 $fecha_hoy = date('Y-m-d');
-$cupos_disponibles = 100;
+$cupo = null;
+$cupos_totales = max(1, (int) ($config['app']['cupo_maximo_diario'] ?? 100));
+$cupos_disponibles = $cupos_totales;
 $tiene_ficha = false;
 $codigo_ficha = null;
 $estado_reserva = null;
@@ -41,12 +43,29 @@ $qr_data_uri = null;
 $user_doc = $_SESSION['documento'] ?? '';
 $user_jornada = 'MAÑANA';
 
+// Leer el total de cupos del día sin alterar la consulta transaccional de reservas.
+// Se admiten tanto cupos_totales como el nombre legado cupo_maximo.
+try {
+    $stmt_cupo = $pdo->prepare("SELECT * FROM cupos_dia WHERE fecha = :fecha LIMIT 1");
+    $stmt_cupo->execute([':fecha' => $fecha_hoy]);
+    $cupo = $stmt_cupo->fetch() ?: null;
+    if (is_array($cupo)) {
+        $total_cupos = $cupo['cupos_totales'] ?? $cupo['cupo_maximo'] ?? null;
+        if ($total_cupos !== null && $total_cupos !== '') {
+            $cupos_totales = max(0, (int) $total_cupos);
+        }
+    }
+    $cupos_disponibles = $cupos_totales;
+} catch (PDOException $e) {
+    error_log('[CUPOS INDEX ERROR] ' . $e->getMessage());
+}
+
 try {
     // 1. Calcular cupos disponibles reales
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM reservas WHERE fecha = :fecha AND estado != 'liberado'");
     $stmt->execute([':fecha' => $fecha_hoy]);
     $reservas_hoy = (int)$stmt->fetchColumn();
-    $cupos_disponibles = max(0, 100 - $reservas_hoy);
+    $cupos_disponibles = max(0, $cupos_totales - $reservas_hoy);
 
     // 2. Verificar si el usuario tiene reserva activa hoy
     $stmt_res = $pdo->prepare("SELECT * FROM reservas WHERE id_usuario = :id_usuario AND fecha = :fecha AND estado != 'liberado' ORDER BY id DESC LIMIT 1");
@@ -244,7 +263,7 @@ $qr_validez_texto = match ($estado_reserva) {
                                 <label for="wallet-comprobante">Adjuntar pantallazo Nequi (JPG, PNG o WebP · máx. 2 MB)</label>
                                 <input type="file" id="wallet-comprobante" name="comprobante"
                                        accept="image/jpeg,image/png,image/webp" class="wallet-upload__input">
-                                <span id="wallet-comprobante-nombre" class="wallet-upload__filename" aria-live="polite">Ningún archivo seleccionado</span>
+                                <span id="wallet-comprobante-nombre" class="wallet-upload__filename" aria-live="polite"></span>
                             </div>
                         </div>
                         <p class="wallet-form__hint">
@@ -308,7 +327,7 @@ $qr_validez_texto = match ($estado_reserva) {
                 </div>
                 <div class="quota-number">
                     <span class="quota-value"><?= $cupos_disponibles ?></span>
-                    <span class="quota-total">/ 100</span>
+                    <span class="quota-total">/ <?= (int) $cupos_totales ?></span>
                     <span class="quota-text">CUPOS</span>
                 </div>
                 <p class="quota-desc">DISPONIBLES · EN TIEMPO REAL</p>
@@ -320,7 +339,7 @@ $qr_validez_texto = match ($estado_reserva) {
                         <form action="reservar.php" method="POST" style="margin-bottom: 0.75rem;">
                             <?= csrf_field() ?>
                             <input type="hidden" name="usar_saldo" value="1">
-                            <button type="submit" class="btn-primary btn-full">Reservar y Pagar con Saldo ($2.000)</button>
+                            <button type="submit" class="btn-primary btn-full">Reservar y pagar con saldo ($2.000)</button>
                         </form>
                         <form action="reservar.php" method="POST" style="margin-bottom: 1.5rem;">
                             <?= csrf_field() ?>
@@ -329,11 +348,11 @@ $qr_validez_texto = match ($estado_reserva) {
                     <?php else: ?>
                         <form action="reservar.php" method="POST" style="margin-bottom: 1.5rem;">
                             <?= csrf_field() ?>
-                            <button type="submit" class="btn-primary btn-full">Reservar Ficha Ahora</button>
+                            <button type="submit" class="btn-primary btn-full">Reservar ficha ahora</button>
                         </form>
                     <?php endif; ?>
                 <?php else: ?>
-                    <button type="button" class="btn-dark btn-full" disabled style="opacity: 0.5; cursor: not-allowed; margin-bottom: 1.5rem;">Cupos Agotados por Hoy</button>
+                    <button type="button" class="btn-dark btn-full" disabled style="opacity: 0.5; cursor: not-allowed; margin-bottom: 1.5rem;">Cupos agotados por hoy</button>
                 <?php endif; ?>
             <?php else: ?>
                 <?php if ($estado_reserva === 'pendiente'): ?>
@@ -407,7 +426,7 @@ $qr_validez_texto = match ($estado_reserva) {
                 <!-- ESTADO VACÍO (Si no ha reservado) -->
                 <div class="empty-ticket-state">
                     <h3>SIN FICHA ASIGNADA HOY</h3>
-                    <p>Presiona Reservar Ficha Ahora para generar tu pase digital y código QR</p>
+                    <p>Selecciona una opción de pago arriba para generar tu código QR.</p>
                 </div>
 
             <?php endif; ?>
@@ -428,12 +447,10 @@ $qr_validez_texto = match ($estado_reserva) {
         if (archivo && archivoNombre) {
             archivo.addEventListener('change', function () {
                 if (!archivo.files || !archivo.files.length) {
-                    archivoNombre.textContent = 'Ningún archivo seleccionado';
+                    archivoNombre.textContent = '';
                     return;
                 }
-                var elegido = archivo.files[0];
-                var kb = Math.max(1, Math.ceil(elegido.size / 1024));
-                archivoNombre.textContent = elegido.name + ' · ' + kb + ' KB';
+                archivoNombre.textContent = archivo.files[0].name;
             });
         }
         if (!radios.length || !input) {

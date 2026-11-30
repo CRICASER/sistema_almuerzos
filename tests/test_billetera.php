@@ -327,7 +327,13 @@ probar('Visor privado: anti-IDOR y path traversal', function (): void {
 probar('Interfaz de aprendiz y de administrador', function (): void {
     $index = fuente('index.php');
     check(str_contains($index, 'id="billetera"'), 'Tarjeta de billetera visible');
-    check(str_contains($index, 'Reservar y Pagar con Saldo'), 'Botón de pago con saldo');
+    check(str_contains($index, 'Reservar y pagar con saldo ($2.000)'), 'Botón de pago con saldo en Sentence Case');
+    check(str_contains($index, 'Reservar y pagar en efectivo o Nequi'), 'Botón alternativo en Sentence Case');
+    check(str_contains($index, 'Selecciona una opción de pago arriba para generar tu código QR.'), 'Texto de estado vacío actualizado');
+    check(str_contains($index, "cupo['cupos_totales']"), 'Lee cupos_totales de cupos_dia');
+    check(str_contains($index, 'cupo_maximo_diario'), 'Usa la configuración como fallback');
+    check(str_contains($index, '<span class="quota-total">/ <?= (int) $cupos_totales ?></span>'), 'Denominador de cupos dinámico');
+    check(!str_contains($index, '<span class="quota-total">/ 100</span>'), 'Sin denominador fijo en el HTML');
     check(str_contains($index, 'name="usar_saldo"'), 'Envía usar_saldo=1');
     check(str_contains($index, 'solicitar_recarga.php'), 'Formulario de recarga conectado');
     check(str_contains($index, 'wallet-history'), 'Muestra historial reciente');
@@ -337,6 +343,8 @@ probar('Interfaz de aprendiz y de administrador', function (): void {
     check(str_contains($index, 'name="comprobante"'), 'Campo de archivo');
     check(str_contains($index, 'accept="image/jpeg,image/png,image/webp"'), 'Acepta solo imágenes');
     check(str_contains($index, 'wallet-comprobante-nombre'), 'Vista previa del nombre');
+    check(str_contains($index, 'id="wallet-comprobante-nombre" class="wallet-upload__filename" aria-live="polite"></span>'), 'Estado de archivo vacío inicialmente');
+    check(!str_contains($index, 'Ningún archivo seleccionado'), 'Sin texto inicial duplicado del archivo');
     check(str_contains($index, 'ver_comprobante.php?id='), 'Enlace al comprobante');
     check(str_contains($index, 'rel="noopener noreferrer"'), 'Enlace sin opener');
 
@@ -387,6 +395,14 @@ probar('Migración, esquema base y estilos', function (): void {
     foreach (['.wallet-card', '.wallet-form', '.wallet-history', '.recarga-acciones', '.wallet-upload__input', '.wallet-history__proof', '.comprobante-link'] as $clase) {
         check(str_contains($css, $clase), 'Falta el estilo ' . $clase);
     }
+    check(preg_match('/\.wallet-card\s*\{[^}]*background-color:\s*#0B3B1E;/i', $css) === 1, 'Billetera en verde institucional sólido');
+    check(preg_match('/\.wallet-card\s*\{[^}]*box-shadow:\s*none;/i', $css) === 1, 'Tarjeta plana sin sombra');
+    check(!str_contains($css, 'linear-gradient'), 'Sin degradados en la tarjeta');
+    check(str_contains($css, 'input[type="file"].wallet-upload__input::file-selector-button'), 'Estiliza el botón del archivo');
+    check(str_contains($css, 'font-size: 0;'), 'Oculta el texto nativo del archivo');
+    check(str_contains($css, 'padding: 8px 16px;'), 'Padding del botón del archivo');
+    check(str_contains($css, 'border-radius: 8px;'), 'Radio del botón del archivo');
+    check(preg_match('/#wallet-monto\s*\{[^}]*background-image:\s*none;/i', $css) === 1, 'Campo de monto personalizado limpio');
 });
 
 probar('Sintaxis PHP de los archivos modificados', function (): void {
