@@ -17,7 +17,7 @@ return [
     'app' => [
         'timezone'               => 'America/Bogota',
         'tiempo_expiracion_min'  => 30,
-        'cupo_maximo_diario'     => 100,
+        'cupo_maximo_diario'     => 50,
         'pago_nequi_simulado'    => true,
         'entorno'                => 'local', // 'local' o 'produccion'
         // Código institucional requerido para el autorregistro de aprendices.

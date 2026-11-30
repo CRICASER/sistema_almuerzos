@@ -2847,5 +2847,60 @@ input[type="file"].wallet-upload__input::file-selector-button {
     }
 }
 
+/* ==========================================================================
+   AJUSTES FINALES DE ALTA PRIORIDAD
+   Tarjeta plana, input de archivo legible y campo numérico limpio.
+   ========================================================================== */
+
+.wallet-card {
+    background: #0B3B1E !important;
+    background-color: #0B3B1E !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    padding: 24px !important;
+    color: #FFFFFF !important;
+}
+
+input[type="file"],
+.wallet-file-input {
+    font-size: 0 !important;
+    color: transparent !important;
+    width: 100%;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+}
+
+input[type="file"]::file-selector-button,
+.wallet-file-input::file-selector-button {
+    font-size: 0.875rem !important;
+    background-color: #FFFFFF !important;
+    border: 1.5px solid #2e7d32 !important;
+    color: #2e7d32 !important;
+    padding: 10px 16px !important;
+    border-radius: 8px !important;
+    cursor: pointer !important;
+    font-weight: 600 !important;
+    margin-right: 12px !important;
+    transition: background-color 0.2s ease !important;
+}
+
+input[type="file"]::file-selector-button:hover,
+.wallet-file-input::file-selector-button:hover {
+    background-color: #F0FDF4 !important;
+}
+
+#wallet-monto {
+    background-image: none !important;
+    -moz-appearance: textfield !important;
+    appearance: textfield !important;
+}
+
+#wallet-monto::-webkit-outer-spin-button,
+#wallet-monto::-webkit-inner-spin-button {
+    -webkit-appearance: none !important;
+    margin: 0 !important;
+}
+
 
 

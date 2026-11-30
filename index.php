@@ -33,7 +33,8 @@ unset($_SESSION['flash_message']);
 
 $fecha_hoy = date('Y-m-d');
 $cupo = null;
-$cupos_totales = max(1, (int) ($config['app']['cupo_maximo_diario'] ?? 100));
+$cupo_maximo_bd = null;
+$cupos_totales = max(1, (int) ($config['app']['cupo_maximo_diario'] ?? 50));
 $cupos_disponibles = $cupos_totales;
 $tiene_ficha = false;
 $codigo_ficha = null;
@@ -50,9 +51,10 @@ try {
     $stmt_cupo->execute([':fecha' => $fecha_hoy]);
     $cupo = $stmt_cupo->fetch() ?: null;
     if (is_array($cupo)) {
-        $total_cupos = $cupo['cupos_totales'] ?? $cupo['cupo_maximo'] ?? null;
+        $total_cupos = $cupo['cupo_maximo'] ?? $cupo['cupos_totales'] ?? null;
         if ($total_cupos !== null && $total_cupos !== '') {
             $cupos_totales = max(0, (int) $total_cupos);
+            $cupo_maximo_bd = $cupos_totales;
         }
     }
     $cupos_disponibles = $cupos_totales;
@@ -65,7 +67,6 @@ try {
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM reservas WHERE fecha = :fecha AND estado != 'liberado'");
     $stmt->execute([':fecha' => $fecha_hoy]);
     $reservas_hoy = (int)$stmt->fetchColumn();
-    $cupos_disponibles = max(0, $cupos_totales - $reservas_hoy);
 
     // 2. Verificar si el usuario tiene reserva activa hoy
     $stmt_res = $pdo->prepare("SELECT * FROM reservas WHERE id_usuario = :id_usuario AND fecha = :fecha AND estado != 'liberado' ORDER BY id DESC LIMIT 1");
@@ -103,6 +104,15 @@ try {
         $user_jornada = strtoupper($u_data['jornada']);
         $nombre_usuario = $u_data['nombre_completo'];
     }
+
+    // Si la BD maneja 100 cupos diarios (50 mañana + 50 tarde), el panel
+    // muestra solo la cuota de la jornada del aprendiz. Si la configuración
+    // ya define 50, se conserva directamente.
+    $jornada_actual = strtoupper((string) $user_jornada);
+    if ($cupo_maximo_bd === 100 && in_array($jornada_actual, ['MANANA', 'MAÑANA', 'TARDE'], true)) {
+        $cupos_totales = 50;
+    }
+    $cupos_disponibles = max(0, $cupos_totales - $reservas_hoy);
 
 } catch (PDOException $e) {
     $cupos_disponibles = 0;
@@ -154,7 +164,7 @@ $qr_validez_texto = match ($estado_reserva) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bienestar al Aprendiz | SENA</title>
-    <link rel="stylesheet" href="assets/css/estilos.css">
+    <link rel="stylesheet" href="assets/css/estilos.css?v=<?= @filemtime(__DIR__ . '/assets/css/estilos.css') ?: time() ?>">
     <script type="speculationrules">
     {
       "prerender": [{
@@ -245,6 +255,7 @@ $qr_validez_texto = match ($estado_reserva) {
                                 <label for="wallet-monto">Monto personalizado (COP)</label>
                                 <input type="number" id="wallet-monto" name="monto_personalizado"
                                        min="2000" max="100000" step="1000" inputmode="numeric"
+                                       autocomplete="off" data-lpignore="true"
                                        placeholder="Ej. 15000" disabled>
                             </div>
                             <div class="wallet-field">
@@ -262,7 +273,7 @@ $qr_validez_texto = match ($estado_reserva) {
                             <div class="wallet-field wallet-field--full">
                                 <label for="wallet-comprobante">Adjuntar pantallazo Nequi (JPG, PNG o WebP · máx. 2 MB)</label>
                                 <input type="file" id="wallet-comprobante" name="comprobante"
-                                       accept="image/jpeg,image/png,image/webp" class="wallet-upload__input">
+                                       accept="image/jpeg,image/png,image/webp" class="wallet-upload__input wallet-file-input">
                                 <span id="wallet-comprobante-nombre" class="wallet-upload__filename" aria-live="polite"></span>
                             </div>
                         </div>

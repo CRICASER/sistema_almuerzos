@@ -327,11 +327,19 @@ probar('Visor privado: anti-IDOR y path traversal', function (): void {
 probar('Interfaz de aprendiz y de administrador', function (): void {
     $index = fuente('index.php');
     check(str_contains($index, 'id="billetera"'), 'Tarjeta de billetera visible');
+    check(str_contains($index, 'estilos.css?v='), 'CSS con cache busting');
+    check(str_contains($index, 'filemtime(__DIR__'), 'Versión del CSS por filemtime');
+    check(!str_contains($index, 'href="assets/css/estilos.css">'), 'Sin enlace de CSS estático');
     check(str_contains($index, 'Reservar y pagar con saldo ($2.000)'), 'Botón de pago con saldo en Sentence Case');
     check(str_contains($index, 'Reservar y pagar en efectivo o Nequi'), 'Botón alternativo en Sentence Case');
     check(str_contains($index, 'Selecciona una opción de pago arriba para generar tu código QR.'), 'Texto de estado vacío actualizado');
-    check(str_contains($index, "cupo['cupos_totales']"), 'Lee cupos_totales de cupos_dia');
+    check(str_contains($index, "cupo['cupo_maximo']"), 'Lee cupo_maximo de cupos_dia');
+    check(str_contains($index, "cupo['cupos_totales']"), 'Mantiene compatibilidad con cupos_totales');
     check(str_contains($index, 'cupo_maximo_diario'), 'Usa la configuración como fallback');
+    check(str_contains($index, '$cupo_maximo_bd === 100'), 'Detecta la cuota diaria de 100');
+    check(str_contains($index, 'MANANA'), 'Contempla la jornada de la mañana');
+    check(str_contains($index, 'TARDE'), 'Contempla la jornada de la tarde');
+    check(str_contains($index, '$cupos_totales = 50;'), 'Divide 100 entre las dos jornadas');
     check(str_contains($index, '<span class="quota-total">/ <?= (int) $cupos_totales ?></span>'), 'Denominador de cupos dinámico');
     check(!str_contains($index, '<span class="quota-total">/ 100</span>'), 'Sin denominador fijo en el HTML');
     check(str_contains($index, 'name="usar_saldo"'), 'Envía usar_saldo=1');
@@ -340,6 +348,9 @@ probar('Interfaz de aprendiz y de administrador', function (): void {
     check(str_contains($index, 'number_format($saldo_cop'), 'Formatea el saldo');
     check(str_contains($index, 'csrf_field()'), 'Formularios con CSRF');
     check(str_contains($index, 'enctype="multipart/form-data"'), 'Formulario multipart');
+    check(str_contains($index, 'autocomplete="off"'), 'Monto sin autocompletado');
+    check(str_contains($index, 'data-lpignore="true"'), 'Monto sin iconos del gestor de contraseñas');
+    check(str_contains($index, 'wallet-file-input'), 'Clase del input de archivo');
     check(str_contains($index, 'name="comprobante"'), 'Campo de archivo');
     check(str_contains($index, 'accept="image/jpeg,image/png,image/webp"'), 'Acepta solo imágenes');
     check(str_contains($index, 'wallet-comprobante-nombre'), 'Vista previa del nombre');
@@ -403,6 +414,18 @@ probar('Migración, esquema base y estilos', function (): void {
     check(str_contains($css, 'padding: 8px 16px;'), 'Padding del botón del archivo');
     check(str_contains($css, 'border-radius: 8px;'), 'Radio del botón del archivo');
     check(preg_match('/#wallet-monto\s*\{[^}]*background-image:\s*none;/i', $css) === 1, 'Campo de monto personalizado limpio');
+    check(str_contains($css, 'background: #0B3B1E !important;'), 'Fuerza el fondo sólido con prioridad');
+    check(str_contains($css, 'box-shadow: none !important;'), 'Fuerza la tarjeta plana');
+    check(str_contains($css, 'padding: 24px !important;'), 'Devuelve aire a la tarjeta');
+    check(str_contains($css, 'color: transparent !important;'), 'Oculta el texto nativo del archivo');
+    check(str_contains($css, 'font-size: 0.875rem !important;'), 'Restaura el texto del botón de archivo');
+    check(str_contains($css, 'padding: 10px 16px !important;'), 'Padding final del botón de archivo');
+    check(str_contains($css, 'background-color: #F0FDF4 !important;'), 'Hover del botón de archivo');
+    check(str_contains($css, 'appearance: textfield !important;'), 'Elimina flechas nativas del monto');
+    check(str_contains($css, '#wallet-monto::-webkit-inner-spin-button'), 'Oculta spinners de WebKit');
+
+    $configExample = fuente('config/config.example.php');
+    check(str_contains($configExample, "'cupo_maximo_diario'") && str_contains($configExample, '=> 50'), 'Configuración de ejemplo en 50 cupos');
 });
 
 probar('Sintaxis PHP de los archivos modificados', function (): void {
