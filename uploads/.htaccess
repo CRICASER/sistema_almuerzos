@@ -1,0 +1,46 @@
+# ============================================================================
+# ALMACENAMIENTO PRIVADO DE COMPROBANTES
+# ----------------------------------------------------------------------------
+# Ninguna URL bajo uploads/ debe servirse directamente. Los comprobantes solo
+# se entregan mediante ver_comprobante.php, que valida sesión, rol y propiedad.
+# Además se desactiva cualquier motor PHP/CGI para impedir Web Shells.
+# ============================================================================
+
+# Apache 2.4: niega todo acceso directo, incluido listado y ejecución.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+
+# Compatibilidad con Apache 2.2.
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>
+
+# Desactiva el intérprete PHP si el servidor lo carga como módulo.
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+# Sin listados de directorio ni ejecución de CGI/scripts.
+Options -Indexes -ExecCGI
+
+# Quita manejadores y tipos ejecutables incluso si se subiera un archivo así.
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+
+<FilesMatch "\.(php|phtml|phar|php[0-9])$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

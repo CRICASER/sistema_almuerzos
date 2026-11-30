@@ -13,6 +13,7 @@ final class BilleteraModel
     public const PASO_MONTO = 1000;
     public const MAX_PENDIENTES = 3;
     public const COSTO_ALMUERZO = 2000;
+    public const MAX_COMPROBANTE_BYTES = 2 * 1024 * 1024;
 
     /** @throws InvalidArgumentException */
     public static function validarMonto(int $monto_cop): void
@@ -33,6 +34,25 @@ final class BilleteraModel
         if (!in_array($metodo, ['nequi', 'efectivo'], true)) {
             throw new InvalidArgumentException('El método de recarga no es válido.');
         }
+    }
+
+    /**
+     * Solo acepta la ruta relativa generada por solicitar_recarga.php.
+     * Rechaza rutas absolutas, '..', separadores inesperados y extensiones
+     * que no correspondan a una imagen permitida.
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function validarComprobanteRuta(?string $comprobante_ruta): ?string
+    {
+        if ($comprobante_ruta === null || trim($comprobante_ruta) === '') {
+            return null;
+        }
+        $comprobante_ruta = str_replace('\\', '/', trim($comprobante_ruta));
+        if (preg_match('#^comprobantes/[a-f0-9]{32}\.(jpg|png|webp)$#', $comprobante_ruta) !== 1) {
+            throw new InvalidArgumentException('La ruta del comprobante no es válida.');
+        }
+        return $comprobante_ruta;
     }
 
     /** @throws InvalidArgumentException */
@@ -83,8 +103,14 @@ final class BilleteraModel
      *
      * @throws InvalidArgumentException|RuntimeException
      */
-    public static function solicitarRecarga(PDO $pdo, int $usuario_id, int $monto_cop, string $metodo, ?string $referencia): int
-    {
+    public static function solicitarRecarga(
+        PDO $pdo,
+        int $usuario_id,
+        int $monto_cop,
+        string $metodo,
+        ?string $referencia,
+        ?string $comprobante_ruta = null
+    ): int {
         $metodo = strtolower(trim($metodo));
         self::validarMonto($monto_cop);
         self::validarMetodo($metodo);
@@ -96,6 +122,7 @@ final class BilleteraModel
         if ($referencia !== null && mb_strlen($referencia) > 100) {
             throw new InvalidArgumentException('La referencia no puede superar 100 caracteres.');
         }
+        $comprobante_ruta = self::validarComprobanteRuta($comprobante_ruta);
 
         try {
             $pdo->beginTransaction();
@@ -115,14 +142,15 @@ final class BilleteraModel
             }
 
             $stmt_insert = $pdo->prepare(
-                'INSERT INTO recargas_saldo (usuario_id, monto_cop, metodo, referencia) ' .
-                'VALUES (:usuario_id, :monto_cop, :metodo, :referencia)'
+                'INSERT INTO recargas_saldo (usuario_id, monto_cop, metodo, referencia, comprobante_ruta) ' .
+                'VALUES (:usuario_id, :monto_cop, :metodo, :referencia, :comprobante_ruta)'
             );
             $stmt_insert->execute([
                 ':usuario_id' => $usuario_id,
                 ':monto_cop' => $monto_cop,
                 ':metodo' => $metodo,
                 ':referencia' => $referencia,
+                ':comprobante_ruta' => $comprobante_ruta,
             ]);
 
             $recarga_id = (int) $pdo->lastInsertId();
@@ -148,7 +176,7 @@ final class BilleteraModel
     {
         $limite = max(1, min(100, $limite));
         $stmt = $pdo->prepare(
-            'SELECT r.id, r.usuario_id, r.monto_cop, r.metodo, r.referencia, ' .
+            'SELECT r.id, r.usuario_id, r.monto_cop, r.metodo, r.referencia, r.comprobante_ruta, ' .
             'r.estado, r.creado_en, u.nombre_completo, u.documento, u.saldo_cop ' .
             'FROM recargas_saldo r INNER JOIN usuarios u ON u.id = r.usuario_id ' .
             "WHERE r.estado = 'pendiente' ORDER BY r.creado_en ASC, r.id ASC LIMIT :limite"
@@ -234,7 +262,7 @@ final class BilleteraModel
     {
         $limite = max(1, min(50, $limite));
         $stmt = $pdo->prepare(
-            'SELECT id, monto_cop, metodo, referencia, estado, creado_en, procesado_en ' .
+            'SELECT id, monto_cop, metodo, referencia, comprobante_ruta, estado, creado_en, procesado_en ' .
             'FROM recargas_saldo WHERE usuario_id = :usuario_id ORDER BY id DESC LIMIT :limite'
         );
         $stmt->bindValue(':usuario_id', $usuario_id, PDO::PARAM_INT);

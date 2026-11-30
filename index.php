@@ -204,7 +204,7 @@ $qr_validez_texto = match ($estado_reserva) {
                 </p>
                 <details class="wallet-recharge">
                     <summary class="wallet-recharge__toggle">+ Solicitar recarga</summary>
-                    <form action="solicitar_recarga.php" method="POST" class="wallet-form">
+                    <form action="solicitar_recarga.php" method="POST" class="wallet-form" enctype="multipart/form-data">
                         <?= csrf_field() ?>
                         <fieldset class="wallet-form__amounts">
                             <legend>Monto de la recarga</legend>
@@ -239,6 +239,12 @@ $qr_validez_texto = match ($estado_reserva) {
                                 <label for="wallet-referencia">Comprobante o referencia (opcional)</label>
                                 <input type="text" id="wallet-referencia" name="referencia" maxlength="100"
                                        placeholder="Código de comprobante Nequi o nota de caja">
+                            </div>
+                            <div class="wallet-field wallet-field--full">
+                                <label for="wallet-comprobante">Adjuntar pantallazo Nequi (JPG, PNG o WebP · máx. 2 MB)</label>
+                                <input type="file" id="wallet-comprobante" name="comprobante"
+                                       accept="image/jpeg,image/png,image/webp" class="wallet-upload__input">
+                                <span id="wallet-comprobante-nombre" class="wallet-upload__filename" aria-live="polite">Ningún archivo seleccionado</span>
                             </div>
                         </div>
                         <p class="wallet-form__hint">
@@ -279,6 +285,10 @@ $qr_validez_texto = match ($estado_reserva) {
                                         </p>
                                         <?php if (!empty($recarga['referencia'])): ?>
                                             <p class="wallet-history__ref">Ref: <?= htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') ?></p>
+                                        <?php endif; ?>
+                                        <?php if (!empty($recarga['comprobante_ruta'])): ?>
+                                            <a class="wallet-history__proof" href="ver_comprobante.php?id=<?= (int) $recarga['id'] ?>"
+                                               target="_blank" rel="noopener noreferrer">Ver comprobante</a>
                                         <?php endif; ?>
                                     </div>
                                     <span class="badge <?= $clase_recarga ?>"><?= $etiqueta_recarga ?></span>
@@ -413,6 +423,19 @@ $qr_validez_texto = match ($estado_reserva) {
         'use strict';
         var radios = document.querySelectorAll('input[name="monto_opcion"]');
         var input = document.getElementById('wallet-monto');
+        var archivo = document.getElementById('wallet-comprobante');
+        var archivoNombre = document.getElementById('wallet-comprobante-nombre');
+        if (archivo && archivoNombre) {
+            archivo.addEventListener('change', function () {
+                if (!archivo.files || !archivo.files.length) {
+                    archivoNombre.textContent = 'Ningún archivo seleccionado';
+                    return;
+                }
+                var elegido = archivo.files[0];
+                var kb = Math.max(1, Math.ceil(elegido.size / 1024));
+                archivoNombre.textContent = elegido.name + ' · ' + kb + ' KB';
+            });
+        }
         if (!radios.length || !input) {
             return;
         }

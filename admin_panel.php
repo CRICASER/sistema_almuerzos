@@ -929,6 +929,10 @@ $total_recargas_pendientes = count($recargas_pendientes);
                                         <td><?= $recarga['metodo'] === 'efectivo' ? 'Efectivo en caja' : 'Nequi' ?></td>
                                         <td style="max-width: 180px; word-break: break-word;">
                                             <?= !empty($recarga['referencia']) ? htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') : '—' ?>
+                                            <?php if (!empty($recarga['comprobante_ruta'])): ?>
+                                                <a class="comprobante-link" href="ver_comprobante.php?id=<?= (int) $recarga['id'] ?>"
+                                                   target="_blank" rel="noopener noreferrer">Ver pantallazo</a>
+                                            <?php endif; ?>
                                         </td>
                                         <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?></td>
                                         <td>

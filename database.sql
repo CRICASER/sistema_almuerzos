@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS `recargas_saldo` (
     `monto_cop` INT UNSIGNED NOT NULL,
     `metodo` ENUM('nequi', 'efectivo') NOT NULL DEFAULT 'nequi',
     `referencia` VARCHAR(100) NULL,
+    `comprobante_ruta` VARCHAR(255) NULL DEFAULT NULL,
     `estado` ENUM('pendiente', 'aprobada', 'rechazada') NOT NULL DEFAULT 'pendiente',
     `aprobado_por` INT NULL,
     `creado_en` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

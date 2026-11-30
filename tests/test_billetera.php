@@ -118,6 +118,30 @@ probar('Métodos, acciones y estado pendiente', function (): void {
     }
 });
 
+probar('Ruta de comprobante y límite de 2 MB', function (): void {
+    check(BilleteraModel::MAX_COMPROBANTE_BYTES === 2 * 1024 * 1024, 'El máximo debe ser 2 MB');
+    check(BilleteraModel::validarComprobanteRuta(null) === null, 'Sin archivo debe ser null');
+    check(BilleteraModel::validarComprobanteRuta('') === null, 'Ruta vacía debe ser null');
+
+    $valida = 'comprobantes/' . str_repeat('a', 32) . '.webp';
+    check(BilleteraModel::validarComprobanteRuta($valida) === $valida, 'Acepta la ruta generada');
+
+    $invalidas = [
+        '../config.php',
+        'comprobantes/../config.php',
+        '/etc/passwd',
+        'comprobantes/' . str_repeat('a', 32) . '.php',
+        'comprobantes/' . str_repeat('A', 32) . '.jpg',
+        'comprobantes/' . str_repeat('a', 31) . '.jpg',
+    ];
+    foreach ($invalidas as $ruta) {
+        esperarInvalidacion(
+            fn () => BilleteraModel::validarComprobanteRuta($ruta),
+            'La ruta ' . $ruta . ' debe rechazarse'
+        );
+    }
+});
+
 probar('Saldo suficiente y prevención de saldo negativo', function (): void {
     check(BilleteraModel::calcularSaldoTrasConsumo(2000) === 0, 'Saldo exacto debe quedar en 0');
     check(BilleteraModel::calcularSaldoTrasConsumo(5000) === 3000, 'Saldo debe disminuir 2000');
@@ -138,7 +162,7 @@ function tipoParam(ReflectionParameter $parametro): string
 probar('Firmas públicas exigidas por la misión', function (): void {
     $metodos = [
         'obtenerSaldo' => 2,
-        'solicitarRecarga' => 5,
+        'solicitarRecarga' => 6,
         'procesarRecarga' => 4,
         'listarRecargasPendientes' => 2,
         'listarHistorialUsuario' => 3,
@@ -159,6 +183,8 @@ probar('Firmas públicas exigidas por la misión', function (): void {
     $p = $r->getParameters();
     check(tipoParam($p[2]) === 'int' && tipoParam($p[3]) === 'string', 'solicitarRecarga tipos');
     check(tipoParam($p[4]) === 'string' && $p[4]->allowsNull(), 'referencia debe ser ?string');
+    check(tipoParam($p[5]) === 'string' && $p[5]->allowsNull(), 'comprobante_ruta debe ser ?string');
+    check($p[5]->isDefaultValueAvailable() && $p[5]->getDefaultValue() === null, 'comprobante_ruta debe ser opcional');
     check((string) $r->getReturnType() === 'int', 'solicitarRecarga debe devolver int');
 
     $r = new ReflectionMethod(BilleteraModel::class, 'procesarRecarga');
@@ -216,6 +242,8 @@ probar('Atomicidad, bloqueos y consultas preparadas', function (): void {
     check(str_contains($solicitar, 'MAX_PENDIENTES'), 'Limita las solicitudes pendientes');
     check(str_contains($solicitar, 'FOR UPDATE'), 'Bloquea al usuario al solicitar');
     check(str_contains($solicitar, 'prepare('), 'Usa consultas preparadas');
+    check(str_contains($solicitar, 'comprobante_ruta'), 'Persiste la ruta del comprobante');
+    check(str_contains($solicitar, 'validarComprobanteRuta'), 'Valida la ruta antes de insertar');
 
     $historial = fuenteMetodo(BilleteraModel::class, 'listarRecargasPendientes');
     check(str_contains($historial, 'JOIN usuarios'), 'Incluye datos del aprendiz');
@@ -252,6 +280,21 @@ probar('Endpoints con CSRF y control de rol', function (): void {
     check(str_contains($solicitar, 'BilleteraModel::solicitarRecarga'), 'Llama al modelo');
     check(str_contains($solicitar, 'monto_personalizado'), 'Acepta monto personalizado');
     check(str_contains($solicitar, 'index.php#billetera'), 'Vuelve a la billetera');
+    check(str_contains($solicitar, 'UPLOAD_ERR_NO_FILE'), 'Sin archivo no falla');
+    check(str_contains($solicitar, 'UPLOAD_ERR_OK'), 'Exige subida correcta');
+    check(str_contains($solicitar, 'is_uploaded_file'), 'Verifica que sea una subida real');
+    check(!str_contains($solicitar, "\$archivo['type']"), 'No confía en el MIME del cliente');
+    check(str_contains($solicitar, 'MAX_COMPROBANTE_BYTES'), 'Aplica el límite de tamaño');
+    check(str_contains($solicitar, 'finfo_file'), 'Detecta el MIME real con finfo_file');
+    check(str_contains($solicitar, 'getimagesize'), 'Valida dimensiones reales');
+    foreach (['image/jpeg', 'image/png', 'image/webp'] as $mime) {
+        check(str_contains($solicitar, $mime), 'Permite el MIME ' . $mime);
+    }
+    check(str_contains($solicitar, 'bin2hex(random_bytes(16))'), 'Nombre aleatorio criptográfico');
+    check(str_contains($solicitar, 'move_uploaded_file'), 'Mueve la subida validada');
+    check(str_contains($solicitar, 'comprobantes/'), 'Guarda la ruta relativa segura');
+    check(str_contains($solicitar, "__DIR__ . '/uploads/comprobantes'"), 'Guarda dentro de uploads/comprobantes');
+    check(str_contains($solicitar, 'unlink'), 'Borra el archivo si falla la inserción');
 
     $procesar = fuente('procesar_recarga.php');
     check(str_contains($procesar, 'csrf_verificar()'), 'procesar_recarga exige CSRF');
@@ -259,6 +302,26 @@ probar('Endpoints con CSRF y control de rol', function (): void {
     check(str_contains($procesar, 'BilleteraModel::procesarRecarga'), 'Llama al modelo');
     check(str_contains($procesar, "['aprobar', 'rechazar']"), 'Solo permite aprobar o rechazar');
     check(!str_contains($procesar, "'cocina'"), 'Cocina no puede aprobar recargas');
+});
+
+probar('Visor privado: anti-IDOR y path traversal', function (): void {
+    $ver = fuente('ver_comprobante.php');
+    check(str_contains($ver, 'http_response_code(403)'), 'Deniega con HTTP 403');
+    check(str_contains($ver, "rol !== 'administrador'"), 'Permite al administrador');
+    check(str_contains($ver, "(int) \$recarga['usuario_id']"), 'Permite solo al propietario');
+    check(str_contains($ver, "\$_SESSION['usuario_id']"), 'Usa el usuario de la sesión');
+    check(str_contains($ver, 'prepare('), 'Consulta con prepared statement');
+    check(str_contains($ver, 'filter_input(INPUT_GET'), 'Valida el id de la URL');
+    check(!str_contains($ver, '$_GET'), 'No lee $_GET directamente');
+    check(str_contains($ver, 'basename('), 'Elimina componentes de ruta');
+    check(str_contains($ver, 'realpath('), 'Resuelve la ruta real');
+    check(str_contains($ver, "__DIR__ . '/uploads/comprobantes'"), 'Limita la base a uploads/comprobantes');
+    check(str_contains($ver, 'dirname($archivo) !== $directorio_base'), 'Impide symlinks externos');
+    check(str_contains($ver, 'readfile('), 'Sirve el archivo con readfile');
+    check(str_contains($ver, 'X-Content-Type-Options: nosniff'), 'Evita MIME sniffing');
+    check(str_contains($ver, 'Content-Disposition: inline'), 'Fuerza visualización inline');
+    check(str_contains($ver, "header('Content-Type: ' . \$mime)"), 'Envía el MIME detectado');
+    check(!str_contains($ver, 'move_uploaded_file'), 'El visor no sube archivos');
 });
 
 probar('Interfaz de aprendiz y de administrador', function (): void {
@@ -270,6 +333,12 @@ probar('Interfaz de aprendiz y de administrador', function (): void {
     check(str_contains($index, 'wallet-history'), 'Muestra historial reciente');
     check(str_contains($index, 'number_format($saldo_cop'), 'Formatea el saldo');
     check(str_contains($index, 'csrf_field()'), 'Formularios con CSRF');
+    check(str_contains($index, 'enctype="multipart/form-data"'), 'Formulario multipart');
+    check(str_contains($index, 'name="comprobante"'), 'Campo de archivo');
+    check(str_contains($index, 'accept="image/jpeg,image/png,image/webp"'), 'Acepta solo imágenes');
+    check(str_contains($index, 'wallet-comprobante-nombre'), 'Vista previa del nombre');
+    check(str_contains($index, 'ver_comprobante.php?id='), 'Enlace al comprobante');
+    check(str_contains($index, 'rel="noopener noreferrer"'), 'Enlace sin opener');
 
     $admin = fuente('admin_panel.php');
     check(str_contains($admin, 'id="recargas-saldo"'), 'Sección de recargas');
@@ -277,6 +346,8 @@ probar('Interfaz de aprendiz y de administrador', function (): void {
     check(str_contains($admin, 'value="aprobar"'), 'Botón Aprobar');
     check(str_contains($admin, 'value="rechazar"'), 'Botón Rechazar');
     check(str_contains($admin, 'csrf_field()'), 'Acciones con CSRF');
+    check(str_contains($admin, 'ver_comprobante.php?id='), 'Enlace al pantallazo');
+    check(str_contains($admin, 'rel="noopener noreferrer"'), 'Abre el pantallazo sin opener');
 });
 
 probar('Migración, esquema base y estilos', function (): void {
@@ -288,13 +359,52 @@ probar('Migración, esquema base y estilos', function (): void {
     check(str_contains($migracion, 'FOREIGN KEY'), 'Integridad referencial');
     check(str_contains($migracion, 'idx_recargas_estado_fecha'), 'Índice de estados');
 
+    $migracion008 = fuente('migrations/008_comprobantes_recarga.sql');
+    check(str_contains($migracion008, 'comprobante_ruta'), 'Agrega comprobante_ruta');
+    check(str_contains($migracion008, 'VARCHAR(255) NULL DEFAULT NULL'), 'Columna nullable de 255');
+    check(stripos($migracion008, 'AFTER `referencia`') !== false, 'Ubica la columna tras referencia');
+    check(preg_match('/^\s*USE\s+/mi', $migracion008) === 0, 'La migración no incluye USE');
+
+    $htaccess = fuente('uploads/.htaccess');
+    check(str_contains($htaccess, 'Require all denied'), 'uploads/.htaccess niega acceso directo');
+    check(str_contains($htaccess, 'php_flag engine off'), 'Desactiva el motor PHP');
+    check(str_contains($htaccess, '<IfModule mod_php.c>'), 'Regla dentro de mod_php.c');
+    check(str_contains($htaccess, 'Options -Indexes -ExecCGI'), 'Sin índices ni CGI');
+    check(!str_contains($htaccess, 'Require all granted'), 'No abre el directorio');
+    check(!str_contains($htaccess, 'php_flag engine on'), 'No habilita PHP');
+
+    $gitignore = fuente('.gitignore');
+    check(str_contains($gitignore, 'uploads/comprobantes/*'), 'Ignora comprobantes reales');
+    check(str_contains($gitignore, '!uploads/comprobantes/.gitkeep'), 'Conserva .gitkeep');
+    check(is_file(ROOT . '/uploads/comprobantes/.gitkeep'), 'Existe uploads/comprobantes/.gitkeep');
+
     $base = fuente('database.sql');
     check(str_contains($base, 'saldo_cop'), 'Instalación nueva incluye saldo_cop');
     check(str_contains($base, 'recargas_saldo'), 'Instalación nueva incluye recargas_saldo');
+    check(str_contains($base, 'comprobante_ruta'), 'Instalación nueva incluye comprobante_ruta');
 
     $css = fuente('assets/css/estilos.css');
-    foreach (['.wallet-card', '.wallet-form', '.wallet-history', '.recarga-acciones'] as $clase) {
+    foreach (['.wallet-card', '.wallet-form', '.wallet-history', '.recarga-acciones', '.wallet-upload__input', '.wallet-history__proof', '.comprobante-link'] as $clase) {
         check(str_contains($css, $clase), 'Falta el estilo ' . $clase);
+    }
+});
+
+probar('Sintaxis PHP de los archivos modificados', function (): void {
+    check(function_exists('exec'), 'La prueba requiere exec() para php -l');
+    $archivos = [
+        'models/BilleteraModel.php',
+        'solicitar_recarga.php',
+        'ver_comprobante.php',
+        'index.php',
+        'admin_panel.php',
+        'tests/test_billetera.php',
+    ];
+    foreach ($archivos as $archivo) {
+        $ruta = ROOT . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $archivo);
+        $salida = [];
+        $codigo = 0;
+        exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($ruta) . ' 2>&1', $salida, $codigo);
+        check($codigo === 0, $archivo . ' no pasa php -l: ' . implode(' ', $salida));
     }
 });
 
