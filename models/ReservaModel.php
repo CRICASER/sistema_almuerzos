@@ -125,15 +125,18 @@ class ReservaModel
                 ':id' => $fila['id'],
             ]);
 
-            // 4) Insertar reserva (estado 'pagado' según especificación)
+            // 4) Insertar reserva: 'pagado' solo si se descontó saldo; de lo contrario 'pendiente'
+            // hasta que Administración/Cocina confirme el pago en caja.
+            $estado = $usarSaldo ? 'pagado' : 'pendiente';
+
             $stmtIns = $pdo->prepare("
                 INSERT INTO reservas (id_usuario, fecha, estado, consecutivo, codigo_ficha, qr_token_hash, created_at)
-                VALUES (:id_usuario, :fecha, 'pagado', :consecutivo, :codigo_ficha, :qr_token_hash, :created_at)
+                VALUES (:id_usuario, :fecha, :estado, :consecutivo, :codigo_ficha, :qr_token_hash, :created_at)
             ");
-            $now = (new DateTime())->format('Y-m-d H:i:s');
             $stmtIns->execute([
                 ':id_usuario' => $idUsuario,
                 ':fecha' => $fecha,
+                ':estado' => $estado,
                 ':consecutivo' => $nuevoConsecutivo,
                 ':codigo_ficha' => $codigoFicha,
                 ':qr_token_hash' => $qrTokenHash,
@@ -158,7 +161,7 @@ class ReservaModel
                 'id' => $idReserva,
                 'id_usuario' => $idUsuario,
                 'fecha' => $fecha,
-                'estado' => 'pagado',
+                'estado' => $estado,
                 'consecutivo' => $nuevoConsecutivo,
                 'codigo_ficha' => $codigoFicha,
                 'qr_token_hash' => $qrTokenHash,

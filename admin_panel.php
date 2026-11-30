@@ -270,6 +270,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // ------------------------------------------------------------------
+    // ACCIÓN: Confirmar pago en caja (Admin/Cocina)
+    // ------------------------------------------------------------------
+    elseif ($accion === 'confirmar_pago') {
+        $rol_actual = (string) ($_SESSION['rol'] ?? '');
+        if (!in_array($rol_actual, ['administrador', 'cocina'], true)) {
+            $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'No tienes permiso para confirmar pagos.'];
+            header('Location: admin_panel.php');
+            exit;
+        }
+
+        $id_reserva = (int) ($_POST['id_reserva'] ?? 0);
+        if ($id_reserva <= 0) {
+            $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Reserva inválida.'];
+            header('Location: admin_panel.php');
+            exit;
+        }
+
+        try {
+            $stmtPago = $pdo->prepare(
+                "UPDATE reservas SET estado = 'pagado' WHERE id = :id AND estado = 'pendiente'"
+            );
+            $stmtPago->execute([':id' => $id_reserva]);
+
+            if ($stmtPago->rowCount() > 0) {
+                registrar_auditoria(
+                    $pdo,
+                    (int) ($_SESSION['id_usuario'] ?? 0),
+                    'CONFIRMAR_PAGO_CAJA',
+                    'Pago confirmado en caja para reserva ID ' . $id_reserva . ' por ' . $rol_actual . '.'
+                );
+                $_SESSION['flash'] = ['tipo' => 'success', 'texto' => 'Pago confirmado correctamente. La reserva ahora está pagada.'];
+            } else {
+                $_SESSION['flash'] = ['tipo' => 'warning', 'texto' => 'No se pudo confirmar el pago: la reserva no existe, no está pendiente o ya fue procesada.'];
+            }
+        } catch (Throwable $e) {
+            error_log('[ADMIN CONFIRMAR_PAGO] ' . $e->getMessage());
+            $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Error al confirmar el pago.'];
+        }
+
+        header('Location: admin_panel.php');
+        exit;
+    }
+
+    // ------------------------------------------------------------------
     // ACCIÓN B: Canjear la ficha (transacción atómica + auditoría)
     // ------------------------------------------------------------------
     elseif ($accion === 'canjear_qr' || $accion === 'canjear_codigo') {

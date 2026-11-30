@@ -56,12 +56,14 @@ CREATE TABLE IF NOT EXISTS `recargas_saldo` (
     `metodo` ENUM('nequi', 'efectivo') NOT NULL DEFAULT 'nequi',
     `referencia` VARCHAR(100) NULL,
     `comprobante_ruta` VARCHAR(255) NULL DEFAULT NULL,
+    `comprobante_hash` CHAR(64) NULL DEFAULT NULL,
     `estado` ENUM('pendiente', 'aprobada', 'rechazada') NOT NULL DEFAULT 'pendiente',
     `aprobado_por` INT NULL,
     `creado_en` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `procesado_en` DATETIME NULL,
     INDEX `idx_recargas_estado_fecha` (`estado`, `creado_en`),
     INDEX `idx_recargas_usuario_fecha` (`usuario_id`, `creado_en`),
+    UNIQUE KEY `uq_recargas_comprobante_hash` (`comprobante_hash`),
     CONSTRAINT `fk_recargas_usuario`
         FOREIGN KEY (`usuario_id`)
         REFERENCES `usuarios` (`id`)

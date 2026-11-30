@@ -23,6 +23,16 @@ if (!isset($_SESSION['id_usuario']) || !isset($_SESSION['id_reserva'])) {
 $id_usuario = (int) $_SESSION['id_usuario'];
 $id_reserva = (int) $_SESSION['id_reserva'];
 
+// Si es aprendiz, no puede auto-confirmar el pago: debe confirmarlo en caja.
+if (($_SESSION['rol'] ?? '') === 'aprendiz') {
+    $_SESSION['flash_message'] = [
+        'tipo'  => 'info',
+        'texto' => 'Tu reserva quedó registrada. Debes pagar y confirmar tu almuerzo en caja con Administración o Cocina.'
+    ];
+    header('Location: index.php');
+    exit;
+}
+
 try {
     // 4. Blindaje IDOR: cargar la reserva validando que pertenezca al usuario
     //    de la sesión. Nunca se actualiza una reserva ajena.

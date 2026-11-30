@@ -459,6 +459,15 @@ try {
 
     if ($httpCode1 === 201 && isset($json1['success']) && $json1['success'] === true) {
         $tokenFirmado = (string)($json1['data']['qr_token'] ?? '');
+        // C-02: la reserva se crea como 'pendiente' cuando no se usa saldo.
+        // Para que el flujo de canje (Test 3) funcione, confirmamos el pago en BD.
+        $idReservaTest1 = (int)($json1['data']['reservaId'] ?? $json1['data']['id_reserva'] ?? $json1['data']['id'] ?? 0);
+        if ($idReservaTest1 > 0) {
+            $stmtPagoTest = $pdo->prepare("UPDATE reservas SET estado = 'pagado' WHERE id = :id AND estado = 'pendiente'");
+            $stmtPagoTest->execute([':id' => $idReservaTest1]);
+        } else {
+            $pdo->exec("UPDATE reservas SET estado = 'pagado' WHERE fecha = CURRENT_DATE() AND estado = 'pendiente' AND id_usuario = " . (int)$idsUsuarios['aprendiz']);
+        }
         registrar_paso('Test 1: Reserva Exitosa (HTTP 201, success=true)');
         $passed++;
     } else {

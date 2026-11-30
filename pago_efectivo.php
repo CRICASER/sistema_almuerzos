@@ -37,7 +37,7 @@ $codigo_ficha = htmlspecialchars($_SESSION['codigo_ficha'], ENT_QUOTES, 'UTF-8')
             <!-- Caja de Advertencia / Tiempo Límite -->
             <div class="alert-box-warning alert-banner">
                 <p class="alert-title">TIEMPO LÍMITE DE PAGO: 29:45 MIN</p>
-                <p class="alert-text">SI NO PAGAS EN 30 MIN, LA FICHA <?= $codigo_ficha ?> SE LIBERA AUTOMÁTICAMENTE</p>
+                <p class="alert-text">SI NO PAGAS EN 30 MIN, LA FICHA <?= $codigo_ficha ?> SE LIBERA AUTOMÁTICAMENTE.<br><strong>El pago en efectivo debe ser confirmado por Administración o Cocina en caja.</strong></p>
             </div>
 
             <!-- Título Principal -->
@@ -80,7 +80,7 @@ $codigo_ficha = htmlspecialchars($_SESSION['codigo_ficha'], ENT_QUOTES, 'UTF-8')
             <!-- Botones de Acción -->
             <form action="procesar_pago.php" method="POST" style="margin-bottom: 0.5rem;">
                 <?= csrf_field() ?>
-                <button type="submit" class="btn-outline-primary" style="width: 100%;">Verificar si ya aprobaron mi pago</button>
+                <button type="submit" class="btn-outline-primary" style="width: 100%;">Ya pagué en caja (solicitar confirmación)</button>
             </form>
             <a href="index.php" class="btn-text-danger">Cancelar Reserva Ahora</a>
 

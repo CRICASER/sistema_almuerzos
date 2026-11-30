@@ -23,17 +23,17 @@ function limpiar_comprobante_recarga(?string $ruta_absoluta): void
 
 /**
  * Valida el pantallazo opcional con MIME real, dimensiones y tamaño.
- * Lo guarda con un nombre criptográfico y devuelve [ruta relativa, ruta absoluta].
- * Si no se adjuntó archivo devuelve [null, null].
+ * Calcula SHA-256 antes de mover el archivo y rechaza duplicados pendientes/aprobados.
+ * Si no se adjuntó archivo devuelve [null, null, null].
  *
- * @return array{0: ?string, 1: ?string}
- * @throws InvalidArgumentException
+ * @return array{0: ?string, 1: ?string, 2: ?string}
+ * @throws InvalidArgumentException|RuntimeException
  */
-function guardar_comprobante_recarga(): array
+function guardar_comprobante_recarga(PDO $pdo): array
 {
     $archivo = $_FILES['comprobante'] ?? null;
     if ($archivo === null) {
-        return [null, null];
+        return [null, null, null];
     }
     if (!is_array($archivo) || !isset($archivo['error']) || is_array($archivo['error'])) {
         throw new InvalidArgumentException('El archivo adjunto no es válido.');
@@ -107,6 +107,19 @@ function guardar_comprobante_recarga(): array
         throw new InvalidArgumentException('No se pudo guardar el comprobante. Intenta de nuevo.');
     }
 
+    $comprobante_hash = hash_file('sha256', $temporal);
+    if (!is_string($comprobante_hash) || preg_match('/^[a-f0-9]{64}$/', $comprobante_hash) !== 1) {
+        throw new InvalidArgumentException('No se pudo calcular la huella del comprobante. Intenta de nuevo.');
+    }
+
+    $stmt_hash = $pdo->prepare(
+        "SELECT id FROM recargas_saldo WHERE comprobante_hash = :hash AND estado IN ('pendiente', 'aprobada') LIMIT 1"
+    );
+    $stmt_hash->execute([':hash' => $comprobante_hash]);
+    if ($stmt_hash->fetchColumn() !== false) {
+        throw new RuntimeException('Este comprobante ya fue utilizado en otra solicitud de recarga.', 409);
+    }
+
     $nombre = bin2hex(random_bytes(16)) . '.' . $tipo['extension'];
     $destino = $directorio . DIRECTORY_SEPARATOR . $nombre;
     if (!move_uploaded_file($temporal, $destino)) {
@@ -115,7 +128,7 @@ function guardar_comprobante_recarga(): array
     }
     @chmod($destino, 0640);
 
-    return ['comprobantes/' . $nombre, $destino];
+    return ['comprobantes/' . $nombre, $destino, $comprobante_hash];
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -149,7 +162,7 @@ $comprobante_ruta = null;
 $comprobante_absoluto = null;
 
 try {
-    [$comprobante_ruta, $comprobante_absoluto] = guardar_comprobante_recarga();
+    [$comprobante_ruta, $comprobante_absoluto, $comprobante_hash] = guardar_comprobante_recarga();
 
     $recarga_id = BilleteraModel::solicitarRecarga(
         $pdo,
@@ -157,7 +170,8 @@ try {
         (int) $monto_crudo,
         $metodo,
         $referencia,
-        $comprobante_ruta
+        $comprobante_ruta,
+        $comprobante_hash
     );
 
     volver_billetera(

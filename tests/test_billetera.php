@@ -161,8 +161,9 @@ function tipoParam(ReflectionParameter $parametro): string
 
 probar('Firmas públicas exigidas por la misión', function (): void {
     $metodos = [
+        'validarComprobanteHash' => 1,
         'obtenerSaldo' => 2,
-        'solicitarRecarga' => 6,
+        'solicitarRecarga' => 7,
         'procesarRecarga' => 4,
         'listarRecargasPendientes' => 2,
         'listarHistorialUsuario' => 3,
@@ -185,6 +186,8 @@ probar('Firmas públicas exigidas por la misión', function (): void {
     check(tipoParam($p[4]) === 'string' && $p[4]->allowsNull(), 'referencia debe ser ?string');
     check(tipoParam($p[5]) === 'string' && $p[5]->allowsNull(), 'comprobante_ruta debe ser ?string');
     check($p[5]->isDefaultValueAvailable() && $p[5]->getDefaultValue() === null, 'comprobante_ruta debe ser opcional');
+    check(tipoParam($p[6]) === 'string' && $p[6]->allowsNull(), 'comprobante_hash debe ser ?string');
+    check($p[6]->isDefaultValueAvailable() && $p[6]->getDefaultValue() === null, 'comprobante_hash debe ser opcional');
     check((string) $r->getReturnType() === 'int', 'solicitarRecarga debe devolver int');
 
     $r = new ReflectionMethod(BilleteraModel::class, 'procesarRecarga');
@@ -384,6 +387,16 @@ probar('Migración, esquema base y estilos', function (): void {
     check(stripos($migracion008, 'AFTER `referencia`') !== false, 'Ubica la columna tras referencia');
     check(preg_match('/^\s*USE\s+/mi', $migracion008) === 0, 'La migración no incluye USE');
 
+    $migracion009 = fuente('migrations/009_hash_comprobantes.sql');
+    check(str_contains($migracion009, 'comprobante_hash'), 'Migración 009 agrega comprobante_hash');
+    check(str_contains($migracion009, 'uq_recargas_comprobante_hash'), 'Migración 009 crea índice único');
+    check(str_contains($migracion009, 'INFORMATION_SCHEMA.COLUMNS'), 'Migración 009 idempotente');
+    check(preg_match('/^\s*USE\s+/mi', $migracion009) === 0, 'Migración 009 no incluye USE');
+
+    $base = fuente('database.sql');
+    check(str_contains($base, 'comprobante_hash'), 'database.sql incluye comprobante_hash');
+    check(str_contains($base, 'uq_recargas_comprobante_hash'), 'database.sql incluye índice único de hash');
+
     $htaccess = fuente('uploads/.htaccess');
     check(str_contains($htaccess, 'Require all denied'), 'uploads/.htaccess niega acceso directo');
     check(str_contains($htaccess, 'php_flag engine off'), 'Desactiva el motor PHP');
@@ -426,6 +439,102 @@ probar('Migración, esquema base y estilos', function (): void {
 
     $configExample = fuente('config/config.example.php');
     check(str_contains($configExample, "'cupo_maximo_diario'") && str_contains($configExample, '=> 50'), 'Configuración de ejemplo en 50 cupos');
+});
+
+probar('Validación de hash de comprobante', function (): void {
+    check(BilleteraModel::validarComprobanteHash(null) === null, 'Hash null permitido');
+    check(BilleteraModel::validarComprobanteHash('') === null, 'Hash vacío permitido');
+    $hash = str_repeat('a', 64);
+    check(BilleteraModel::validarComprobanteHash($hash) === $hash, 'Hash SHA-256 válido');
+    check(BilleteraModel::validarComprobanteHash(strtoupper($hash)) === $hash, 'Hash se normaliza a minúsculas');
+    esperarCodigo(fn () => BilleteraModel::validarComprobanteHash('xyz'), 400, 'Hash inválido rechazado');
+    esperarCodigo(fn () => BilleteraModel::validarComprobanteHash(str_repeat('a', 63)), 400, 'Hash corto rechazado');
+});
+
+probar('Deduplicación de comprobante por hash en BD de prueba', function (): void {
+    $config = require __DIR__ . '/../config/database.php';
+    $cfg = $config['db'] ?? [];
+    $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+        $cfg['host'] ?? '127.0.0.1', $cfg['port'] ?? '3306', $cfg['database'] ?? 'sena_almuerzos_test');
+    try {
+        $pdo = new PDO($dsn, $cfg['username'] ?? 'root', $cfg['password'] ?? '', [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+    } catch (Throwable $e) {
+        echo "  [OMITIDO] BD de prueba no disponible: " . $e->getMessage() . "\n";
+        return;
+    }
+
+    $dbName = (string) $pdo->query('SELECT DATABASE()')->fetchColumn();
+    if (stripos($dbName, 'test') === false) {
+        throw new RuntimeException('ABORTADO: la BD no parece de prueba: ' . $dbName);
+    }
+
+    $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+    foreach (['recargas_saldo', 'usuarios'] as $tabla) {
+        $pdo->exec("DROP TABLE IF EXISTS `$tabla`");
+    }
+    $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+
+    $pdo->exec("CREATE TABLE usuarios (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        nombre VARCHAR(100) NOT NULL,
+        email VARCHAR(150) NOT NULL,
+        password VARCHAR(255) NOT NULL,
+        rol ENUM('aprendiz','administrador') NOT NULL DEFAULT 'aprendiz',
+        saldo_cop INT NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $pdo->exec("CREATE TABLE recargas_saldo (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        usuario_id INT NOT NULL,
+        monto_cop INT NOT NULL,
+        metodo ENUM('nequi','efectivo') NOT NULL,
+        referencia VARCHAR(100) NULL,
+        comprobante_ruta VARCHAR(255) NULL,
+        comprobante_hash CHAR(64) NULL DEFAULT NULL,
+        estado ENUM('pendiente','aprobada','rechazada') NOT NULL DEFAULT 'pendiente',
+        aprobado_por INT NULL,
+        creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        procesado_en DATETIME NULL,
+        UNIQUE KEY uq_recargas_comprobante_hash (comprobante_hash)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $pdo->prepare("INSERT INTO usuarios (nombre,email,password,rol,saldo_cop) VALUES ('Aprendiz','a@test.local','x','aprendiz',0),('Admin','admin@test.local','x','administrador',0)")->execute();
+    $usuarioId = 1;
+    $adminId = 2;
+
+    $hashNuevo = hash('sha256', 'comprobante-nuevo');
+    $id1 = BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF1', 'comprobantes/a.webp', $hashNuevo);
+    check($id1 > 0, 'Primera solicitud con hash nuevo aceptada');
+
+    $stmt = $pdo->prepare('SELECT comprobante_hash FROM recargas_saldo WHERE id = :id');
+    $stmt->execute([':id' => $id1]);
+    check($stmt->fetchColumn() === $hashNuevo, 'Modelo guarda comprobante_hash');
+
+    // Duplicado con solicitud pendiente debe rechazarse
+    esperarCodigo(
+        fn () => BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF2', 'comprobantes/b.webp', $hashNuevo),
+        409,
+        'Hash duplicado pendiente rechazado'
+    );
+
+    // Aprobar la primera y verificar que un hash aprobado también se rechaza
+    $pdo->prepare("UPDATE recargas_saldo SET estado='aprobada', aprobado_por=:admin, procesado_en=NOW() WHERE id=:id")
+        ->execute([':admin' => $adminId, ':id' => $id1]);
+    esperarCodigo(
+        fn () => BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF3', 'comprobantes/c.webp', $hashNuevo),
+        409,
+        'Hash duplicado aprobado rechazado'
+    );
+
+    // Hash diferente debe aceptarse
+    $hashOtro = hash('sha256', 'comprobante-otro');
+    $id2 = BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF4', 'comprobantes/d.webp', $hashOtro);
+    check($id2 > 0, 'Solicitud con hash diferente aceptada');
 });
 
 probar('Sintaxis PHP de los archivos modificados', function (): void {

@@ -7,8 +7,14 @@ require_once 'config/auditoria.php';
 require_once 'config/qr.php';
 require_once 'models/BilleteraModel.php';
 
-// Bypass de simulación exclusivo para tests de concurrencia automatizados
-$es_modo_test = (isset($_GET['test']) && $_GET['test'] === 'true');
+// Bypass de simulación exclusivo para tests de concurrencia automatizados.
+// SOLO válido en entorno local Y desde loopback; en producción o IP externa se ignora.
+$entorno = (string) ($config['app']['entorno'] ?? 'produccion');
+$es_loopback_test = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
+$es_modo_test = ($entorno === 'local')
+    && $es_loopback_test
+    && isset($_GET['test'])
+    && $_GET['test'] === 'true';
 
 if ($es_modo_test) {
     // Si viene un id de usuario simulado en el test, lo usamos; de lo contrario usuario 1 por defecto
@@ -16,6 +22,9 @@ if ($es_modo_test) {
     $_SESSION['id_usuario'] = $id_test;
     $_SESSION['usuario_nombre'] = "Aprendiz Test {$id_test}";
 } else {
+    // En producción o desde IP externa: ignorar por completo test/user_id.
+    unset($_GET['test'], $_GET['user_id']);
+
     // Validar que sea petición POST en flujo regular
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         header('Location: index.php');
@@ -23,17 +32,9 @@ if ($es_modo_test) {
     }
     csrf_verificar();
 
-    // Validar que el usuario esté autenticado
-    if (!isset($_SESSION['id_usuario'])) {
+    // Validar que el usuario esté autenticado con rol aprendiz
+    if (!isset($_SESSION['id_usuario']) || ($_SESSION['rol'] ?? '') !== 'aprendiz') {
         header('Location: login.php');
-        exit;
-    }
-    if (($_SESSION['rol'] ?? '') !== 'aprendiz') {
-        $_SESSION['flash_message'] = [
-            'tipo' => 'error',
-            'texto' => 'Solo los aprendices pueden reservar fichas de almuerzo.',
-        ];
-        header('Location: index.php');
         exit;
     }
 }

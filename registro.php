@@ -5,10 +5,11 @@ require_once 'config/database.php';
 require_once 'config/auditoria.php';
 require_once 'config/rate_limit.php';
 
-// El autorregistro solo se habilita si existe un código institucional configurado.
-// Si la clave está vacía, el registro público queda cerrado por completo.
+// El autorregistro solo se habilita si existe un código institucional real.
+// Si la clave está vacía o conserva el placeholder de plantilla, el registro
+// público queda cerrado por completo.
 $codigo_registro     = trim((string) ($config['app']['codigo_registro'] ?? ''));
-$registro_habilitado = $codigo_registro !== '';
+$registro_habilitado = $codigo_registro !== '' && stripos($codigo_registro, 'CAMBIA_ESTE') === false;
 
 // Extraer y limpiar mensajes flash
 $flash_tipo  = $_SESSION['flash_message']['tipo'] ?? null;

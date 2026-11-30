@@ -29,7 +29,7 @@ La **billetera interna** añade saldo a favor en COP. El aprendiz solicita una r
 | **Cocina** | `login.php` → `admin_panel.php` | Validar QR o código, canjear fichas, consultar métricas del día y el historial de auditoría. |
 | **Administrador** | `login.php` → `admin_panel.php` | Las mismas funciones del panel que cocina, más la aprobación o rechazo de recargas de saldo. El rol se controla en la base de datos y en el endpoint `procesar_recarga.php`. |
 
-El autorregistro (`registro.php`) solo está habilitado cuando existe un `codigo_registro` institucional configurado. Si la clave está vacía, el registro público queda cerrado y el formulario no se muestra. El módulo `restablecer.php` existe como vista, pero está marcado **en construcción**: no hay recuperación de contraseña implementada.
+El autorregistro (`registro.php`) solo está habilitado cuando existe un `codigo_registro` institucional **real** configurado. Si la clave está vacía o conserva el placeholder de plantilla `CAMBIA_ESTE`, el registro público queda cerrado y el formulario no se muestra. El módulo `restablecer.php` existe como vista, pero está marcado **en construcción**: no hay recuperación de contraseña implementada.
 
 ---
 
@@ -88,7 +88,7 @@ sistema_almuerzos/
 │   └── config.example.php    # Plantilla de configuración local
 ├── models/ReservaModel.php   # Persistencia transaccional de reservas
 ├── models/BilleteraModel.php # Saldo, recargas y cobro atómico del almuerzo
-├── migrations/               # 001 a 008 (ver sección 2.3)
+├── migrations/               # 001 a 009 (ver sección 2.3)
 ├── tests/                    # Suites CLI y E2E (incluye test_billetera.php)
 ├── frontend/                 # SPA React + Vite
 ├── database.sql              # Esquema base: usuarios, reservas y recargas_saldo
@@ -100,7 +100,7 @@ sistema_almuerzos/
 
 - **`usuarios`**: documento único, nombre, ficha, programa, jornada, `password_hash`, `saldo_cop` (entero COP, nunca negativo), rol (`aprendiz`, `cocina`, `administrador`) y estado (`activo`/`inactivo`).
 - **`reservas`**: usuario, fecha, estado (`pendiente`, `pagado`, `entregado`, `cancelado`, `liberado`), código de ficha, `qr_token_hash` y marcas de creación. La columna generada `usuario_reserva_activa` impide dos reservas activas del mismo usuario en la misma fecha.
-- **`recargas_saldo`**: solicitud de recarga con monto, método (`nequi`/`efectivo`), referencia opcional, `comprobante_ruta` opcional, estado (`pendiente`/`aprobada`/`rechazada`), administrador aprobador y marcas de creación/procesamiento. Los estados y montos se validan en el modelo; la aprobación se ejecuta con bloqueo `FOR UPDATE`.
+- **`recargas_saldo`**: solicitud de recarga con monto, método (`nequi`/`efectivo`), referencia opcional, `comprobante_ruta` opcional, `comprobante_hash` SHA-256 opcional, estado (`pendiente`/`aprobada`/`rechazada`), administrador aprobador y marcas de creación/procesamiento. Los estados y montos se validan en el modelo; la aprobación se ejecuta con bloqueo `FOR UPDATE`; el hash evita reutilizar el mismo comprobante en solicitudes pendientes/aprobadas.
 - **`cupos_dia`**: cupos disponibles y último consecutivo por fecha; es la fila que se bloquea con `FOR UPDATE` al reservar.
 - **`auditoria`**: usuario u operador, acción, detalle, IP y fecha.
 
@@ -116,6 +116,7 @@ sistema_almuerzos/
 | `006_fix_enum_liberado.sql` | Reconciliación del `ENUM` de estado para incluir `liberado`. |
 | `007_billetera_interna.sql` | Agrega `usuarios.saldo_cop` y crea `recargas_saldo` con sus índices y llaves foráneas. Es idempotente. |
 | `008_comprobantes_recarga.sql` | Agrega `recargas_saldo.comprobante_ruta` para el pantallazo privado. Es idempotente y no incluye `USE`. |
+| `009_hash_comprobantes.sql` | Agrega `recargas_saldo.comprobante_hash CHAR(64)` con índice único para deduplicar comprobantes reutilizados. Es idempotente y no incluye `USE`. |
 
 ---
 
@@ -201,7 +202,7 @@ La IP se toma **siempre** de `$_SERVER['REMOTE_ADDR']`. No se confía en `X-Forw
 
 - **Montos:** enteros COP entre `$2.000` y `$100.000`, múltiplos de `$1.000`; máximo **3** solicitudes pendientes por aprendiz. Se validan en `BilleteraModel::validarMonto()` y `solicitarRecarga()`.
 - **Solicitud:** `solicitar_recarga.php` exige POST, CSRF y rol `aprendiz`. El usuario sale de la sesión, nunca de un parámetro. La referencia es opcional y se limita a 100 caracteres.
-- **Comprobante:** el pantallazo es opcional, máximo **2 MB**, y solo se aceptan JPG, PNG o WebP verificados con `finfo_file()` y `getimagesize()`. Se guarda con nombre aleatorio `bin2hex(random_bytes(16))` en `uploads/comprobantes/`; si falla la inserción en BD, el archivo se elimina. `uploads/.htaccess` niega el acceso directo y desactiva PHP/CGI.
+- **Comprobante:** el pantallazo es opcional, máximo **2 MB**, y solo se aceptan JPG, PNG o WebP verificados con `finfo_file()` y `getimagesize()`. Se guarda con nombre aleatorio `bin2hex(random_bytes(16))` en `uploads/comprobantes/`; si falla la inserción en BD, el archivo se elimina. `uploads/.htaccess` niega el acceso directo y desactiva PHP/CGI. Antes de mover el archivo se calcula `hash_file('sha256', ...)`; si el hash ya existe en una recarga `pendiente` o `aprobada`, la solicitud se rechaza con un error genérico de comprobante reutilizado.
 - **Visor:** `ver_comprobante.php` exige sesión y permite la imagen solo al rol `administrador` o al propietario de la recarga (anti-IDOR). Valida `basename()`, resuelve `realpath()` dentro de `uploads/comprobantes/` y sirve con `nosniff`, `Content-Disposition: inline` y `Content-Type` detectado.
 - **Aprobación:** `procesar_recarga.php` exige POST, CSRF y rol `administrador` (cocina no puede aprobar). `procesarRecarga()` bloquea la recarga con `FOR UPDATE`, exige estado `pendiente`, bloquea la fila del usuario y acredita el saldo con un `UPDATE` explícito; el `UPDATE ... WHERE estado = 'pendiente'` y `rowCount()` impiden la doble aprobación. El rechazo no toca el saldo.
 - **Pago del almuerzo:** con `usar_saldo=1`, `reservar.php` descuenta `$2.000` dentro de la misma transacción que bloquea cupos e inserta la reserva. La ficha nace `pagado`, el QR firmado se muestra de inmediato y un saldo insuficiente devuelve `402` sin crear la reserva. La API v1 acepta `usar_saldo` y responde `402 INSUFFICIENT_BALANCE`; `ReservaModel` aplica la misma opción.
@@ -305,6 +306,9 @@ php tests/qr_e2e_http.php             # flujo HTTP completo: login, reserva, QR 
    mysql -u root -p -D sena_almuerzos < migrations/003_auditoria.sql
    mysql -u root -p -D sena_almuerzos < migrations/005_refactor_schema.sql
    mysql -u root -p -D sena_almuerzos < migrations/006_fix_enum_liberado.sql
+   mysql -u root -p -D sena_almuerzos < migrations/007_billetera_interna.sql
+   mysql -u root -p -D sena_almuerzos < migrations/008_comprobantes_recarga.sql
+   mysql -u root -p -D sena_almuerzos < migrations/009_hash_comprobantes.sql
    ```
 
    La migración 002 también puede aplicarse con `php migrations/apply_002.php sena_almuerzos`.

@@ -17,7 +17,10 @@ function responder_comprobante(int $codigo, string $mensaje): never
     exit;
 }
 
-if (!isset($_SESSION['usuario_id'], $_SESSION['rol'])) {
+$usuarioId = (int) ($_SESSION['id_usuario'] ?? $_SESSION['usuario_id'] ?? 0);
+$rol = (string) ($_SESSION['rol'] ?? '');
+
+if ($usuarioId <= 0 || $rol === '') {
     responder_comprobante(403, 'Sesión requerida.');
 }
 
@@ -43,8 +46,7 @@ if (!$recarga) {
     responder_comprobante(404, 'Comprobante no encontrado.');
 }
 
-$rol = (string) ($_SESSION['rol'] ?? '');
-$es_propietario = (int) $recarga['usuario_id'] === (int) $_SESSION['usuario_id'];
+$es_propietario = (int) $recarga['usuario_id'] === $usuarioId;
 if ($rol !== 'administrador' && !$es_propietario) {
     http_response_code(403);
     responder_comprobante(403, 'No tienes permiso para ver este comprobante.');

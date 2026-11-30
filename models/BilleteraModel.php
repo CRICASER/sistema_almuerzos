@@ -98,6 +98,23 @@ final class BilleteraModel
     }
 
     /**
+     * Valida un hash SHA-256 hex (64 chars) o null.
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function validarComprobanteHash(?string $comprobante_hash): ?string
+    {
+        if ($comprobante_hash === null || trim($comprobante_hash) === '') {
+            return null;
+        }
+        $comprobante_hash = strtolower(trim($comprobante_hash));
+        if (preg_match('/^[a-f0-9]{64}$/', $comprobante_hash) !== 1) {
+            throw new InvalidArgumentException('El hash del comprobante no es válido.');
+        }
+        return $comprobante_hash;
+    }
+
+    /**
      * Crea una solicitud pendiente. Bloquea la fila del usuario para que dos
      * solicitudes simultáneas no superen el máximo de 3 pendientes.
      *
@@ -109,7 +126,8 @@ final class BilleteraModel
         int $monto_cop,
         string $metodo,
         ?string $referencia,
-        ?string $comprobante_ruta = null
+        ?string $comprobante_ruta = null,
+        ?string $comprobante_hash = null
     ): int {
         $metodo = strtolower(trim($metodo));
         self::validarMonto($monto_cop);
@@ -123,6 +141,7 @@ final class BilleteraModel
             throw new InvalidArgumentException('La referencia no puede superar 100 caracteres.');
         }
         $comprobante_ruta = self::validarComprobanteRuta($comprobante_ruta);
+        $comprobante_hash = self::validarComprobanteHash($comprobante_hash);
 
         try {
             $pdo->beginTransaction();
@@ -141,9 +160,19 @@ final class BilleteraModel
                 throw new RuntimeException('Tienes 3 solicitudes pendientes. Espera a que sean revisadas.', 429);
             }
 
+            if ($comprobante_hash !== null) {
+                $stmt_hash = $pdo->prepare(
+                    "SELECT id FROM recargas_saldo WHERE comprobante_hash = :hash AND estado IN ('pendiente', 'aprobada') LIMIT 1"
+                );
+                $stmt_hash->execute([':hash' => $comprobante_hash]);
+                if ($stmt_hash->fetchColumn() !== false) {
+                    throw new RuntimeException('Este comprobante ya fue utilizado en otra solicitud de recarga.', 409);
+                }
+            }
+
             $stmt_insert = $pdo->prepare(
-                'INSERT INTO recargas_saldo (usuario_id, monto_cop, metodo, referencia, comprobante_ruta) ' .
-                'VALUES (:usuario_id, :monto_cop, :metodo, :referencia, :comprobante_ruta)'
+                'INSERT INTO recargas_saldo (usuario_id, monto_cop, metodo, referencia, comprobante_ruta, comprobante_hash) ' .
+                'VALUES (:usuario_id, :monto_cop, :metodo, :referencia, :comprobante_ruta, :comprobante_hash)'
             );
             $stmt_insert->execute([
                 ':usuario_id' => $usuario_id,
@@ -151,6 +180,7 @@ final class BilleteraModel
                 ':metodo' => $metodo,
                 ':referencia' => $referencia,
                 ':comprobante_ruta' => $comprobante_ruta,
+                ':comprobante_hash' => $comprobante_hash,
             ]);
 
             $recarga_id = (int) $pdo->lastInsertId();
