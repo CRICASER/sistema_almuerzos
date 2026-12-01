@@ -135,7 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ingreso Aprendiz | SENA</title>
     <!-- El CSS va AQUÍ, dentro del head, y solo una vez -->
-    <link rel="stylesheet" href="assets/css/estilos.css">
+    <link rel="stylesheet" href="assets/css/estilos.css?v=<?= filemtime(__DIR__ . '/assets/css/estilos.css') ?>">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0B3B1E">
     <meta name="apple-mobile-web-app-capable" content="yes">

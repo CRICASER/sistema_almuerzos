@@ -170,7 +170,7 @@ $qr_validez_texto = match ($estado_reserva) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bienestar al Aprendiz | SENA</title>
-    <link rel="stylesheet" href="assets/css/estilos.css?v=<?= @filemtime(__DIR__ . '/assets/css/estilos.css') ?: time() ?>">
+    <link rel="stylesheet" href="assets/css/estilos.css?v=<?= filemtime(__DIR__ . '/assets/css/estilos.css') ?>">
     <script type="speculationrules">
     {
       "prerender": [{
@@ -236,7 +236,7 @@ $qr_validez_texto = match ($estado_reserva) {
                         <p class="wallet-card__eyebrow">BILLETERA INTERNA</p>
                         <h2 class="wallet-card__title" id="wallet-title">Saldo disponible</h2>
                     </div>
-                    <p class="wallet-card__amount">
+                    <p class="wallet-card__amount" id="wallet-saldo">
                         $<?= number_format($saldo_cop, 0, ',', '.') ?>
                         <span>COP</span>
                     </p>
@@ -299,12 +299,13 @@ $qr_validez_texto = match ($estado_reserva) {
                 <div class="wallet-history">
                     <div class="wallet-history__head">
                         <h3>Últimas recargas</h3>
-                        <span><?= count($recargas_recientes) ?> reciente(s)</span>
+                        <span id="wallet-recargas-count"><?= count($recargas_recientes) ?> reciente(s)</span>
                     </div>
+                    <div id="wallet-history-body">
                     <?php if (empty($recargas_recientes)): ?>
-                        <p class="wallet-history__empty">Aún no has solicitado recargas.</p>
+                        <p class="wallet-history__empty" id="wallet-history-empty">Aún no has solicitado recargas.</p>
                     <?php else: ?>
-                        <ul class="wallet-history__list">
+                        <ul class="wallet-history__list" id="wallet-history-list">
                             <?php foreach ($recargas_recientes as $recarga): ?>
                                 <?php
                                     $estado_recarga = (string) ($recarga['estado'] ?? 'pendiente');
@@ -339,6 +340,7 @@ $qr_validez_texto = match ($estado_reserva) {
                             <?php endforeach; ?>
                         </ul>
                     <?php endif; ?>
+                    </div>
                 </div>
             </section>
             <?php endif; ?>
@@ -393,11 +395,11 @@ $qr_validez_texto = match ($estado_reserva) {
             <?php if ($tiene_ficha): ?>
                 
                 <!-- TICKET (Si ya reservó) -->
-                <div class="ticket-card">
+                <div class="ticket-card" id="ticket-card">
                     <div class="ticket-top">
                         <div class="ticket-header">
                             <span class="ticket-brand">SENA / ALIMENTACIÓN</span>
-                            <span class="ticket-warning ticket-warning--<?= htmlspecialchars($estado_reserva ?? 'pendiente', ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($estado_etiqueta, ENT_QUOTES, 'UTF-8') ?></span>
+                            <span class="ticket-warning ticket-warning--<?= htmlspecialchars($estado_reserva ?? 'pendiente', ENT_QUOTES, 'UTF-8') ?>" id="ticket-estado"><?= htmlspecialchars($estado_etiqueta, ENT_QUOTES, 'UTF-8') ?></span>
                         </div>
                         <h3 class="ticket-title">FICHA <?= htmlspecialchars($codigo_ficha ?? '#000', ENT_QUOTES, 'UTF-8') ?></h3>
                         <div class="ticket-info-row">
@@ -411,7 +413,7 @@ $qr_validez_texto = match ($estado_reserva) {
                             <p class="user-name"><?= htmlspecialchars($nombre_usuario, ENT_QUOTES, 'UTF-8'); ?></p>
                             <p class="user-doc">DOC. <?= htmlspecialchars($user_doc, ENT_QUOTES, 'UTF-8'); ?></p>
                         </div>
-                        <div class="ticket-qr-section">
+                        <div class="ticket-qr-section" id="ticket-qr-section">
                             <?php if ($qr_data_uri): ?>
                                 <div class="qr-container">
                                     <img src="<?= $qr_data_uri ?>" alt="Código QR de la ficha <?= htmlspecialchars($codigo_ficha ?? '', ENT_QUOTES, 'UTF-8') ?>" width="228" height="228">
@@ -523,6 +525,103 @@ $qr_validez_texto = match ($estado_reserva) {
       deferredPrompt = null;
     });
   }
+
+  // --- Sincronización en tiempo real cada 4 s (pausado si pestaña oculta) ---
+  (function() {
+    var POLL_MS = 4000;
+    var lastSaldo = null;
+    var lastReservaEstado = null;
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function renderRecargas(lista) {
+      var body = document.getElementById('wallet-history-body');
+      var count = document.getElementById('wallet-recargas-count');
+      if (count) count.textContent = lista.length + ' reciente(s)';
+      if (!body) return;
+      if (!lista.length) {
+        body.innerHTML = '<p class="wallet-history__empty" id="wallet-history-empty">Aún no has solicitado recargas.</p>';
+        return;
+      }
+      var html = '<ul class="wallet-history__list" id="wallet-history-list">';
+      lista.forEach(function(r) {
+        var estado = String(r.estado || '').toLowerCase();
+        var etiqueta = estado === 'aprobada' ? 'Aprobada' : (estado === 'rechazada' ? 'Rechazada' : 'Pendiente');
+        html += '<li class="wallet-history__item">' +
+          '<div class="wallet-history__item-main">' +
+            '<span class="wallet-history__monto">$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + ' COP</span>' +
+            '<span class="wallet-history__fecha">' + esc(r.creado_en || '') + '</span>' +
+          '</div>' +
+          '<span class="wallet-history__estado wallet-history__estado--' + esc(estado) + '">' + etiqueta + '</span>' +
+        '</li>';
+      });
+      html += '</ul>';
+      body.innerHTML = html;
+    }
+
+    function actualizarTicket(reservaHoy) {
+      var estado = String((reservaHoy && reservaHoy.estado) ? reservaHoy.estado : 'pendiente').toLowerCase();
+      var ticket = document.getElementById('ticket-card');
+      var badge = document.getElementById('ticket-estado');
+      var qrSec = document.getElementById('ticket-qr-section');
+
+      if (!ticket) {
+        if (reservaHoy && reservaHoy.consecutivo) window.location.reload();
+        return;
+      }
+
+      if (lastReservaEstado !== null && lastReservaEstado !== estado && estado !== 'entregado' && estado !== 'cancelado') {
+        if (estado === 'pagado' || estado === 'pendiente') { window.location.reload(); return; }
+      }
+      lastReservaEstado = estado;
+
+      if (badge) {
+        badge.className = 'ticket-warning ticket-warning--' + estado;
+        badge.textContent = estado === 'entregado' ? 'ENTREGADO' : (estado === 'pagado' ? 'PAGADO' : 'PENDIENTE');
+      }
+
+      if (estado === 'entregado' && qrSec) {
+        qrSec.innerHTML = '<div class="qr-container" style="background:#DCFCE7;border:2px solid #10b981;"><div class="qr-placeholder" style="color:#166534;font-size:1.1rem;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;height:228px;gap:8px;"><span style="font-size:2rem;">✓</span><span>¡Almuerzo entregado!</span><span style="font-size:0.95rem;font-weight:600;">Buen provecho</span></div></div><div class="qr-instructions"><p style="color:#166534;font-weight:700;">ALMUERZO ENTREGADO</p><p class="qr-validity">REGISTRADO EN SISTEMA</p></div>';
+      }
+    }
+
+    function actualizarSaldo(nuevoSaldo) {
+      var el = document.getElementById('wallet-saldo');
+      if (!el) return;
+      var anterior = lastSaldo;
+      lastSaldo = nuevoSaldo;
+      var fmt = '$' + Number(nuevoSaldo || 0).toLocaleString('es-CO') + ' <small>COP</small>';
+      if (el.innerHTML !== fmt) {
+        el.innerHTML = fmt;
+        if (anterior !== null && nuevoSaldo > anterior) {
+          el.style.transition = 'background-color 0.4s ease';
+          el.style.backgroundColor = '#dcfce7';
+          setTimeout(function() { el.style.backgroundColor = ''; }, 1200);
+        }
+      }
+    }
+
+    function poll() {
+      if (document.hidden) return;
+      fetch('api/v1/estado_tiempo_real.php', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(json) {
+          if (!json || json.success !== true) return;
+          if (typeof json.saldo_cop !== 'undefined') actualizarSaldo(Number(json.saldo_cop));
+          if (json.reserva_hoy) actualizarTicket(json.reserva_hoy);
+          if (Array.isArray(json.recargas)) renderRecargas(json.recargas);
+        })
+        .catch(function() { /* silencio */ });
+    }
+
+    poll();
+    setInterval(poll, POLL_MS);
+    document.addEventListener('visibilitychange', function() { if (!document.hidden) poll(); });
+  })();
   </script>
 
 </body>

@@ -678,7 +678,7 @@ $total_recargas_pendientes = count($recargas_pendientes);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel de Cafetería | SENA</title>
-    <link rel="stylesheet" href="assets/css/estilos.css">
+    <link rel="stylesheet" href="assets/css/estilos.css?v=<?= filemtime(__DIR__ . '/assets/css/estilos.css') ?>">
     <script type="speculationrules">
     {
       "prerender": [{
@@ -732,17 +732,17 @@ $total_recargas_pendientes = count($recargas_pendientes);
             <div class="stats-container">
                 <div class="stat-box">
                     <span class="stat-label">Total Reservas</span>
-                    <span class="stat-number"><?= $total_reservas ?></span>
+                    <span class="stat-number" id="stat-total"><?= $total_reservas ?></span>
                 </div>
 
                 <div class="stat-box stat-entregados">
                     <span class="stat-label">Entregados</span>
-                    <span class="stat-number"><?= $total_entregados ?></span>
+                    <span class="stat-number" id="stat-entregados"><?= $total_entregados ?></span>
                 </div>
 
                 <div class="stat-box stat-pendientes">
                     <span class="stat-label">Pendientes</span>
-                    <span class="stat-number"><?= $total_pendientes ?></span>
+                    <span class="stat-number" id="stat-pendientes"><?= $total_pendientes ?></span>
                 </div>
             </div>
 
@@ -750,7 +750,7 @@ $total_recargas_pendientes = count($recargas_pendientes);
                 <a href="admin_panel.php" class="sidebar-link" style="border-left-color: var(--sena-green-dark); font-weight: 700; color: var(--sena-green-dark); background-color: var(--sena-green-surface);">Validación de Fichas</a>
                 <?php if ($es_admin): ?>
                     <a href="#recargas-saldo" class="sidebar-link">
-                        Recargas de Saldo (<?= $total_recargas_pendientes ?>)
+                        Recargas de Saldo (<span id="sidebar-recargas-count"><?= $total_recargas_pendientes ?></span>)
                     </a>
                 <?php endif; ?>
             </nav>
@@ -1057,7 +1057,7 @@ $total_recargas_pendientes = count($recargas_pendientes);
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
                     <h3>Recargas de Saldo</h3>
                     <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
-                        Pendientes: <?= $total_recargas_pendientes ?>
+                        Pendientes: <span id="recargas-header-count"><?= $total_recargas_pendientes ?></span>
                     </span>
                 </div>
 
@@ -1283,6 +1283,7 @@ $total_recargas_pendientes = count($recargas_pendientes);
     .qr-feedback--success{background:#DCFCE7;color:#0B3B1E;border:1px solid #16A34A}
     .qr-feedback--error{background:#FEE2E2;color:#991B1B;border:1px solid #DC2626}
     .qr-feedback--info{background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe}
+    .qr-feedback--warn{background:#FEF3C7;color:#92400E;border:2px solid #F59E0B}
     .qr-feedback__title{font-size:1rem;font-weight:800;margin:0 0 4px;line-height:1.3}
     .qr-feedback__detail{font-size:.9375rem;font-weight:600;margin-top:2px}
     .qr-feedback__meta{font-size:.8125rem;font-weight:500;margin-top:6px;opacity:.95}
@@ -1306,9 +1307,57 @@ $total_recargas_pendientes = count($recargas_pendientes);
     var lastScanValue = '';
     var lastScanAt = 0;
     var COOLDOWN_MS = 2500;
+    // Memoria anti-rebote de éxitos: si el mismo token se valida bien, no se
+    // vuelve a llamar al servidor durante 15 segundos.
+    var lastSuccessToken = null;
+    var lastSuccessTime = 0;
+    var ANTI_REBOTE_MS = 15000;
+
+    function beepInfo() {
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        var ctx = new Ctx();
+        function tone(startMs, freq, durMs) {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.value = 0.06;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + startMs/1000);
+          osc.stop(ctx.currentTime + (startMs + durMs)/1000);
+        }
+        tone(0, 523, 120);
+        tone(180, 523, 120);
+        setTimeout(function(){ try { ctx.close(); } catch(e){} }, 480);
+      } catch(e) {}
+    }
+
+    function mostrarYaEscaneado() {
+      feedback.className = 'qr-feedback is-visible qr-feedback--warn';
+      feedback.style.background = '#FEF3C7';
+      feedback.style.borderColor = '#F59E0B';
+      feedback.style.color = '#92400E';
+      feedback.innerHTML = '';
+      var t = document.createElement('div');
+      t.className = 'qr-feedback__title';
+      t.textContent = 'ℹ️ CÓDIGO QR YA ESCANEADO';
+      feedback.appendChild(t);
+      var d = document.createElement('div');
+      d.className = 'qr-feedback__detail';
+      d.textContent = 'Este almuerzo ya fue entregado hoy.';
+      feedback.appendChild(d);
+      if (navigator.vibrate) { try { navigator.vibrate(100); } catch(e){} }
+      beepInfo();
+    }
 
     function showFeedback(type, title, detail, metaHtml) {
       feedback.className = 'qr-feedback is-visible qr-feedback--' + type;
+      feedback.style.background = '';
+      feedback.style.borderColor = '';
+      feedback.style.color = '';
       feedback.innerHTML = '';
       var t = document.createElement('div');
       t.className = 'qr-feedback__title';
@@ -1416,6 +1465,9 @@ $total_recargas_pendientes = count($recargas_pendientes);
       if (processing) return;
       if (qrValor === lastScanValue && (now - lastScanAt) < COOLDOWN_MS) return;
       if ((now - lastScanAt) < COOLDOWN_MS) return;
+      // Anti-rebote tras éxito: el mismo código validado hace menos de 15 s se
+      // omite silenciosamente, sin fetch ni tarjetas nuevas.
+      if (lastSuccessToken !== null && qrValor === lastSuccessToken && (now - lastSuccessTime) < ANTI_REBOTE_MS) return;
       processing = true;
       lastScanValue = qrValor;
       lastScanAt = now;
@@ -1442,11 +1494,21 @@ $total_recargas_pendientes = count($recargas_pendientes);
           var hora = d.hora ? ('Hora: ' + d.hora) : '';
           var meta = [documento, programa, consecutivo, hora].filter(Boolean).map(escapeHtml).join(' · ');
           showFeedback('success', '✅ QR AUTÉNTICO · ALMUERZO ENTREGADO', nombre, meta);
+          lastSuccessToken = qrValor;
+          lastSuccessTime = Date.now();
           if (navigator.vibrate) { try { navigator.vibrate(200); } catch(e){} }
           beepSuccess();
           prependDeliveryRow(d);
           if (inputManual && inputManual.value.trim() === qrValor.trim()) inputManual.value = '';
+        } else if (!result.ok && result.status === 409) {
+          // Ya entregada (ALREADY_REDEEMED): tarjeta informativa ámbar, no roja.
+          mostrarYaEscaneado();
+          lastSuccessToken = qrValor;
+          lastSuccessTime = Date.now();
+          if (inputManual && inputManual.value.trim() === qrValor.trim()) inputManual.value = '';
         } else {
+          // Rojo reservado para firma HMAC inválida (422), reserva no pagada o
+          // token manipulado; cualquier otro error de validación.
           var motivo = json.error || json.code || ('Error HTTP ' + result.status);
           showFeedback('error', '❌ QR RECHAZADO', String(motivo), '');
           if (navigator.vibrate) { try { navigator.vibrate([150, 80, 150]); } catch(e){} }
@@ -1567,6 +1629,149 @@ $total_recargas_pendientes = count($recargas_pendientes);
       navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW Error:', err));
     });
   }
+  </script>
+
+  <script>
+  (function() {
+    // Encuesta de estado en tiempo real cada 4 s. Se pausa cuando la pestaña
+    // está oculta (document.hidden === true) y se reanuda al volver.
+    var POLL_MS = 4000;
+    var timer = null;
+    var actualizando = false;
+
+    function esRolConContadores() {
+      var el = document.getElementById('stat-total');
+      return !!el;
+    }
+
+    function estanEditandoInput() {
+      var a = document.activeElement;
+      return !!(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') && a.type !== 'submit');
+    }
+
+    function setTexto(id, valor) {
+      var el = document.getElementById(id);
+      if (el && el.textContent !== String(valor)) el.textContent = String(valor);
+    }
+
+    function renderRecargasPendientes(lista) {
+      if (!Array.isArray(lista)) return;
+      var section = document.getElementById('recargas-saldo');
+      if (!section) return;
+      var total = lista.length;
+      setTexto('recargas-header-count', total);
+      setTexto('sidebar-recargas-count', total);
+
+      // Si el administrador está editando un input, no tocar el DOM de la
+      // sección para no robar el foco; solo actualizar los contadores.
+      if (estanEditandoInput()) return;
+
+      var contenedor = section.querySelector('.data-table-container');
+      var vacio = section.querySelector('.empty-state');
+      if (total === 0) {
+        if (contenedor) contenedor.remove();
+        if (!vacio) {
+          section.insertAdjacentHTML('beforeend',
+            '<div class="empty-state empty-state--vacio">' +
+            '<p class="empty-state__title">No hay recargas pendientes</p>' +
+            '<p class="empty-state__text">Las solicitudes de los aprendices aparecerán aquí para su aprobación.</p>' +
+            '</div>');
+        }
+        return;
+      }
+      if (vacio) vacio.remove();
+      var filasActuales = section.querySelectorAll('tbody tr').length;
+      if (contenedor && filasActuales === total) {
+        // Mismo número de pendientes: solo refrescar el contador de la cabecera.
+        return;
+      }
+      if (contenedor && contenedor.dataset.pollSnap === String(total)) return;
+      if (contenedor) contenedor.remove();
+
+      var csrfAttr = document.querySelector('.recarga-acciones input[type=hidden][name=csrftoken], .recarga-acciones input[type=hidden][name=codigo_csrf]');
+      var csrfValue = csrfAttr ? csrfAttr.getAttribute('value') : (window.CSRF_TOKEN || '');
+      var csrfName = csrfAttr ? (csrfAttr.getAttribute('name') || 'csrftoken') : 'csrftoken';
+
+      var html = '<div class="data-table-container"><table class="data-table"><thead><tr>' +
+        '<th>Aprendiz</th><th>Monto</th><th>Método</th><th>Referencia</th><th>Fecha</th><th>Acciones</th>' +
+        '</tr></thead><tbody>';
+      lista.forEach(function(r) {
+        var doc = r.documento ? 'DOC. ' + escapeHtmlHtml(r.documento) : '';
+        var saldo = '$' + Number(r.saldo_cop || 0).toLocaleString('es-CO');
+        var ref = r.referencia ? escapeHtmlHtml(r.referencia) : '—';
+        if (r.comprobante_ruta) {
+          ref += ' <a class="comprobante-link" href="ver_comprobante.php?id=' + Number(r.id || 0) + '" target="_blank" rel="noopener noreferrer">Ver pantallazo</a>';
+        }
+        var fecha = r.creado_en ? escapeHtmlHtml(r.creado_en) : '';
+        html += '<tr>' +
+          '<td><strong>' + escapeHtmlHtml(r.nombre_completo || '') + '</strong><br>' +
+          '<span style="font-size:0.75rem;color:var(--text-secondary);">' + doc + ' · Saldo: ' + saldo + '</span></td>' +
+          '<td style="font-weight:700;font-variant-numeric:tabular-nums;">$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + ' COP</td>' +
+          '<td>' + escapeHtmlHtml(r.metodo === 'efectivo' ? 'Efectivo en caja' : 'Nequi') + '</td>' +
+          '<td style="max-width:180px;word-break:break-word;">' + ref + '</td>' +
+          '<td>' + fecha + '</td>' +
+          '<td><form action="procesar_recarga.php" method="POST" class="recarga-acciones">' +
+          '<input type="hidden" name="' + escapeAttr(csrfName) + '" value="' + escapeAttr(csrfValue) + '">' +
+          '<input type="hidden" name="recarga_id" value="' + Number(r.id || 0) + '">' +
+          '<button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>' +
+          '<button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>' +
+          '</form></td>' +
+          '</tr>';
+      });
+      html += '</tbody></table></div>';
+      var nuevo = document.createElement('div');
+      nuevo.innerHTML = html;
+      var nodo = nuevo.firstElementChild;
+      nodo.dataset.pollSnap = String(total);
+      section.appendChild(nodo);
+    }
+
+    function escapeHtmlHtml(s) {
+      return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+    function escapeAttr(s) { return escapeHtmlHtml(s); }
+
+    function encuesta() {
+      if (actualizando) return;
+      actualizando = true;
+      fetch('api/v1/estado_tiempo_real.php', {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' }
+      })
+        .then(function(res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function(json) {
+          if (!json || json.success !== true) return;
+          if (esRolConContadores() && json.contadores) {
+            setTexto('stat-total', json.contadores.total);
+            setTexto('stat-entregados', json.contadores.entregados);
+            setTexto('stat-pendientes', json.contadores.pendientes);
+          }
+          if (json.recargas_pendientes) {
+            renderRecargasPendientes(json.recargas_pendientes);
+          }
+        })
+        .catch(function() { /* silencio: reintento en el próximo ciclo */ })
+        .then(function() { actualizando = false; });
+    }
+
+    function iniciar() {
+      if (timer) return;
+      timer = setInterval(function() {
+        if (document.hidden === true) return;
+        encuesta();
+      }, POLL_MS);
+      document.addEventListener('visibilitychange', function() {
+        if (document.hidden === false) encuesta();
+      });
+      encuesta();
+    }
+
+    iniciar();
+  })();
   </script>
 
 </body>
