@@ -40,11 +40,12 @@ unset($_SESSION['flash_message']);
 $fecha_hoy = date('Y-m-d');
 $cupo = null;
 $cupo_maximo_bd = null;
-$cupos_totales = max(1, (int) ($config['app']['cupo_maximo_diario'] ?? 50));
+$cupos_totales = max(1, (int) ($config['app']['cupo_maximo_diario'] ?? (defined('CUPO_DIARIO_DEFAULT') ? CUPO_DIARIO_DEFAULT : 100)));
 $cupos_disponibles = $cupos_totales;
 $tiene_ficha = false;
 $codigo_ficha = null;
 $estado_reserva = null;
+$id_reserva_hoy = 0;
 $qr_valor = null;
 $qr_data_uri = null;
 $user_doc = $_SESSION['documento'] ?? '';
@@ -83,6 +84,7 @@ try {
         $tiene_ficha = true;
         $codigo_ficha = $reserva['codigo_ficha'];
         $estado_reserva = $reserva['estado'];
+        $id_reserva_hoy = (int) ($reserva['id'] ?? 0);
         $_SESSION['tiene_ficha']  = true;
         $_SESSION['id_reserva']   = $reserva['id'];
         $_SESSION['codigo_ficha'] = $codigo_ficha;
@@ -107,7 +109,10 @@ try {
     $u_data = $stmt_u->fetch();
     if ($u_data) {
         $user_doc = $u_data['documento'];
-        $user_jornada = strtoupper($u_data['jornada']);
+        $user_jornada = mb_strtoupper((string) $u_data['jornada'], 'UTF-8');
+        if ($user_jornada === 'MANANA') {
+            $user_jornada = 'MAÑANA';
+        }
         $nombre_usuario = $u_data['nombre_completo'];
     }
 
@@ -137,6 +142,9 @@ if ($es_aprendiz) {
 }
 
 $puede_pagar_saldo = $billetera_disponible && !$tiene_ficha && $cupos_disponibles > 0 && $saldo_cop >= 2000;
+
+// Pago con saldo si hay reserva pendiente de hoy (para saldos recargados o recién habilitados)
+$puede_pagar_reserva_pendiente = $es_aprendiz && $tiene_ficha && $estado_reserva === 'pendiente' && $saldo_cop >= 2000 && $id_reserva_hoy > 0;
 
 // Generar el QR como PNG en Base64 (sin APIs externas ni GD).
 // Solo mientras la ficha sea válida y el token viva en esta sesión.
@@ -382,7 +390,18 @@ $qr_validez_texto = match ($estado_reserva) {
                 <?php endif; ?>
             <?php else: ?>
                 <?php if ($estado_reserva === 'pendiente'): ?>
-                    <a href="pago_efectivo.php" class="btn-outline-primary" style="display:block; text-align:center; text-decoration:none; margin-bottom: 1.5rem;">Completar Pago de tu Ficha (<?= htmlspecialchars($codigo_ficha, ENT_QUOTES, 'UTF-8') ?>)</a>
+                    <div id="pago-pendiente-saldo-wrap" data-reserva-id="<?= (int) $id_reserva_hoy ?>" style="margin-bottom: 1.5rem;">
+                        <div id="pago-pendiente-saldo-form" style="<?= $puede_pagar_reserva_pendiente ? '' : 'display:none;' ?>">
+                            <form action="pagar_reserva_saldo.php" method="POST" style="margin-bottom: 0.75rem;">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="reserva_id" value="<?= (int) $id_reserva_hoy ?>">
+                                <button type="submit" class="btn-primary btn-full">Pagar con saldo disponible ($2.000)</button>
+                            </form>
+                            <p class="text-muted" style="margin:0 0 0.75rem; font-size:0.9rem; text-align:center;">O si prefieres, paga en efectivo o Nequi en el punto autorizado.</p>
+                        </div>
+                        <p id="pago-pendiente-saldo-insuficiente" class="text-muted" style="margin:0 0 0.75rem; font-size:0.9rem; <?= $puede_pagar_reserva_pendiente ? 'display:none;' : '' ?>">Saldo insuficiente para pagar con billetera. Recarga tu saldo o paga en efectivo/Nequi.</p>
+                        <a href="pago_efectivo.php" class="btn-outline-primary" style="display:block; text-align:center; text-decoration:none;">Ver instrucciones de pago en efectivo / Nequi</a>
+                    </div>
                 <?php endif; ?>
             <?php endif; ?>
             
@@ -423,12 +442,14 @@ $qr_validez_texto = match ($estado_reserva) {
                                     <p class="qr-validity"><?= htmlspecialchars($qr_validez_texto, ENT_QUOTES, 'UTF-8') ?></p>
                                 </div>
                             <?php elseif ($estado_reserva === 'entregado'): ?>
-                                <div class="qr-container">
-                                    <div class="qr-placeholder">✓<span>ENTREGADO</span></div>
+                                <div class="qr-container" style="width:228px;min-height:228px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1.25rem;box-sizing:border-box;background:#DCFCE7;border:2px dashed #10b981;border-radius:12px;margin:0 auto;">
+                                    <span style="font-size:2.5rem;line-height:1;color:#166534;">✓</span>
+                                    <span style="margin-top:0.75rem;font-size:1.1rem;font-weight:800;color:#166534;line-height:1.3;">¡Almuerzo Entregado!</span>
+                                    <span style="margin-top:0.35rem;font-size:0.95rem;font-weight:600;color:#166534;">Buen Provecho</span>
                                 </div>
                                 <div class="qr-instructions">
-                                    <p>ALMUERZO<br>YA ENTREGADO</p>
-                                    <p class="qr-validity">FICHA CANJEADA</p>
+                                    <p style="color:#166534;font-weight:700;">ALMUERZO ENTREGADO</p>
+                                    <p class="qr-validity" style="color:#15803D;">CANJEADO EN COMEDOR</p>
                                 </div>
                             <?php else: ?>
                                 <!-- Sin token QR en esta sesión: se muestra el código de contingencia real, no un QR falso. -->
@@ -585,7 +606,7 @@ $qr_validez_texto = match ($estado_reserva) {
       }
 
       if (estado === 'entregado' && qrSec) {
-        qrSec.innerHTML = '<div class="qr-container" style="background:#DCFCE7;border:2px solid #10b981;"><div class="qr-placeholder" style="color:#166534;font-size:1.1rem;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;height:228px;gap:8px;"><span style="font-size:2rem;">✓</span><span>¡Almuerzo entregado!</span><span style="font-size:0.95rem;font-weight:600;">Buen provecho</span></div></div><div class="qr-instructions"><p style="color:#166534;font-weight:700;">ALMUERZO ENTREGADO</p><p class="qr-validity">REGISTRADO EN SISTEMA</p></div>';
+        qrSec.innerHTML = '<div class="qr-container" style="width:228px;min-height:228px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1.25rem;box-sizing:border-box;background:#DCFCE7;border:2px dashed #10b981;border-radius:12px;margin:0 auto;"><span style="font-size:2.5rem;line-height:1;color:#166534;">✓</span><span style="margin-top:0.75rem;font-size:1.1rem;font-weight:800;color:#166534;line-height:1.3;">¡Almuerzo Entregado!</span><span style="margin-top:0.35rem;font-size:0.95rem;font-weight:600;color:#166534;">Buen Provecho</span></div><div class="qr-instructions"><p style="color:#166534;font-weight:700;">ALMUERZO ENTREGADO</p><p class="qr-validity" style="color:#15803D;">CANJEADO EN COMEDOR</p></div>';
       }
     }
 
@@ -605,6 +626,29 @@ $qr_validez_texto = match ($estado_reserva) {
       }
     }
 
+    function actualizarBotonPagoSaldo(json) {
+      var wrap = document.getElementById('pago-pendiente-saldo-wrap');
+      if (!wrap) return;
+      var reserva = json.reserva_hoy || null;
+      var estado = String((reserva && reserva.estado) ? reserva.estado : '').toLowerCase();
+      var saldo = Number(json.saldo_cop || 0);
+      var formWrap = document.getElementById('pago-pendiente-saldo-form');
+      var insuf = document.getElementById('pago-pendiente-saldo-insuficiente');
+
+      if (!reserva || estado !== 'pendiente') {
+        wrap.style.display = 'none';
+        return;
+      }
+      wrap.style.display = '';
+      if (saldo >= 2000) {
+        if (formWrap) formWrap.style.display = '';
+        if (insuf) insuf.style.display = 'none';
+      } else {
+        if (formWrap) formWrap.style.display = 'none';
+        if (insuf) insuf.style.display = '';
+      }
+    }
+
     function poll() {
       if (document.hidden) return;
       fetch('api/v1/estado_tiempo_real.php', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
@@ -613,6 +657,8 @@ $qr_validez_texto = match ($estado_reserva) {
           if (!json || json.success !== true) return;
           if (typeof json.saldo_cop !== 'undefined') actualizarSaldo(Number(json.saldo_cop));
           if (json.reserva_hoy) actualizarTicket(json.reserva_hoy);
+          // Actualizar visibilidad del botón de pago con saldo
+          actualizarBotonPagoSaldo(json);
           if (Array.isArray(json.recargas)) renderRecargas(json.recargas);
         })
         .catch(function() { /* silencio */ });

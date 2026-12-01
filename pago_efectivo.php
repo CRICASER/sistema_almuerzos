@@ -37,7 +37,12 @@ $codigo_ficha = htmlspecialchars($_SESSION['codigo_ficha'], ENT_QUOTES, 'UTF-8')
             <!-- Caja de Advertencia / Tiempo Límite -->
             <div class="alert-box-warning alert-banner">
                 <p class="alert-title">TIEMPO LÍMITE DE PAGO: 29:45 MIN</p>
-                <p class="alert-text">SI NO PAGAS EN 30 MIN, LA FICHA <?= $codigo_ficha ?> SE LIBERA AUTOMÁTICAMENTE.<br><strong>El pago en efectivo debe ser confirmado por Administración o Cocina en caja.</strong></p>
+                <p class="alert-text">SI NO PAGAS EN 30 MIN, LA FICHA <?= $codigo_ficha ?> SE LIBERA AUTOMÁTICAMENTE.</p>
+            </div>
+
+            <div class="alert-banner" style="background: #fff3cd; border: 1px solid #ffc107; color: #856404; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem;">
+                <p style="margin:0; font-weight:700;">Estado: Pendiente de pago en caja</p>
+                <p style="margin:0.5rem 0 0;">Tu reserva permanece <strong>Pendiente de pago en caja</strong> hasta que un operador o administrador confirme la recepción del pago en el punto autorizado. Presenta tu documento o código de ficha y espera la confirmación.</p>
             </div>
 
             <!-- Título Principal -->
@@ -73,7 +78,7 @@ $codigo_ficha = htmlspecialchars($_SESSION['codigo_ficha'], ENT_QUOTES, 'UTF-8')
                 <hr class="divider">
                 
                 <p class="payment-instructions">
-                    Acércate al punto de pago de la cafetería, dicta tu número de documento o ficha <?= $codigo_ficha ?> y espera a que el administrador active tu ticket.
+                    Acércate al punto de pago de la cafetería, dicta tu número de documento o ficha <?= $codigo_ficha ?> y espera a que el operador o administrador confirme tu pago. <strong>La reserva seguirá Pendiente de pago en caja hasta esa aprobación.</strong>
                 </p>
             </div>
 

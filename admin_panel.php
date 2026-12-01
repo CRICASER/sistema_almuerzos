@@ -314,6 +314,80 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // ------------------------------------------------------------------
+    // ACCIÓN: Confirmar pago en caja para reserva pendiente (admin-only)
+    // ------------------------------------------------------------------
+    elseif ($accion === 'pago_caja_confirmar') {
+        if (!$es_admin) {
+            $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Solo administradores pueden confirmar pagos en caja.'];
+            header('Location: admin_panel.php');
+            exit;
+        }
+        $id_reserva = (int) ($_POST['id_reserva'] ?? 0);
+        if ($id_reserva <= 0) {
+            $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Reserva inválida.'];
+            header('Location: admin_panel.php');
+            exit;
+        }
+        try {
+            $stmt = $pdo->prepare("UPDATE reservas SET estado = 'pagado' WHERE id = :id AND fecha = :fecha AND estado = 'pendiente'");
+            $stmt->execute([':id' => $id_reserva, ':fecha' => $fecha_hoy]);
+            if ($stmt->rowCount() === 1) {
+                registrar_auditoria(
+                    $pdo,
+                    (int) ($_SESSION['id_usuario'] ?? 0),
+                    'PAGO_CAJA_CONFIRMADO',
+                    'Pago en caja confirmado para reserva ID ' . $id_reserva . ' (fecha ' . $fecha_hoy . ').'
+                );
+                $_SESSION['flash'] = ['tipo' => 'success', 'texto' => 'Pago confirmado. La reserva ahora está pagada.'];
+            } else {
+                $_SESSION['flash'] = ['tipo' => 'warning', 'texto' => 'No se pudo confirmar: la reserva no está pendiente o no es de hoy.'];
+            }
+        } catch (Throwable $e) {
+            error_log('[ADMIN PAGO_CAJA_CONFIRMAR] ' . $e->getMessage());
+            $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Error al confirmar el pago en caja.'];
+        }
+        header('Location: admin_panel.php#pendientes-caja');
+        exit;
+    }
+
+    // ------------------------------------------------------------------
+    // ACCIÓN: Liberar/cancelar reserva pendiente en caja (admin-only)
+    // ------------------------------------------------------------------
+    elseif ($accion === 'pago_caja_liberar') {
+        if (!$es_admin) {
+            $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Solo administradores pueden liberar reservas.'];
+            header('Location: admin_panel.php');
+            exit;
+        }
+        $id_reserva = (int) ($_POST['id_reserva'] ?? 0);
+        if ($id_reserva <= 0) {
+            $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Reserva inválida.'];
+            header('Location: admin_panel.php');
+            exit;
+        }
+        try {
+            $stmt = $pdo->prepare("UPDATE reservas SET estado = 'liberado' WHERE id = :id AND fecha = :fecha AND estado = 'pendiente'");
+            $stmt->execute([':id' => $id_reserva, ':fecha' => $fecha_hoy]);
+            if ($stmt->rowCount() === 1) {
+                registrar_auditoria(
+                    $pdo,
+                    (int) ($_SESSION['id_usuario'] ?? 0),
+                    'RESERVA_LIBERADA_ADMIN',
+                    'Reserva ID ' . $id_reserva . ' liberada por administrador (fecha ' . $fecha_hoy . ').'
+                );
+                $_SESSION['flash'] = ['tipo' => 'success', 'texto' => 'Reserva liberada. El cupo quedó disponible.'];
+            } else {
+                $_SESSION['flash'] = ['tipo' => 'warning', 'texto' => 'No se pudo liberar: la reserva no está pendiente o no es de hoy.'];
+            }
+        } catch (Throwable $e) {
+            error_log('[ADMIN PAGO_CAJA_LIBERAR] ' . $e->getMessage());
+            $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Error al liberar la reserva.'];
+        }
+        header('Location: admin_panel.php#pendientes-caja');
+        exit;
+    }
+
+    // ------------------------------------------------------------------
     // ACCIÓN B: Canjear la ficha (transacción atómica + auditoría)
     // ------------------------------------------------------------------
     elseif ($accion === 'canjear_qr' || $accion === 'canjear_codigo') {
@@ -671,6 +745,26 @@ if ($es_admin) {
     }
 }
 $total_recargas_pendientes = count($recargas_pendientes);
+
+// Reservas pendientes de pago en caja (hoy) - solo admin
+$reservas_pendientes_caja = [];
+if ($es_admin) {
+    try {
+        $stmtPendCaja = $pdo->prepare("
+            SELECT r.id, r.codigo_ficha, r.hora_reserva, r.estado,
+                   u.nombre_completo, u.documento, u.ficha AS ficha_aprendiz
+            FROM reservas r
+            INNER JOIN usuarios u ON r.id_usuario = u.id_usuario
+            WHERE r.fecha = :fecha AND r.estado = 'pendiente'
+            ORDER BY r.hora_reserva ASC, r.id ASC
+        ");
+        $stmtPendCaja->execute([':fecha' => $fecha_hoy]);
+        $reservas_pendientes_caja = $stmtPendCaja->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $e) {
+        error_log('[ADMIN PENDIENTES CAJA ERROR] ' . $e->getMessage());
+        $reservas_pendientes_caja = [];
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -751,6 +845,9 @@ $total_recargas_pendientes = count($recargas_pendientes);
                 <?php if ($es_admin): ?>
                     <a href="#recargas-saldo" class="sidebar-link">
                         Recargas de Saldo (<span id="sidebar-recargas-count"><?= $total_recargas_pendientes ?></span>)
+                    </a>
+                    <a href="#pendientes-caja" class="sidebar-link">
+                        Pendientes en Caja (<span id="sidebar-pendientes-caja-count"><?= count($reservas_pendientes_caja) ?></span>)
                     </a>
                 <?php endif; ?>
             </nav>
@@ -1107,6 +1204,60 @@ $total_recargas_pendientes = count($recargas_pendientes);
                                                 <input type="hidden" name="recarga_id" value="<?= (int) $recarga['id'] ?>">
                                                 <button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>
                                                 <button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </section>
+            <?php endif; ?>
+
+            <!-- Sección: Reservas Pendientes de Pago en Caja (Hoy) - Solo Administradores -->
+            <?php if ($es_admin): ?>
+            <section class="history-section" id="pendientes-caja">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
+                    <h3>Reservas Pendientes de Pago en Caja (Hoy)</h3>
+                    <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
+                        <?= count($reservas_pendientes_caja) ?> en espera
+                    </span>
+                </div>
+                <?php if (empty($reservas_pendientes_caja)): ?>
+                    <div class="empty-state empty-state--vacio">
+                        <p class="empty-state__title">No hay reservas pendientes de pago en caja hoy</p>
+                        <p class="empty-state__text">Las reservas con estado pendiente de hoy aparecerán aquí.</p>
+                    </div>
+                <?php else: ?>
+                    <div class="data-table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Documento</th>
+                                    <th>Nombre</th>
+                                    <th>Ficha</th>
+                                    <th>Hora Reserva</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($reservas_pendientes_caja as $r): ?>
+                                    <tr>
+                                        <td><?= htmlspecialchars((string) ($r['documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars((string) ($r['nombre_completo'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars((string) ($r['ficha_aprendiz'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars(date('H:i', strtotime((string) ($r['hora_reserva'] ?? ''))), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td>
+                                            <form action="admin_panel.php" method="POST" style="display:inline-block;" onsubmit="return confirm('¿Confirmar este pago?')">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="id_reserva" value="<?= (int) ($r['id'] ?? 0) ?>">
+                                                <button type="submit" name="accion" value="pago_caja_confirmar" class="btn-primary" style="font-size:0.75rem;">Confirmar Pago</button>
+                                            </form>
+                                            <form action="admin_panel.php" method="POST" style="display:inline-block;" onsubmit="return confirm('¿Liberar cupo?')">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="id_reserva" value="<?= (int) ($r['id'] ?? 0) ?>">
+                                                <button type="submit" name="accion" value="pago_caja_liberar" class="btn-outline-primary" style="font-size:0.75rem;">Liberar</button>
                                             </form>
                                         </td>
                                     </tr>
