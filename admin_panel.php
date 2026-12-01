@@ -1268,15 +1268,15 @@ $total_recargas_pendientes = count($recargas_pendientes);
     .qr-station-subtitle{margin:6px 0 0;font-size:.875rem;color:var(--text-secondary,#475569);max-width:60ch}
     .qr-station-controls{display:flex;gap:8px;flex-wrap:wrap}
     .qr-btn{min-width:160px}
-    .qr-station-body{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:24px;align-items:start}
-    .qr-reader-wrap{width:100%;max-width:560px}
-    .qr-reader{width:100%;max-width:560px;min-height:280px;border-radius:8px;overflow:hidden;background:#0f172a}
+    .qr-station-body{display:flex;flex-direction:column;gap:24px}
+    .qr-reader-wrap{max-width:520px;width:100%;margin:0 auto}
+    .qr-reader{width:100%;max-width:560px;aspect-ratio:4/3;min-height:300px;border-radius:8px;overflow:hidden;background:#0f172a}
     .qr-reader video,.qr-reader img{border-radius:8px}
     .qr-reader-hint{margin:8px 0 0;font-size:.8125rem;color:var(--text-secondary,#475569)}
     .qr-manual-wrap{background:#f8fafc;border:1px solid var(--border,#E2E8F0);border-radius:12px;padding:16px}
     .qr-manual-label{display:block;font-size:.8125rem;font-weight:700;color:var(--text-primary,#0f172a);margin-bottom:4px}
     .qr-manual-help{margin:0 0 12px;font-size:.8125rem;color:var(--text-secondary,#475569)}
-    .qr-manual-row{display:flex;gap:8px;flex-wrap:wrap}
+    .qr-manual-row{display:flex;gap:0.5rem;flex-wrap:wrap}
     .qr-manual-input{flex:1;min-width:220px}
     .qr-feedback{margin-top:16px;padding:14px 16px;border-radius:10px;font-size:.9375rem;font-weight:600;display:none}
     .qr-feedback.is-visible{display:block}
@@ -1286,8 +1286,8 @@ $total_recargas_pendientes = count($recargas_pendientes);
     .qr-feedback__title{font-size:1rem;font-weight:800;margin:0 0 4px;line-height:1.3}
     .qr-feedback__detail{font-size:.9375rem;font-weight:600;margin-top:2px}
     .qr-feedback__meta{font-size:.8125rem;font-weight:500;margin-top:6px;opacity:.95}
-    @media (max-width:900px){.qr-station-body{grid-template-columns:1fr}.qr-reader-wrap{max-width:none}}
-    @media (max-width:480px){.qr-btn{width:100%;min-width:0}.qr-station-controls{width:100%}.qr-station-controls .qr-btn{flex:1}}
+    @media (max-width:900px){.qr-station-body{flex-direction:column}.qr-reader-wrap{max-width:none}}
+    @media (max-width:480px){.qr-btn{width:100%;min-width:0}}
   </style>
   <script src="assets/js/html5-qrcode.min.js"></script>
   <script>
@@ -1420,7 +1420,7 @@ $total_recargas_pendientes = count($recargas_pendientes);
       lastScanValue = qrValor;
       lastScanAt = now;
       setProcessing(true);
-      showFeedback('info', 'Validando QR...', 'Procesando solicitud en el servidor.');
+      showFeedback('info', 'Validando firma QR...', 'Validando firma del código QR en el servidor.');
       fetch('api/v1/canjear.php', {
         method: 'POST',
         credentials: 'same-origin',
@@ -1469,29 +1469,68 @@ $total_recargas_pendientes = count($recargas_pendientes);
         showFeedback('error', 'No se pudo cargar el lector QR.', 'Verifica que assets/js/html5-qrcode.min.js esté disponible.');
         return;
       }
-      html5QrCode = new Html5Qrcode(readerId);
-      var config = { fps: 10, qrbox: function(viewW, viewH) {
-        var min = Math.min(viewW, viewH);
-        var size = Math.max(180, Math.min(280, Math.floor(min * 0.7)));
+
+      function computeQrBox(viewfinderWidth, viewfinderHeight) {
+        var minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+        var size = Math.floor(minEdge * 0.85);
         return { width: size, height: size };
-      }, aspectRatio: 1.7778 };
-      html5QrCode.start(
-        { facingMode: 'environment' },
-        config,
-        function(decodedText) { canjearQr(decodedText); },
-        function() {}
-      ).then(function() {
-        cameraActive = true;
-        btnActivar.style.display = 'none';
-        btnDetener.style.display = '';
-        showFeedback('info', 'Cámara activa.', 'Apunta al código QR del comprobante.');
-      }).catch(function(err) {
-        cameraActive = false;
-        btnActivar.style.display = '';
-        btnDetener.style.display = 'none';
-        var detail = (err && err.name) ? (err.name + (err.message ? ': ' + err.message : '')) : 'Verifica permisos del navegador.';
-        showFeedback('error', 'No se pudo activar la cámara.', detail);
-      });
+      }
+
+      function onScanSuccess(decodedText) {
+        canjearQr(decodedText);
+      }
+
+      function onScanFailure() {}
+
+      var hdCameraConfig = {
+        facingMode: "environment",
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        advanced: [{ focusMode: "continuous" }]
+      };
+      var fallbackCameraConfig = { facingMode: "environment" };
+      var scanConfig = {
+        fps: 25,
+        disableFlip: true,
+        qrbox: computeQrBox
+      };
+
+      function startWithConfig(cameraConfig, allowFallback) {
+        html5QrCode = new Html5Qrcode(readerId, {
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+          verbose: false
+        });
+        return html5QrCode.start(cameraConfig, scanConfig, onScanSuccess, onScanFailure)
+          .then(function() {
+            cameraActive = true;
+            btnActivar.style.display = 'none';
+            btnDetener.style.display = '';
+            showFeedback('info', 'Cámara activa.', 'Apunta al código QR del comprobante.');
+          })
+          .catch(function(err) {
+            var stopPromise = Promise.resolve();
+            try {
+              if (html5QrCode && cameraActive) {
+                stopPromise = html5QrCode.stop().then(function() { return html5QrCode.clear(); }).catch(function() { try { html5QrCode.clear(); } catch(e) {} });
+              } else if (html5QrCode) {
+                try { html5QrCode.clear(); } catch(e) {}
+              }
+            } catch(e) {}
+            return stopPromise.then(function() {
+              cameraActive = false;
+              html5QrCode = null;
+              if (allowFallback) {
+                return startWithConfig(fallbackCameraConfig, false);
+              }
+              btnActivar.style.display = '';
+              btnDetener.style.display = 'none';
+              var detail = (err && err.name) ? (err.name + (err.message ? ': ' + err.message : '')) : 'Verifica permisos del navegador.';
+              showFeedback('error', 'No se pudo activar la cámara.', detail);
+            });
+          });
+      }
+
+      startWithConfig(hdCameraConfig, true);
     }
 
     function stopCamera() {
@@ -1503,6 +1542,7 @@ $total_recargas_pendientes = count($recargas_pendientes);
       }
       html5QrCode.stop().then(function() { return html5QrCode.clear(); }).catch(function(){}).then(function() {
         cameraActive = false;
+        html5QrCode = null;
         btnActivar.style.display = '';
         btnDetener.style.display = 'none';
         showFeedback('info', 'Cámara detenida.', 'Puedes activarla nuevamente cuando lo necesites.');
