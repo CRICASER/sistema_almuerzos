@@ -33,9 +33,7 @@ jobs:
             export GIT_TERMINAL_PROMPT=0
             set -e
             cd /var/www/sistema_almuerzos
-            sudo -n git pull origin main
-            sudo -n chown -R www-data:www-data /var/www/sistema_almuerzos
-            sudo -n chmod 750 /var/www/sistema_almuerzos/uploads/comprobantes
-            sudo -n -u www-data php tests/test_billetera.php
+            git pull origin main
+            php tests/test_billetera.php
             sudo -n systemctl reload apache2
             echo "DESPLIEGUE AUTOMATICO EXITOSO"
