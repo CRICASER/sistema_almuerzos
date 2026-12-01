@@ -21,6 +21,31 @@ header('Pragma: no-cache');
 
 $fecha_hoy = date('Y-m-d');
 
+$TABS_ADMIN = ['tab-escaner', 'tab-caja', 'tab-recargas', 'tab-analitica', 'tab-auditoria'];
+
+function admin_tab_valida(string $tab, bool $es_admin): string
+{
+    global $TABS_ADMIN;
+    $tab = trim($tab);
+    if (!in_array($tab, $TABS_ADMIN, true)) {
+        return 'tab-escaner';
+    }
+    if (!$es_admin && $tab !== 'tab-escaner') {
+        return 'tab-escaner';
+    }
+    return $tab;
+}
+
+function admin_redirect_tab(string $tab = ''): never
+{
+    global $es_admin;
+    $destino = admin_tab_valida($tab, $es_admin);
+    header('Location: admin_panel.php#' . $destino);
+    exit;
+}
+
+$tab_post = admin_tab_valida((string) ($_POST['current_tab'] ?? ''), $es_admin);
+
 // ----------------------------------------------------------------------------
 // Utilidades de validación (siempre dentro de una transacción abierta)
 // ----------------------------------------------------------------------------
@@ -746,6 +771,26 @@ if ($es_admin) {
 }
 $total_recargas_pendientes = count($recargas_pendientes);
 
+// Aliases/derivados para la pestaña Analítica
+$chart_horas_labels = array_map(function($h){ return sprintf('%02d:00', $h); }, range(0,23));
+$chart_horas_valores = array_values($entregas_por_hora);
+$chart_mod_labels = ['Saldo', 'Otros'];
+$chart_mod_valores = [(int)($modalidad_pago['saldo'] ?? 0), (int)($modalidad_pago['otros'] ?? 0)];
+if (!isset($total_cancelados)) {
+    try {
+        $stmt_can = $pdo->prepare("SELECT COUNT(*) FROM reservas WHERE fecha = :fecha AND estado = 'cancelado'");
+        $stmt_can->execute([':fecha' => $fecha_hoy]);
+        $total_cancelados = (int) $stmt_can->fetchColumn();
+    } catch (Throwable $e) { $total_cancelados = 0; }
+}
+if (!isset($total_saldo_recargado_hoy)) {
+    try {
+        $stmt_sr = $pdo->prepare("SELECT COALESCE(SUM(monto),0) FROM recargas_billetera WHERE DATE(fecha_solicitud) = :fecha AND estado = 'aprobada'");
+        $stmt_sr->execute([':fecha' => $fecha_hoy]);
+        $total_saldo_recargado_hoy = (float) $stmt_sr->fetchColumn();
+    } catch (Throwable $e) { $total_saldo_recargado_hoy = 0; }
+}
+
 // Reservas pendientes de pago en caja (hoy) - solo admin
 $reservas_pendientes_caja = [];
 if ($es_admin) {
@@ -840,14 +885,24 @@ if ($es_admin) {
                 </div>
             </div>
 
-            <nav class="nav-sidebar">
-                <a href="admin_panel.php" class="sidebar-link" style="border-left-color: var(--sena-green-dark); font-weight: 700; color: var(--sena-green-dark); background-color: var(--sena-green-surface);">Validación de Fichas</a>
+            <nav class="nav-sidebar admin-tab-nav" aria-label="Módulos del panel">
+                <a href="#tab-escaner" class="sidebar-link admin-tab-link is-active" data-tab="tab-escaner">
+                    <span>Escáner QR</span>
+                </a>
                 <?php if ($es_admin): ?>
-                    <a href="#recargas-saldo" class="sidebar-link">
-                        Recargas de Saldo (<span id="sidebar-recargas-count"><?= $total_recargas_pendientes ?></span>)
+                    <a href="#tab-caja" class="sidebar-link admin-tab-link" data-tab="tab-caja">
+                        <span>Caja</span>
+                        <span class="admin-tab-badge" id="badge-caja"><?= count($reservas_pendientes_caja) ?></span>
                     </a>
-                    <a href="#pendientes-caja" class="sidebar-link">
-                        Pendientes en Caja (<span id="sidebar-pendientes-caja-count"><?= count($reservas_pendientes_caja) ?></span>)
+                    <a href="#tab-recargas" class="sidebar-link admin-tab-link" data-tab="tab-recargas">
+                        <span>Recargas</span>
+                        <span class="admin-tab-badge" id="badge-recargas"><?= $total_recargas_pendientes ?></span>
+                    </a>
+                    <a href="#tab-analitica" class="sidebar-link admin-tab-link" data-tab="tab-analitica">
+                        <span>Analítica</span>
+                    </a>
+                    <a href="#tab-auditoria" class="sidebar-link admin-tab-link" data-tab="tab-auditoria">
+                        <span>Auditoría</span>
                     </a>
                 <?php endif; ?>
             </nav>
@@ -887,6 +942,7 @@ if ($es_admin) {
                 </div>
             <?php endif; ?>
 
+            <div id="tab-escaner" class="admin-tab-panel is-active" role="tabpanel">
             <!-- Estación de Validación QR para Cocina -->
             <section id="qr-station" class="qr-station-section" aria-labelledby="qr-station-title">
                 <div class="qr-station-card">
@@ -929,137 +985,6 @@ if ($es_admin) {
                     <div id="qr-feedback" class="qr-feedback" aria-live="polite" aria-atomic="true"></div>
                 </div>
             </section>
-
-            <!-- Buscador con debounce (300 ms): filtra fichas de hoy y auditoría -->
-            <?php if ($es_admin): ?>
-            <form action="admin_panel.php" method="GET" class="search-bar" role="search">
-                <label for="buscador" class="search-bar__label">Buscar en fichas y auditoría</label>
-                <div class="search-bar__row">
-                    <input
-                        type="text"
-                        id="buscador"
-                        name="buscar"
-                        class="form-control"
-                        value="<?= htmlspecialchars($buscar_texto, ENT_QUOTES, 'UTF-8') ?>"
-                        placeholder="Código de ficha, aprendiz, estado o detalle"
-                        autocomplete="off"
-                        autocapitalize="off"
-                        spellcheck="false"
-                        maxlength="80"
-                    >
-                    <button type="submit" class="btn-outline-primary search-bar__submit">Buscar</button>
-                    <?php if ($hay_filtro): ?>
-                        <a href="admin_panel.php" class="btn-outline-primary search-bar__clear">Limpiar</a>
-                    <?php endif; ?>
-                </div>
-                <?php if ($hay_filtro): ?>
-                    <p class="search-bar__hint">
-                        Filtro activo: “<?= htmlspecialchars($buscar_texto, ENT_QUOTES, 'UTF-8') ?>”
-                        · <?= (int) $total_registros ?> ficha(s) y <?= (int) $total_auditoria ?> movimiento(s)
-                    </p>
-                <?php endif; ?>
-            </form>
-            <?php endif; ?>
-
-            <?php if ($es_admin): ?>
-            <!-- Dashboard de Analítica (solo admin) -->
-            <section class="history-section" aria-labelledby="analytics-title">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12); gap: 12px; flex-wrap: wrap;">
-                    <div>
-                        <h3 id="analytics-title" style="margin: 0;">Analítica de Hoy</h3>
-                        <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
-                            <?= htmlspecialchars($fecha_hoy, ENT_QUOTES, 'UTF-8') ?>
-                        </span>
-                    </div>
-                    <a href="api/v1/exportar_reporte.php" class="btn-outline-primary" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
-                        Exportar Reporte CSV
-                    </a>
-                </div>
-
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-16); margin-bottom: var(--space-16);">
-                    <div class="stat-card" style="background: var(--surface, #fff); border: 1px solid var(--border, #E2E8F0); border-radius: 12px; padding: 16px;">
-                        <p style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; margin: 0 0 8px;">Total recaudado confirmado</p>
-                        <p style="font-size: 1.75rem; font-weight: 800; color: var(--sena-green-dark, #2d6a2f); margin: 0; font-variant-numeric: tabular-nums;">
-                            $<?= number_format((int) $total_recaudado, 0, ',', '.') ?>
-                        </p>
-                        <p style="font-size: 0.75rem; color: var(--text-secondary); margin: 8px 0 0;">
-                            Estados pagado/entregado × $<?= number_format((int) $precio_almuerzo, 0, ',', '.') ?>
-                        </p>
-                    </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-16);">
-                    <div style="background: var(--surface, #fff); border: 1px solid var(--border, #E2E8F0); border-radius: 12px; padding: 16px;">
-                        <h4 style="margin: 0 0 12px; font-size: 0.875rem; color: var(--text-primary);">Entregas por hora</h4>
-                        <div style="position: relative; height: 220px;">
-                            <canvas id="chart-entregas-hora" aria-label="Gráfico de entregas por hora" role="img"></canvas>
-                        </div>
-                    </div>
-                    <div style="background: var(--surface, #fff); border: 1px solid var(--border, #E2E8F0); border-radius: 12px; padding: 16px;">
-                        <h4 style="margin: 0 0 12px; font-size: 0.875rem; color: var(--text-primary);">Modalidad de pago</h4>
-                        <div style="position: relative; height: 220px;">
-                            <canvas id="chart-modalidad-pago" aria-label="Gráfico de modalidad de pago" role="img"></canvas>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <script src="assets/js/chart.umd.min.js"></script>
-            <script>
-            (function () {
-                'use strict';
-                if (typeof Chart === 'undefined') { return; }
-                var entregasPorHora = <?= json_encode(array_values($entregas_por_hora), JSON_UNESCAPED_UNICODE) ?>;
-                var modalidadPago = <?= json_encode($modalidad_pago, JSON_UNESCAPED_UNICODE) ?>;
-                var labelsHora = [];
-                for (var i = 0; i < 24; i++) { labelsHora.push(String(i).padStart(2, '0') + ':00'); }
-
-                var ctxHora = document.getElementById('chart-entregas-hora');
-                if (ctxHora) {
-                    new Chart(ctxHora, {
-                        type: 'bar',
-                        data: {
-                            labels: labelsHora,
-                            datasets: [{
-                                label: 'Entregas',
-                                data: entregasPorHora,
-                                backgroundColor: 'rgba(57, 169, 0, 0.65)',
-                                borderColor: 'rgba(57, 169, 0, 1)',
-                                borderWidth: 1
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            scales: {
-                                y: { beginAtZero: true, ticks: { precision: 0 } }
-                            }
-                        }
-                    });
-                }
-
-                var ctxModalidad = document.getElementById('chart-modalidad-pago');
-                if (ctxModalidad) {
-                    new Chart(ctxModalidad, {
-                        type: 'doughnut',
-                        data: {
-                            labels: ['Saldo', 'Otros'],
-                            datasets: [{
-                                data: [Number(modalidadPago.saldo || 0), Number(modalidadPago.otros || 0)],
-                                backgroundColor: ['rgba(57, 169, 0, 0.75)', 'rgba(148, 163, 184, 0.75)'],
-                                borderColor: ['#39A900', '#94A3B8'],
-                                borderWidth: 1
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false
-                        }
-                    });
-                }
-            })();
-            </script>
-            <?php endif; ?>
 
             <!-- Historial de Fichas Validadas Hoy -->
             <section class="history-section">
@@ -1147,9 +1072,69 @@ if ($es_admin) {
                     </nav>
                 <?php endif; ?>
             </section>
+            </div><!-- /tab-escaner -->
+
 
             <?php if ($es_admin): ?>
             <!-- Recargas de saldo: aprobación o rechazo exclusivo del administrador -->
+            <div id="tab-caja" class="admin-tab-panel" role="tabpanel">
+            <!-- Sección: Reservas Pendientes de Pago en Caja (Hoy) - Solo Administradores -->
+            <?php if ($es_admin): ?>
+            <section class="history-section" id="pendientes-caja">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
+                    <h3>Reservas Pendientes de Pago en Caja (Hoy)</h3>
+                    <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
+                        <?= count($reservas_pendientes_caja) ?> en espera
+                    </span>
+                </div>
+                <?php if (empty($reservas_pendientes_caja)): ?>
+                    <div class="empty-state empty-state--vacio">
+                        <p class="empty-state__title">No hay reservas pendientes de pago en caja hoy</p>
+                        <p class="empty-state__text">Las reservas con estado pendiente de hoy aparecerán aquí.</p>
+                    </div>
+                <?php else: ?>
+                    <div class="data-table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Documento</th>
+                                    <th>Nombre</th>
+                                    <th>Ficha</th>
+                                    <th>Hora Reserva</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($reservas_pendientes_caja as $r): ?>
+                                    <tr>
+                                        <td><?= htmlspecialchars((string) ($r['documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars((string) ($r['nombre_completo'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars((string) ($r['ficha_aprendiz'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars(date('H:i', strtotime((string) ($r['hora_reserva'] ?? ''))), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td>
+                                            <form action="admin_panel.php" method="POST" style="display:inline-block;" onsubmit="return confirm('¿Confirmar este pago?')">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="id_reserva" value="<?= (int) ($r['id'] ?? 0) ?>">
+                                                <button type="submit" name="accion" value="pago_caja_confirmar" class="btn-primary" style="font-size:0.75rem;">Confirmar Pago</button>
+                                            </form>
+                                            <form action="admin_panel.php" method="POST" style="display:inline-block;" onsubmit="return confirm('¿Liberar cupo?')">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="id_reserva" value="<?= (int) ($r['id'] ?? 0) ?>">
+                                                <button type="submit" name="accion" value="pago_caja_liberar" class="btn-outline-primary" style="font-size:0.75rem;">Liberar</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </section>
+                        </div><!-- /tab-caja -->
+<?php endif; ?>
+
+            <?php if ($es_admin): ?>
+            <div id="tab-recargas" class="admin-tab-panel" role="tabpanel">
             <section class="history-section" id="recargas-saldo">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
                     <h3>Recargas de Saldo</h3>
@@ -1213,63 +1198,37 @@ if ($es_admin) {
                     </div>
                 <?php endif; ?>
             </section>
-            <?php endif; ?>
+                        </div><!-- /tab-recargas -->
+<?php endif; ?>
 
-            <!-- Sección: Reservas Pendientes de Pago en Caja (Hoy) - Solo Administradores -->
-            <?php if ($es_admin): ?>
-            <section class="history-section" id="pendientes-caja">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
-                    <h3>Reservas Pendientes de Pago en Caja (Hoy)</h3>
-                    <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
-                        <?= count($reservas_pendientes_caja) ?> en espera
-                    </span>
-                </div>
-                <?php if (empty($reservas_pendientes_caja)): ?>
-                    <div class="empty-state empty-state--vacio">
-                        <p class="empty-state__title">No hay reservas pendientes de pago en caja hoy</p>
-                        <p class="empty-state__text">Las reservas con estado pendiente de hoy aparecerán aquí.</p>
+
+            <div id="tab-analitica" class="admin-tab-panel" role="tabpanel">
+                <?php if ($es_admin): ?>
+                <section class="history-section" aria-labelledby="analytics-title">
+                    <div class="section-header">
+                        <div class="section-header__left">
+                            <h2 id="analytics-title" class="section-title">Estadísticas de Hoy</h2>
+                        </div>
+                        <div class="section-header__right">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="btn-export-analytics-csv">Exportar CSV</button>
+                        </div>
                     </div>
-                <?php else: ?>
-                    <div class="data-table-container">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Documento</th>
-                                    <th>Nombre</th>
-                                    <th>Ficha</th>
-                                    <th>Hora Reserva</th>
-                                    <th>Acción</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($reservas_pendientes_caja as $r): ?>
-                                    <tr>
-                                        <td><?= htmlspecialchars((string) ($r['documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($r['nombre_completo'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($r['ficha_aprendiz'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars(date('H:i', strtotime((string) ($r['hora_reserva'] ?? ''))), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td>
-                                            <form action="admin_panel.php" method="POST" style="display:inline-block;" onsubmit="return confirm('¿Confirmar este pago?')">
-                                                <?= csrf_field() ?>
-                                                <input type="hidden" name="id_reserva" value="<?= (int) ($r['id'] ?? 0) ?>">
-                                                <button type="submit" name="accion" value="pago_caja_confirmar" class="btn-primary" style="font-size:0.75rem;">Confirmar Pago</button>
-                                            </form>
-                                            <form action="admin_panel.php" method="POST" style="display:inline-block;" onsubmit="return confirm('¿Liberar cupo?')">
-                                                <?= csrf_field() ?>
-                                                <input type="hidden" name="id_reserva" value="<?= (int) ($r['id'] ?? 0) ?>">
-                                                <button type="submit" name="accion" value="pago_caja_liberar" class="btn-outline-primary" style="font-size:0.75rem;">Liberar</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px;">
+                        <div class="card" style="padding:16px;"><div style="font-size:.8rem;color:#666;">Entregados</div><div style="font-size:1.6rem;font-weight:700;"><?= (int)($total_entregados ?? 0) ?></div></div>
+                        <div class="card" style="padding:16px;"><div style="font-size:.8rem;color:#666;">Pendientes</div><div style="font-size:1.6rem;font-weight:700;"><?= (int)($total_pendientes ?? 0) ?></div></div>
+                        <div class="card" style="padding:16px;"><div style="font-size:.8rem;color:#666;">Cancelados</div><div style="font-size:1.6rem;font-weight:700;"><?= (int)($total_cancelados ?? 0) ?></div></div>
+                        <div class="card" style="padding:16px;"><div style="font-size:.8rem;color:#666;">Saldo recargado hoy</div><div style="font-size:1.6rem;font-weight:700;">$<?= number_format((float)($total_saldo_recargado_hoy ?? 0), 0, ',', '.') ?></div></div>
                     </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+                        <div class="card" style="padding:16px;"><h3 style="margin:0 0 12px;font-size:.9rem;">Entregas por hora</h3><div style="position:relative;height:260px;"><canvas id="chart-entregas-hora"></canvas></div></div>
+                        <div class="card" style="padding:16px;"><h3 style="margin:0 0 12px;font-size:.9rem;">Modalidad de pago</h3><div style="position:relative;height:260px;"><canvas id="chart-modalidad-pago"></canvas></div></div>
+                    </div>
+                </section>
+                <!-- charts initialized by bottom script -->
                 <?php endif; ?>
-            </section>
-            <?php endif; ?>
+            </div><!-- /tab-analitica -->
 
-            <?php if ($es_admin): ?>
+            <div id="tab-auditoria" class="admin-tab-panel" role="tabpanel">
             <!-- Auditoría: Últimos Movimientos del Sistema -->
             <section class="history-section">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
@@ -1359,8 +1318,9 @@ if ($es_admin) {
                 <?php endif; ?>
             </section>
             <?php endif; ?>
+            </div><!-- /tab-auditoria -->
 
-        </main>
+                </main>
 
     </div>
 
@@ -1925,5 +1885,186 @@ if ($es_admin) {
   })();
   </script>
 
+    <!-- Tab switching via hash and panel visibility -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Hilfestellung: TABS ADMIN WHITELIST
+        var TABS_ADMIN = ['tab-escaner','tab-caja','tab-recargas','tab-analitica','tab-auditoria'];
+        
+        function activateTab(tabId) {
+            // Validar en whitelist
+            if (!TABS_ADMIN.includes(tabId)) tabId = 'tab-escaner';
+            
+            // Actualizar links
+            document.querySelectorAll('.admin-tab-link').forEach(function(l) {
+                l.classList.toggle('is-active', l.getAttribute('data-tab')===tabId);
+                l.setAttribute('aria-selected', l.getAttribute('data-tab')===tabId);
+            });
+            // Actualizar paneles
+            document.querySelectorAll('.admin-tab-panel').forEach(function(p) {
+                p.classList.remove('is-active','d-block');
+                p.style.display = 'none';
+            });
+            var target = document.getElementById(tabId);
+            if (target) { target.classList.add('is-active'); target.style.display = 'block'; }
+            
+            // history.replaceState sin recargar
+            history.replaceState(null, '', '#'+tabId);
+        }
+        
+        // Click handlers en la barra de tabs
+        document.querySelectorAll('.admin-tab-link').forEach(function(link) {
+            link.addEventListener('click', function(e) {
+                var tid = this.getAttribute('data-tab');
+                activateTab(tid);
+                e.preventDefault();
+            });
+        });
+        
+        // Al cargar, activar pestaña según hash
+        var hash = window.location.hash;
+        if (hash) {
+            var btn = document.querySelector('a[data-tab="'+hash.slice(1)+'"]');
+            if (btn) activateTab(hash.slice(1));
+            else history.replaceState(null, '', '#tab-escaner');
+        } else {
+            // Fallback: primero link activo
+            var first = document.querySelector('.admin-tab-link.is-active');
+            if (!first) activateTab('tab-escaner');
+        }
+    });
+    </script>
+
+    <!-- Buscador global: filtrado cliente sin recargar -->
+    <script>
+    (function(){
+        'use strict';
+        var input = document.getElementById('buscador');
+        if (!input) return;
+        
+        var debounceTimeout = null;
+        
+        function filtrarFilas(){
+            var termino = input.value.trim().toLowerCase();
+            var tablas = document.querySelectorAll('.data-table tbody tr');
+            tablas.forEach(function(fila){
+                var texto = fila.textContent.toLowerCase();
+                if (texto.includes(termino)){
+                    fila.style.display = '';
+                } else {
+                    fila.style.display = 'none';
+                }
+            });
+        }
+        
+        input.addEventListener('input', function(){
+            if (debounceTimeout) clearTimeout(debounceTimeout);
+            debounceTimeout = setTimeout(filtrarFilas, 300);
+        });
+        
+        var limpiarBtn = document.getElementById('buscador-limpiar');
+        if (limpiarBtn) limpiarBtn.addEventListener('click', function(){
+            input.value = '';
+            filtrarFilas();
+        });
+        
+        // Enter no submit
+        if (input.form) input.form.addEventListener('submit', function(e){ e.preventDefault(); });
+    })();
+    </script>
+
+    <script src="assets/js/chart.umd.min.js"></script>
+    <!-- Resize charts when analytics tab is activated -->
+    <script>
+    (function(){
+        var horaLabels = <?= json_encode($chart_horas_labels ?? []) ?>;
+        var horaData = <?= json_encode($chart_horas_valores ?? []) ?>;
+        var modLabels = <?= json_encode($chart_mod_labels ?? ['Efectivo','Saldo']) ?>;
+        var modData = <?= json_encode($chart_mod_valores ?? [0,0]) ?>;
+        
+        var chartHora=null, chartMod=null;
+        
+        function buildCharts(){
+            if (typeof Chart==='undefined') return;
+            var ctxH = document.getElementById('chart-entregas-hora');
+            var ctxM = document.getElementById('chart-modalidad-pago');
+            if (ctxH && !chartHora){
+                chartHora = new Chart(ctxH, {
+                    type: 'bar',
+                    data: { labels: horaLabels, datasets: [{ label: 'Entregas', data: horaData, backgroundColor: 'rgba(53,162,235,0.5)', borderColor: 'rgba(53,162,235,1)', borderWidth: 1 }] },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+                });
+            }
+            if (ctxM && !chartMod){
+                chartMod = new Chart(ctxM, {
+                    type: 'doughnut',
+                    data: { labels: modLabels, datasets: [{ data: modData, backgroundColor: ['#35a2eb','#ffc107','#28a745','#dc3545'] }] },
+                    options: { responsive: true, maintainAspectRatio: false }
+                });
+            }
+        }
+        function resizeCharts(){
+            if (chartHora) chartHora.resize();
+            if (chartMod) chartMod.resize();
+        }
+        
+        // Cuando se muestre la pestaña analytics, redibujar
+        document.querySelectorAll('.admin-tab-link').forEach(function(l){
+            l.addEventListener('click', function(){
+                setTimeout(function(){
+                    buildCharts();
+                    resizeCharts();
+                }, 50);
+            });
+        });
+        
+        if (document.readyState==='loading'){
+            document.addEventListener('DOMContentLoaded', buildCharts);
+        } else {
+            buildCharts();
+        }
+    })();
+    </script>
+
+    <style>
+    /* Tab panel visibility */
+    .admin-tab-panel { display: none; }
+    .admin-tab-panel.is-active { display: block; }
+    .admin-tab-link.is-active { color: var(--primary); font-weight: 600; }
+    /* Responsive mobile: scrollable tab bar */
+    @media (max-width: 768px) {
+      .admin-tab-nav { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 4px; padding: 8px 0; border-bottom: 1px solid #ddd; }
+      .admin-tab-nav .admin-tab-link { flex: 0 0 auto; white-space: nowrap; padding: 8px 12px; border-radius: 6px; font-size: 0.85rem; }
+    }
+    </style>
+
+
+    <script>
+    (function(){
+        var btn = document.getElementById('btn-export-analytics-csv');
+        if (!btn) return;
+        btn.addEventListener('click', function(){
+            var rows = [
+                ['Métrica','Valor'],
+                ['Entregados', <?= (int)($total_entregados ?? 0) ?>],
+                ['Pendientes', <?= (int)($total_pendientes ?? 0) ?>],
+                ['Cancelados', <?= (int)($total_cancelados ?? 0) ?>],
+                ['Saldo recargado hoy', <?= json_encode((float)($total_saldo_recargado_hoy ?? 0)) ?>],
+                [],
+                ['Hora','Entregas']
+            ];
+            var horas = <?= json_encode($chart_horas_labels ?? []) ?>;
+            var vals = <?= json_encode($chart_horas_valores ?? []) ?>;
+            for (var i=0;i<horas.length;i++){ rows.push([horas[i], vals[i]]); }
+            var csv = rows.map(function(r){ return r.map(function(c){ var v=String(c==null?'':c); return '"'+v.replace(/"/g,'""')+'"'; }).join(','); }).join('
+');
+            var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'analitica_<?= htmlspecialchars($fecha_hoy ?? date('Y-m-d'), ENT_QUOTES, 'UTF-8') ?>.csv';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        });
+    })();
+    </script>
 </body>
 </html>
