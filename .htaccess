@@ -36,3 +36,32 @@ RedirectMatch 403 ^/(?:.*/)?(config|migrations|models|tests|backups|\.git)(?:/|$
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
+
+# 6. MIME type para manifiesto PWA
+AddType application/manifest+json .webmanifest
+
+# 7. Configuración de caché estático para assets PWA
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresDefault "access plus 1 month"
+    
+    # Cacheamento de assets críticos PWA
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType application/json "access plus 1 day"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType image/x-icon "access plus 1 year"
+</IfModule>
+
+# 8. Headers de caché controlados por Service Worker
+<IfModule mod_headers.c>
+    # offline.html y manifest.json: cacheable pero sin almacenamiento a largo plazo
+    <FilesMatch "(offline\.html|manifest\.webmanifest)$">
+        Header set Cache-Control "max-age=3600, public"
+    </FilesMatch>
+    
+    # CSS e íconos: cacheo largo
+    <FilesMatch "(estilos\.css|icon\-.*)">
+        Header set Cache-Control "max-age=31536000, public"
+    </FilesMatch>
+</IfModule>

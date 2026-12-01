@@ -136,6 +136,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Ingreso Aprendiz | SENA</title>
     <!-- El CSS va AQUÍ, dentro del head, y solo una vez -->
     <link rel="stylesheet" href="assets/css/estilos.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0B3B1E">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="assets/img/icon-192.png">
 </head>
 <body class="login-body">
 
@@ -221,9 +226,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <footer class="form-footer">
                 <span>ACCESO CON CREDENCIALES SOFÍA PLUS</span>
             </footer>
+            <button id="btn-instalar-pwa" class="hidden" style="display:none; margin-top:16px; padding:10px 16px; background:#0B3B1E; color:#fff; border:2px solid #0F172A; font-weight:700; cursor:pointer; width:100%;">📱 Instalar App en tu celular</button>
         </div>
 
     </div>
+
+  <script>
+  // Limpieza de cachés PWA en la página de login (zona segura post-logout)
+  if ('caches' in window) {
+    caches.keys().then(keys => {
+      keys.forEach(key => caches.delete(key));
+    }).catch(() => {});
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(registrations => {
+      registrations.forEach(reg => reg.unregister());
+    }).catch(() => {});
+  }
+  </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW Error:', err));
+    });
+  }
+  </script>
+  <script>
+  let deferredPrompt;
+  const btnInstalar = document.getElementById('btn-instalar-pwa');
+  if (btnInstalar) {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      btnInstalar.classList.remove('hidden');
+      btnInstalar.style.display = 'block';
+    });
+    btnInstalar.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        btnInstalar.classList.add('hidden');
+        btnInstalar.style.display = 'none';
+      }
+      deferredPrompt = null;
+    });
+  }
+  </script>
 
 </body>
 </html>

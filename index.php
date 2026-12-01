@@ -173,6 +173,11 @@ $qr_validez_texto = match ($estado_reserva) {
       }]
     }
     </script>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0B3B1E">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="assets/img/icon-192.png">
 </head>
 <body>
 
@@ -208,6 +213,8 @@ $qr_validez_texto = match ($estado_reserva) {
                 <p class="date-text">JORNADA: <?= htmlspecialchars($user_jornada, ENT_QUOTES, 'UTF-8'); ?></p>
                 <p class="subtitle">Tu almuerzo, sin hacer fila.</p>
             </div>
+
+            <button id="btn-instalar-pwa" class="hidden" style="display:none; margin-bottom:16px; padding:10px 16px; background:#0B3B1E; color:#fff; border:2px solid #0F172A; font-weight:700; cursor:pointer; width:100%; max-width:320px;">📱 Instalar App en tu celular</button>
 
             <?php if (isset($flash_texto)): ?>
                 <div class="alert-box-<?= $flash_tipo === 'exito' ? 'success' : ($flash_tipo === 'warning' ? 'warning' : 'danger') ?>" style="margin-bottom: 16px;">
@@ -482,6 +489,35 @@ $qr_validez_texto = match ($estado_reserva) {
         sincronizarMonto();
     })();
     </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW Error:', err));
+    });
+  }
+  </script>
+  <script>
+  let deferredPrompt;
+  const btnInstalar = document.getElementById('btn-instalar-pwa');
+  if (btnInstalar) {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      btnInstalar.classList.remove('hidden');
+      btnInstalar.style.display = 'block';
+    });
+    btnInstalar.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        btnInstalar.classList.add('hidden');
+        btnInstalar.style.display = 'none';
+      }
+      deferredPrompt = null;
+    });
+  }
+  </script>
 
 </body>
 </html>

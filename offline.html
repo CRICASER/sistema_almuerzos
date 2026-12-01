@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B3B1E">
+    <title>Sin conexión · Almuerzos SENA</title>
+    <style>
+        :root {
+            --sena-green: #0B3B1E;
+            --sena-green-dark: #072914;
+            --white: #FFFFFF;
+            --slate-100: #F1F5F9;
+            --slate-600: #475569;
+            --slate-900: #0F172A;
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: var(--sena-green);
+            color: var(--slate-900);
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.5;
+        }
+        .offline-card {
+            width: 100%;
+            max-width: 560px;
+            background: var(--white);
+            border: 4px solid var(--slate-900);
+            box-shadow: 12px 12px 0 rgba(0, 0, 0, 0.25);
+            padding: 40px 32px;
+            text-align: center;
+        }
+        .offline-badge {
+            display: inline-block;
+            padding: 8px 14px;
+            margin-bottom: 24px;
+            background: var(--sena-green);
+            color: var(--white);
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            border: 2px solid var(--slate-900);
+        }
+        .offline-icon {
+            width: 88px;
+            height: 88px;
+            margin: 0 auto 24px;
+            border: 4px solid var(--sena-green);
+            background: var(--slate-100);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .offline-icon svg {
+            width: 48px;
+            height: 48px;
+            stroke: var(--sena-green);
+            fill: none;
+            stroke-width: 2.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        h1 {
+            font-size: clamp(1.75rem, 4vw, 2.5rem);
+            line-height: 1.1;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: -0.02em;
+            color: var(--sena-green);
+            margin-bottom: 16px;
+        }
+        .offline-message {
+            font-size: 1.0625rem;
+            color: var(--slate-600);
+            max-width: 42ch;
+            margin: 0 auto 32px;
+            font-weight: 500;
+        }
+        .offline-btn {
+            appearance: none;
+            border: 3px solid var(--slate-900);
+            background: var(--sena-green);
+            color: var(--white);
+            padding: 14px 28px;
+            font-size: 1rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            box-shadow: 4px 4px 0 var(--slate-900);
+            transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+        }
+        .offline-btn:hover {
+            background: var(--sena-green-dark);
+        }
+        .offline-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0 var(--slate-900);
+        }
+        .offline-btn:focus-visible {
+            outline: 3px solid var(--sena-green);
+            outline-offset: 4px;
+        }
+        .offline-footer {
+            margin-top: 32px;
+            padding-top: 20px;
+            border-top: 2px solid #E2E8F0;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #64748B;
+        }
+    </style>
+</head>
+<body>
+    <main class="offline-card" role="main">
+        <div class="offline-badge">SENA · Bienestar al Aprendiz</div>
+        <div class="offline-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M1 1l22 22"></path>
+                <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+                <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+                <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+                <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+                <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                <line x1="12" y1="20" x2="12.01" y2="20"></line>
+            </svg>
+        </div>
+        <h1>Sin conexión</h1>
+        <p class="offline-message">Sin conexión a internet. Conéctate al Wi-Fi del SENA o activa tus datos móviles para ver tu ficha digital y saldo.</p>
+        <button type="button" class="offline-btn" onclick="window.location.reload()">Reintentar conexión</button>
+        <p class="offline-footer">Almuerzos SENA · Reserva Digital</p>
+    </main>
+</body>
+</html>

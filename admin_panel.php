@@ -687,6 +687,11 @@ $total_recargas_pendientes = count($recargas_pendientes);
       }]
     }
     </script>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0B3B1E">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="assets/img/icon-192.png">
 </head>
 <body>
 
@@ -1317,6 +1322,13 @@ $total_recargas_pendientes = count($recargas_pendientes);
         }
     })();
     </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW Error:', err));
+    });
+  }
+  </script>
 
 </body>
 </html>
