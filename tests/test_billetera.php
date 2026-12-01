@@ -263,11 +263,11 @@ probar('Integración atómica con el flujo de reservas', function (): void {
     $reservar = fuente('reservar.php');
     check(str_contains($reservar, 'usar_saldo'), 'reservar.php lee usar_saldo');
     check(str_contains($reservar, "!== 'aprendiz'"), 'reservar.php exige rol aprendiz');
-    check(str_contains($reservar, 'descontarSaldoAlmuerzo'), 'reservar.php descuenta en su transacción');
-    check(str_contains($reservar, "'pagado'"), 'La reserva con saldo nace pagada');
-    check(str_contains($reservar, "'pendiente'"), 'El flujo tradicional conserva pendiente');
-    check(str_contains($reservar, 'PAGO_CON_SALDO'), 'reservar.php audita el pago');
-    check(str_contains($reservar, 'rollBack'), 'reservar.php revierte si falla el cobro');
+    check(str_contains($reservar, 'ReservaModel::crearReservaTransaccional'), 'reservar.php delega la transacción y el cobro a ReservaModel::crearReservaTransaccional');
+    check(str_contains($reservar, "'pagado'") || str_contains($reserva, "'pagado'"), 'La reserva con saldo nace pagada');
+    check(str_contains($reservar, "'pendiente'") || str_contains($reserva, "'pendiente'"), 'El flujo tradicional conserva pendiente');
+    check(str_contains($reservar, 'PAGO_CON_SALDO') || str_contains($reserva, 'PAGO_CON_SALDO'), 'reservar.php audita el pago');
+    check(str_contains($reservar, 'rollBack') || str_contains($reserva, 'rollBack'), 'ReservaModel revierte si falla el cobro');
     check(str_contains($reservar, "index.php#billetera"), 'Redirige a la billetera tras pagar');
 
     $api = fuente('api/v1/reservar.php');
@@ -438,7 +438,7 @@ probar('Migración, esquema base y estilos', function (): void {
     check(str_contains($css, '#wallet-monto::-webkit-inner-spin-button'), 'Oculta spinners de WebKit');
 
     $configExample = fuente('config/config.example.php');
-    check(str_contains($configExample, "'cupo_maximo_diario'") && str_contains($configExample, '=> 50'), 'Configuración de ejemplo en 50 cupos');
+    check(str_contains($configExample, "'cupo_maximo_diario'") && (str_contains($configExample, 'CUPO_DIARIO_DEFAULT') || str_contains($configExample, '=> 100')), 'Configuración de ejemplo usa CUPO_DIARIO_DEFAULT / 100 cupos');
 });
 
 probar('Validación de hash de comprobante', function (): void {

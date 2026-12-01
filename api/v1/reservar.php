@@ -129,5 +129,6 @@ try {
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => 'Error interno del servidor', 'code' => 'SERVER_ERROR'], JSON_UNESCAPED_UNICODE);
     exit;
+}
 
 
