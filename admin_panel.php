@@ -579,6 +579,87 @@ try {
     $offset_aud = 0;
 }
 
+// Analítica del día (solo admin): entregas por hora, modalidad de pago y recaudado confirmado.
+$entregas_por_hora = array_fill(0, 24, 0);
+$modalidad_pago = ['saldo' => 0, 'otros' => 0];
+$total_recaudado = 0;
+$precio_almuerzo = class_exists('BilleteraModel') ? (int) BilleteraModel::COSTO_ALMUERZO : 2000;
+if ($es_admin) {
+    try {
+        // Entregas por hora: usa entregado_en si existe; fallback a created_at/fecha_creacion.
+        $colHora = null;
+        foreach (['entregado_en', 'created_at', 'fecha_creacion'] as $candidato) {
+            $stmtCol = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reservas' AND COLUMN_NAME = :col
+            ");
+            $stmtCol->execute([':col' => $candidato]);
+            if ((int) $stmtCol->fetchColumn() > 0) {
+                $colHora = $candidato;
+                break;
+            }
+        }
+        if ($colHora !== null) {
+            $sqlHora = "
+                SELECT HOUR(`{$colHora}`) AS hora, COUNT(*) AS total
+                FROM reservas
+                WHERE fecha = :fecha AND estado = 'entregado' AND `{$colHora}` IS NOT NULL
+                GROUP BY HOUR(`{$colHora}`)
+                ORDER BY hora ASC
+            ";
+            $stmtHora = $pdo->prepare($sqlHora);
+            $stmtHora->execute([':fecha' => $fecha_hoy]);
+            foreach ($stmtHora->fetchAll(PDO::FETCH_ASSOC) as $filaHora) {
+                $h = (int) ($filaHora['hora'] ?? -1);
+                if ($h >= 0 && $h <= 23) {
+                    $entregas_por_hora[$h] = (int) ($filaHora['total'] ?? 0);
+                }
+            }
+        }
+
+        // Modalidad de pago: usar_saldo si existe; fallback por estado confirmado.
+        $tieneUsarSaldo = false;
+        $stmtColSaldo = $pdo->prepare("
+            SELECT COUNT(*)
+            FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reservas' AND COLUMN_NAME = 'usar_saldo'
+        ");
+        $stmtColSaldo->execute();
+        $tieneUsarSaldo = ((int) $stmtColSaldo->fetchColumn() > 0);
+
+        if ($tieneUsarSaldo) {
+            $stmtMod = $pdo->prepare("
+                SELECT
+                    SUM(CASE WHEN usar_saldo = 1 THEN 1 ELSE 0 END) AS saldo,
+                    SUM(CASE WHEN usar_saldo = 0 OR usar_saldo IS NULL THEN 1 ELSE 0 END) AS otros
+                FROM reservas
+                WHERE fecha = :fecha AND estado IN ('pagado', 'entregado')
+            ");
+        } else {
+            $stmtMod = $pdo->prepare("
+                SELECT 0 AS saldo, COUNT(*) AS otros
+                FROM reservas
+                WHERE fecha = :fecha AND estado IN ('pagado', 'entregado')
+            ");
+        }
+        $stmtMod->execute([':fecha' => $fecha_hoy]);
+        $mod = $stmtMod->fetch(PDO::FETCH_ASSOC) ?: [];
+        $modalidad_pago['saldo'] = (int) ($mod['saldo'] ?? 0);
+        $modalidad_pago['otros'] = (int) ($mod['otros'] ?? 0);
+
+        $stmtRec = $pdo->prepare("
+            SELECT COUNT(*)
+            FROM reservas
+            WHERE fecha = :fecha AND estado IN ('pagado', 'entregado')
+        ");
+        $stmtRec->execute([':fecha' => $fecha_hoy]);
+        $total_recaudado = ((int) $stmtRec->fetchColumn()) * $precio_almuerzo;
+    } catch (Throwable $e) {
+        error_log('[ADMIN ANALITICA ERROR] ' . $e->getMessage());
+    }
+}
+
 // Recargas pendientes: consulta independiente para que un fallo de la tabla
 // no tumbe las fichas ni la auditoría del panel.
 $recargas_pendientes = [];
@@ -841,6 +922,106 @@ $total_recargas_pendientes = count($recargas_pendientes);
                     </p>
                 <?php endif; ?>
             </form>
+
+            <?php if ($es_admin): ?>
+            <!-- Dashboard de Analítica (solo admin) -->
+            <section class="history-section" aria-labelledby="analytics-title">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12); gap: 12px; flex-wrap: wrap;">
+                    <div>
+                        <h3 id="analytics-title" style="margin: 0;">Analítica de Hoy</h3>
+                        <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
+                            <?= htmlspecialchars($fecha_hoy, ENT_QUOTES, 'UTF-8') ?>
+                        </span>
+                    </div>
+                    <a href="api/v1/exportar_reporte.php" class="btn-outline-primary" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+                        Exportar Reporte CSV
+                    </a>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-16); margin-bottom: var(--space-16);">
+                    <div class="stat-card" style="background: var(--surface, #fff); border: 1px solid var(--border, #E2E8F0); border-radius: 12px; padding: 16px;">
+                        <p style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; margin: 0 0 8px;">Total recaudado confirmado</p>
+                        <p style="font-size: 1.75rem; font-weight: 800; color: var(--sena-green-dark, #2d6a2f); margin: 0; font-variant-numeric: tabular-nums;">
+                            $<?= number_format((int) $total_recaudado, 0, ',', '.') ?>
+                        </p>
+                        <p style="font-size: 0.75rem; color: var(--text-secondary); margin: 8px 0 0;">
+                            Estados pagado/entregado × $<?= number_format((int) $precio_almuerzo, 0, ',', '.') ?>
+                        </p>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-16);">
+                    <div style="background: var(--surface, #fff); border: 1px solid var(--border, #E2E8F0); border-radius: 12px; padding: 16px;">
+                        <h4 style="margin: 0 0 12px; font-size: 0.875rem; color: var(--text-primary);">Entregas por hora</h4>
+                        <div style="position: relative; height: 220px;">
+                            <canvas id="chart-entregas-hora" aria-label="Gráfico de entregas por hora" role="img"></canvas>
+                        </div>
+                    </div>
+                    <div style="background: var(--surface, #fff); border: 1px solid var(--border, #E2E8F0); border-radius: 12px; padding: 16px;">
+                        <h4 style="margin: 0 0 12px; font-size: 0.875rem; color: var(--text-primary);">Modalidad de pago</h4>
+                        <div style="position: relative; height: 220px;">
+                            <canvas id="chart-modalidad-pago" aria-label="Gráfico de modalidad de pago" role="img"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <script src="assets/js/chart.umd.min.js"></script>
+            <script>
+            (function () {
+                'use strict';
+                if (typeof Chart === 'undefined') { return; }
+                var entregasPorHora = <?= json_encode(array_values($entregas_por_hora), JSON_UNESCAPED_UNICODE) ?>;
+                var modalidadPago = <?= json_encode($modalidad_pago, JSON_UNESCAPED_UNICODE) ?>;
+                var labelsHora = [];
+                for (var i = 0; i < 24; i++) { labelsHora.push(String(i).padStart(2, '0') + ':00'); }
+
+                var ctxHora = document.getElementById('chart-entregas-hora');
+                if (ctxHora) {
+                    new Chart(ctxHora, {
+                        type: 'bar',
+                        data: {
+                            labels: labelsHora,
+                            datasets: [{
+                                label: 'Entregas',
+                                data: entregasPorHora,
+                                backgroundColor: 'rgba(57, 169, 0, 0.65)',
+                                borderColor: 'rgba(57, 169, 0, 1)',
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: { beginAtZero: true, ticks: { precision: 0 } }
+                            }
+                        }
+                    });
+                }
+
+                var ctxModalidad = document.getElementById('chart-modalidad-pago');
+                if (ctxModalidad) {
+                    new Chart(ctxModalidad, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Saldo', 'Otros'],
+                            datasets: [{
+                                data: [Number(modalidadPago.saldo || 0), Number(modalidadPago.otros || 0)],
+                                backgroundColor: ['rgba(57, 169, 0, 0.75)', 'rgba(148, 163, 184, 0.75)'],
+                                borderColor: ['#39A900', '#94A3B8'],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false
+                        }
+                    });
+                }
+            })();
+            </script>
+            <?php endif; ?>
 
             <!-- Historial de Fichas Validadas Hoy -->
             <section class="history-section">
