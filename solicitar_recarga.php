@@ -162,7 +162,7 @@ $comprobante_ruta = null;
 $comprobante_absoluto = null;
 
 try {
-    [$comprobante_ruta, $comprobante_absoluto, $comprobante_hash] = guardar_comprobante_recarga();
+    [$comprobante_ruta, $comprobante_absoluto, $comprobante_hash] = guardar_comprobante_recarga($pdo);
 
     $recarga_id = BilleteraModel::solicitarRecarga(
         $pdo,
