@@ -76,3 +76,34 @@ CREATE TABLE IF NOT EXISTS `recargas_saldo` (
         ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
+-- ----------------------------------------------------------------------------
+-- 4. TABLA: cupos_dia
+-- ----------------------------------------------------------------------------
+-- Tabla de control de cupos diarios. Un registro por fecha con el cupo máximo
+-- disponible y el último consecutivo asignado. Si no existe fila para la fecha
+-- actual, el cupo por defecto se toma de CUPO_DIARIO_DEFAULT (100 por defecto).
+CREATE TABLE IF NOT EXISTS `cupos_dia` (
+    `fecha` DATE PRIMARY KEY,
+    `ultimo_consecutivo` INT NOT NULL DEFAULT 0,
+    `cupo_maximo` INT NOT NULL DEFAULT 100
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ----------------------------------------------------------------------------
+-- 5. TABLA: auditoria
+-- ----------------------------------------------------------------------------
+-- Tabla de auditoría de acciones sensibles.
+-- Registro de trazabilidad: inicio de sesión, registro, reservas, pagos,
+-- entregas confirmadas y cierres de sesión.
+CREATE TABLE IF NOT EXISTS `auditoria` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `id_usuario` INT NOT NULL,
+    `accion` VARCHAR(50) NOT NULL,
+    `detalle` VARCHAR(255) DEFAULT NULL,
+    `ip` VARCHAR(45) DEFAULT NULL,
+    `fecha` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX `idx_fecha` (`fecha`),
+    INDEX `idx_id_usuario_accion` (`id_usuario`, `accion`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+

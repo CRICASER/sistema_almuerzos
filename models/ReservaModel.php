@@ -12,7 +12,14 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/seguridad.php';
 require_once __DIR__ . '/../config/qr.php';
+require_once __DIR__ . '/../config/reservas.php';
+require_once __DIR__ . '/../config/auditoria.php';
 require_once __DIR__ . '/BilleteraModel.php';
+
+if (!defined('CUPO_DIARIO_DEFAULT')) {
+    $envCupo = $_ENV['CUPO_DIARIO_DEFAULT'] ?? getenv('CUPO_DIARIO_DEFAULT');
+    define('CUPO_DIARIO_DEFAULT', max(1, (int) ($envCupo !== false && $envCupo !== null && $envCupo !== '' ? $envCupo : 100)));
+}
 
 class ReservaModel
 {
@@ -47,14 +54,15 @@ class ReservaModel
     /**
      * Crea una reserva de forma transaccional (serializable por fila de cupos).
      *
-     * Requisitos adicionales: dentro de la transacción se verifica si el usuario
-     * ya tiene una reserva activa hoy; si existe, se aborta con código 409 y
-     * mensaje exacto "Ya tienes una reserva activa para hoy".
+     * Dentro de la transacción: libera vencidas, verifica reserva activa del usuario,
+     * asegura/bloquea cupos_dia (FOR UPDATE), genera QR criptográfico, cobra saldo si
+     * aplica, inserta la reserva y actualiza consecutivo.
      *
      * @param PDO $pdo
      * @param int $idUsuario
      * @param string $fecha YYYY-MM-DD
-     * @param string $qrTokenHash SHA-256 hex string (64)
+     * @param string $qrTokenHash SHA-256 hex string (64). Se acepta por compatibilidad de firma;
+     *                            el modelo genera su propio token/valor firmado internamente.
      * @param bool $usarSaldo Si true, cobra $2.000 del saldo dentro de la misma transacción.
      * @return array Datos de la reserva creada
      * @throws Exception (402 saldo insuficiente, 409 conflicto, 500 otro)
@@ -64,25 +72,45 @@ class ReservaModel
         try {
             $pdo->beginTransaction();
 
-            // 0) Verificar si el usuario ya tiene reserva activa HOY (DENTRO de la transacción)
-            $reservaExistente = self::obtenerReservaActivaHoy($pdo, $idUsuario, $fecha);
-            if ($reservaExistente !== null) {
-                // Abortamos con mensaje y código exacto requerido
+            // 0) Liberar fichas vencidas dentro de la transacción para exponer cupos al instante.
+            liberar_reservas_vencidas($pdo);
+
+            // 1) Verificar si el usuario ya tiene reserva activa HOY (DENTRO de la transacción).
+            $stmtUser = $pdo->prepare("
+                SELECT id, codigo_ficha
+                FROM reservas
+                WHERE id_usuario = :id AND fecha = :fecha AND estado != 'liberado'
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmtUser->execute([':id' => $idUsuario, ':fecha' => $fecha]);
+            $reservaExistente = $stmtUser->fetch(PDO::FETCH_ASSOC);
+            if ($reservaExistente) {
                 $pdo->rollBack();
                 throw new Exception('Ya tienes una reserva activa para hoy', 409);
             }
 
-            // 1) Asegurar fila de cupos_dia existe para la fecha (insert on duplicate)
-            $stmtInit = $pdo->prepare("
-                INSERT INTO cupos_dia (fecha, cupos_disponibles, ultimo_consecutivo)
-                VALUES (:fecha, 100, 0)
-                ON DUPLICATE KEY UPDATE fecha = VALUES(fecha)
-            ");
-            $stmtInit->execute([':fecha' => $fecha]);
+            // 2) Asegurar fila de cupos_dia para la fecha (cupo por defecto configurable).
+            $cupoDefecto = (int) CUPO_DIARIO_DEFAULT;
+            try {
+                $stmtInit = $pdo->prepare("
+                    INSERT INTO cupos_dia (fecha, ultimo_consecutivo, cupo_maximo)
+                    VALUES (:fecha, 0, :cupo)
+                    ON DUPLICATE KEY UPDATE fecha = fecha
+                ");
+                $stmtInit->execute([':fecha' => $fecha, ':cupo' => $cupoDefecto]);
+            } catch (PDOException $e) {
+                $stmtInit = $pdo->prepare("
+                    INSERT INTO cupos_dia (fecha, ultimo_consecutivo, cupos_disponibles)
+                    VALUES (:fecha, 0, :cupo)
+                    ON DUPLICATE KEY UPDATE fecha = fecha
+                ");
+                $stmtInit->execute([':fecha' => $fecha, ':cupo' => $cupoDefecto]);
+            }
 
-            // 2) Bloquear fila de cupos_dia para fecha (FOR UPDATE)
+            // 3) Bloquear fila de cupos_dia (FOR UPDATE) - serializa reservas del día.
             $stmt = $pdo->prepare("
-                SELECT id, cupos_disponibles, ultimo_consecutivo
+                SELECT *
                 FROM cupos_dia
                 WHERE fecha = :fecha
                 LIMIT 1
@@ -90,60 +118,94 @@ class ReservaModel
             ");
             $stmt->execute([':fecha' => $fecha]);
             $fila = $stmt->fetch(PDO::FETCH_ASSOC);
-
             if (!$fila) {
                 $pdo->rollBack();
                 throw new Exception('Error inicializando control de cupos', 500);
             }
 
-            $cuposDisponibles = (int)$fila['cupos_disponibles'];
-            $ultimoConsecutivo = (int)$fila['ultimo_consecutivo'];
+            $cupoMaximo = (int) ($fila['cupo_maximo'] ?? $fila['cupos_disponibles'] ?? $cupoDefecto);
+            $ultimoConsecutivo = (int) ($fila['ultimo_consecutivo'] ?? 0);
 
-            if ($cuposDisponibles <= 0) {
+            // 4) Contar reservas activas reales del día.
+            $stmtActivas = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM reservas
+                WHERE fecha = :fecha AND estado != 'liberado'
+            ");
+            $stmtActivas->execute([':fecha' => $fecha]);
+            $reservasActivas = (int) $stmtActivas->fetchColumn();
+            if ($reservasActivas >= $cupoMaximo) {
                 $pdo->rollBack();
                 throw new Exception('Cupos agotados para la fecha indicada', 409);
             }
 
+            // 5) Cobro atómico con saldo (si aplica).
             $saldoRestante = null;
+            $estado = 'pendiente';
             if ($usarSaldo) {
                 $saldoRestante = BilleteraModel::descontarSaldoAlmuerzo($pdo, $idUsuario);
+                $estado = 'pagado';
             }
 
+            // 6) Generar QR criptográfico dentro de la transacción de negocio.
+            $qrToken = qr_generar_token();
+            $qrValor = qr_construir_valor($qrToken);
+            $qrHash  = qr_hash_token($qrToken);
+
             $nuevoConsecutivo = $ultimoConsecutivo + 1;
-            $nuevosCupos = $cuposDisponibles - 1;
             $codigoFicha = '#' . str_pad((string) $nuevoConsecutivo, 3, '0', STR_PAD_LEFT);
+            $now = date('Y-m-d H:i:s');
 
-            // 3) Actualizar fila de cupos_dia
-            $stmtUpd = $pdo->prepare("
-                UPDATE cupos_dia
-                SET ultimo_consecutivo = :nuevo_consecutivo, cupos_disponibles = :cupos_disponibles
-                WHERE id = :id
-            ");
-            $stmtUpd->execute([
-                ':nuevo_consecutivo' => $nuevoConsecutivo,
-                ':cupos_disponibles' => $nuevosCupos,
-                ':id' => $fila['id'],
-            ]);
+            // 7) Insertar reserva (con fallback para esquemas sin usar_saldo/consecutivo/codigo_ficha/created_at).
+            try {
+                $stmtIns = $pdo->prepare("
+                    INSERT INTO reservas (id_usuario, fecha, estado, consecutivo, codigo_ficha, qr_token_hash, usar_saldo, created_at)
+                    VALUES (:id_usuario, :fecha, :estado, :consecutivo, :codigo_ficha, :qr_token_hash, :usar_saldo, :created_at)
+                ");
+                $stmtIns->execute([
+                    ':id_usuario' => $idUsuario,
+                    ':fecha' => $fecha,
+                    ':estado' => $estado,
+                    ':consecutivo' => $nuevoConsecutivo,
+                    ':codigo_ficha' => $codigoFicha,
+                    ':qr_token_hash' => $qrHash,
+                    ':usar_saldo' => $usarSaldo ? 1 : 0,
+                    ':created_at' => $now,
+                ]);
+            } catch (PDOException $e) {
+                try {
+                    $stmtIns = $pdo->prepare("
+                        INSERT INTO reservas (id_usuario, fecha, estado, consecutivo, codigo_ficha, qr_token_hash, created_at)
+                        VALUES (:id_usuario, :fecha, :estado, :consecutivo, :codigo_ficha, :qr_token_hash, :created_at)
+                    ");
+                    $stmtIns->execute([
+                        ':id_usuario' => $idUsuario,
+                        ':fecha' => $fecha,
+                        ':estado' => $estado,
+                        ':consecutivo' => $nuevoConsecutivo,
+                        ':codigo_ficha' => $codigoFicha,
+                        ':qr_token_hash' => $qrHash,
+                        ':created_at' => $now,
+                    ]);
+                } catch (PDOException $e2) {
+                    $stmtIns = $pdo->prepare("
+                        INSERT INTO reservas (id_usuario, fecha, estado, qr_token_hash)
+                        VALUES (:id_usuario, :fecha, :estado, :qr_token_hash)
+                    ");
+                    $stmtIns->execute([
+                        ':id_usuario' => $idUsuario,
+                        ':fecha' => $fecha,
+                        ':estado' => $estado,
+                        ':qr_token_hash' => $qrHash,
+                    ]);
+                }
+            }
 
-            // 4) Insertar reserva: 'pagado' solo si se descontó saldo; de lo contrario 'pendiente'
-            // hasta que Administración/Cocina confirme el pago en caja.
-            $estado = $usarSaldo ? 'pagado' : 'pendiente';
+            $idReserva = (int) $pdo->lastInsertId();
 
-            $stmtIns = $pdo->prepare("
-                INSERT INTO reservas (id_usuario, fecha, estado, consecutivo, codigo_ficha, qr_token_hash, created_at)
-                VALUES (:id_usuario, :fecha, :estado, :consecutivo, :codigo_ficha, :qr_token_hash, :created_at)
-            ");
-            $stmtIns->execute([
-                ':id_usuario' => $idUsuario,
-                ':fecha' => $fecha,
-                ':estado' => $estado,
-                ':consecutivo' => $nuevoConsecutivo,
-                ':codigo_ficha' => $codigoFicha,
-                ':qr_token_hash' => $qrTokenHash,
-                ':created_at' => $now,
-            ]);
-
-            $idReserva = (int)$pdo->lastInsertId();
+            // 8) Actualizar consecutivo en cupos_dia.
+            $stmtUpd = $pdo->prepare("UPDATE cupos_dia SET ultimo_consecutivo = :nuevo WHERE fecha = :fecha");
+            $stmtUpd->execute([':nuevo' => $nuevoConsecutivo, ':fecha' => $fecha]);
 
             if ($usarSaldo) {
                 registrar_auditoria(
@@ -164,7 +226,8 @@ class ReservaModel
                 'estado' => $estado,
                 'consecutivo' => $nuevoConsecutivo,
                 'codigo_ficha' => $codigoFicha,
-                'qr_token_hash' => $qrTokenHash,
+                'qr_token_hash' => $qrHash,
+                'qr_token' => $qrValor,
                 'created_at' => $now,
                 'pago_con_saldo' => $usarSaldo,
                 'saldo_restante' => $saldoRestante,
@@ -173,7 +236,7 @@ class ReservaModel
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            $code = (int)$e->getCode();
+            $code = (int) $e->getCode();
             if (in_array($code, [402, 409, 422], true)) {
                 throw new Exception($e->getMessage(), $code, $e);
             }

@@ -23,11 +23,12 @@ if (!isset($_SESSION['id_usuario']) || !isset($_SESSION['id_reserva'])) {
 $id_usuario = (int) $_SESSION['id_usuario'];
 $id_reserva = (int) $_SESSION['id_reserva'];
 
-// Si es aprendiz, no puede auto-confirmar el pago: debe confirmarlo en caja.
-if (($_SESSION['rol'] ?? '') === 'aprendiz') {
+// Allowlist explícita: solo administrador y cocina pueden procesar pagos automáticos.
+$rol = $_SESSION['rol'] ?? '';
+if (!in_array($rol, ['administrador', 'cocina'], true)) {
     $_SESSION['flash_message'] = [
-        'tipo'  => 'info',
-        'texto' => 'Tu reserva quedó registrada. Debes pagar y confirmar tu almuerzo en caja con Administración o Cocina.'
+        'tipo'  => 'error',
+        'texto' => 'No tiene permisos para acceder a esta sección.'
     ];
     header('Location: index.php');
     exit;

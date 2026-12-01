@@ -5,6 +5,13 @@
 // Copia este archivo a 'config/config.local.php' y ajusta tus credenciales locales.
 // ============================================================================
 
+// Fuente única de verdad para el cupo diario por defecto.
+// Puede sobreescribirse con la variable de entorno CUPO_DIARIO_DEFAULT.
+if (!defined('CUPO_DIARIO_DEFAULT')) {
+    $envCupo = $_ENV['CUPO_DIARIO_DEFAULT'] ?? getenv('CUPO_DIARIO_DEFAULT');
+    define('CUPO_DIARIO_DEFAULT', max(1, (int) ($envCupo !== false && $envCupo !== null && $envCupo !== '' ? $envCupo : 100)));
+}
+
 return [
     'db' => [
         'host'     => '127.0.0.1',
@@ -17,7 +24,7 @@ return [
     'app' => [
         'timezone'               => 'America/Bogota',
         'tiempo_expiracion_min'  => 30,
-        'cupo_maximo_diario'     => 50,
+        'cupo_maximo_diario'     => CUPO_DIARIO_DEFAULT,
         'pago_nequi_simulado'    => true,
         'entorno'                => 'local', // 'local' o 'produccion'
         // Código institucional requerido para el autorregistro de aprendices.

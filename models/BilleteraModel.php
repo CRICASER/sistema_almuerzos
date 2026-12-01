@@ -109,7 +109,7 @@ final class BilleteraModel
         }
         $comprobante_hash = strtolower(trim($comprobante_hash));
         if (preg_match('/^[a-f0-9]{64}$/', $comprobante_hash) !== 1) {
-            throw new InvalidArgumentException('El hash del comprobante no es válido.');
+            throw new RuntimeException('El hash del comprobante no es válido.', 400);
         }
         return $comprobante_hash;
     }

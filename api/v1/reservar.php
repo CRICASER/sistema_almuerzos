@@ -57,17 +57,16 @@ try {
         exit;
     }
 
-    // Generar token y firma
-    $token = qr_generar_token(); // token hex 64
-    $qrValorFirmado = qr_construir_valor($token); // token.firma
-    $qrHash = qr_hash_token($token); // sha256(token)
+    // El modelo genera el QR criptográfico internamente dentro de la transacción.
+    // Pasamos cadena vacía por compatibilidad de firma; el modelo provee el token.
+    $qrTokenHash = '';
 
     $fechaHoy = date('Y-m-d');
     $usarSaldoRaw = $json['usar_saldo'] ?? ($_POST['usar_saldo'] ?? false);
     $usarSaldo = ($usarSaldoRaw === true || $usarSaldoRaw === 1 || $usarSaldoRaw === '1');
 
     try {
-        $reserva = ReservaModel::crearReservaTransaccional($pdo, $idUsuario, $fechaHoy, $qrHash, $usarSaldo);
+        $reserva = ReservaModel::crearReservaTransaccional($pdo, $idUsuario, $fechaHoy, $qrTokenHash, $usarSaldo);
     } catch (Exception $e) {
         $codeEx = (int)$e->getCode();
         $msg = $e->getMessage();
@@ -92,18 +91,21 @@ try {
         exit;
     }
 
-    // Generar PNG Base64 (data URI). Si falla, devolveremos el token firmado en texto
-    try {
-        $qrDataUri = qr_data_uri($qrValorFirmado, 6, 4);
-    } catch (Throwable $e) {
-        $qrDataUri = 'data:application/octet-stream;base64,' . base64_encode($qrValorFirmado);
+    // Usar el token QR generado por el modelo dentro de la transacción.
+    $qrDataUri = '';
+    if (isset($reserva['qr_token']) && $reserva['qr_token'] !== '') {
+        try {
+            $qrDataUri = qr_data_uri($reserva['qr_token'], 6, 4);
+        } catch (Throwable $e) {
+            $qrDataUri = 'data:application/octet-stream;base64,' . base64_encode($reserva['qr_token']);
+        }
     }
 
     // Actualizar sesión
     $_SESSION['tiene_ficha'] = true;
     $_SESSION['id_reserva'] = (int)$reserva['id'];
     $_SESSION['codigo_ficha'] = '#' . str_pad((string)$reserva['consecutivo'], 3, '0', STR_PAD_LEFT);
-    $_SESSION['qr_token'] = $qrValorFirmado;
+    $_SESSION['qr_token'] = $reserva['qr_token'] ?? '';
     $_SESSION['qr_reserva_id'] = (int)$reserva['id'];
 
     // Responder
@@ -116,7 +118,7 @@ try {
             'fecha' => $reserva['fecha'],
             'estado' => $reserva['estado'],
             'qrBase64' => $qrDataUri,
-            'qr_token' => $qrValorFirmado,
+            'qr_token' => $reserva['qr_token'] ?? '',
             'pagoConSaldo' => (bool) ($reserva['pago_con_saldo'] ?? false),
             'saldoRestante' => $reserva['saldo_restante'] ?? null,
         ]
@@ -127,5 +129,5 @@ try {
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => 'Error interno del servidor', 'code' => 'SERVER_ERROR'], JSON_UNESCAPED_UNICODE);
     exit;
-}
+
 

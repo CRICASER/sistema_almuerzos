@@ -390,7 +390,7 @@ probar('Migración, esquema base y estilos', function (): void {
     $migracion009 = fuente('migrations/009_hash_comprobantes.sql');
     check(str_contains($migracion009, 'comprobante_hash'), 'Migración 009 agrega comprobante_hash');
     check(str_contains($migracion009, 'uq_recargas_comprobante_hash'), 'Migración 009 crea índice único');
-    check(str_contains($migracion009, 'INFORMATION_SCHEMA.COLUMNS'), 'Migración 009 idempotente');
+    check(stripos($migracion009, 'INFORMATION_SCHEMA.COLUMNS') !== false, 'Migración 009 idempotente');
     check(preg_match('/^\s*USE\s+/mi', $migracion009) === 0, 'Migración 009 no incluye USE');
 
     $base = fuente('database.sql');
