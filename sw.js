@@ -1,12 +1,12 @@
-const CACHE_NAME = 'sena-almuerzos-static-v1';
+const CACHE_NAME = 'sena-almuerzos-static-v2';
 
 // Assets estáticos para cachear durante la instalación
 const STATIC_ASSETS = [
     './offline.html',
     './manifest.json',
     './assets/css/estilos.css',
-    './assets/img/icon-192.png',
-    './assets/img/icon-512.png'
+    './assets/img/icon-192.png?v=2',
+    './assets/img/icon-512.png?v=2'
 ];
 
 // URLs y patrones que deben usar NetworkOnly estricto
