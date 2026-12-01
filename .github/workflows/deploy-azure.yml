@@ -28,12 +28,14 @@ jobs:
           username: ${{ secrets.AZURE_USER }}
           key: ${{ secrets.AZURE_SSH_KEY }}
           request_pty: true
+          command_timeout: 30s
           script: |
+            export GIT_TERMINAL_PROMPT=0
             set -e
             cd /var/www/sistema_almuerzos
-            sudo git pull origin main
-            sudo chown -R www-data:www-data /var/www/sistema_almuerzos
-            sudo chmod 750 /var/www/sistema_almuerzos/uploads/comprobantes
-            sudo -u www-data php tests/test_billetera.php
-            sudo systemctl reload apache2
+            sudo -n git pull origin main
+            sudo -n chown -R www-data:www-data /var/www/sistema_almuerzos
+            sudo -n chmod 750 /var/www/sistema_almuerzos/uploads/comprobantes
+            sudo -n -u www-data php tests/test_billetera.php
+            sudo -n systemctl reload apache2
             echo "DESPLIEGUE AUTOMATICO EXITOSO"
