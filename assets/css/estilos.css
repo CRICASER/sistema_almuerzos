@@ -1444,21 +1444,85 @@ p {
 
 /* Adaptación para Registro en Tablets y Celulares (<= 768px) */
 @media (max-width: 768px) {
+    /* Prevención de desbordamiento horizontal y caja consistente */
+    body.register-body,
+    .register-body,
+    .container-registro,
+    .register-main,
+    .form-grid,
+    .form-grid .input-group,
+    .form-grid form {
+        box-sizing: border-box;
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
     .desktop-header {
         padding: var(--space-16);
+        max-width: 100%;
+        box-sizing: border-box;
     }
 
     .register-main {
         padding: var(--space-24) var(--space-16);
+        width: 100%;
+        max-width: 100%;
     }
 
+    /* Cuadrícula de 1 columna en móvil */
     .form-grid {
-        grid-template-columns: 1fr;
-        gap: var(--space-16);
+        display: grid;
+        grid-template-columns: 1fr !important;
+        gap: 1rem;
+        width: 100%;
+        max-width: 100%;
     }
 
-    .form-grid button {
-        grid-column: span 1;
+    .form-grid .input-group,
+    .form-grid .input-group input,
+    .form-grid .input-group select,
+    .form-grid .input-group textarea {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .form-grid button,
+    .form-grid .btn-full,
+    .form-grid .btn-primary {
+        grid-column: span 1 !important;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    /* Ergonomía táctil y prevención de zoom iOS (font-size >= 16px) */
+    .register-body input,
+    .register-body select,
+    .register-body button,
+    .register-body textarea {
+        font-size: 16px;
+        min-height: 44px;
+    }
+
+    /* Jornada de formación: distribución equitativa al 100% del ancho */
+    .register-body .segmented-control {
+        display: flex;
+        gap: 0.5rem;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .register-body .segmented-control .segment-option {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .register-body .segmented-control .segment-option span {
+        width: 100%;
+        min-height: 44px;
+        font-size: 16px;
+        box-sizing: border-box;
     }
 
     .desktop-footer {
@@ -1466,6 +1530,9 @@ p {
         flex-direction: column;
         gap: var(--space-8);
         text-align: center;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow-x: hidden;
     }
 }
 .alert-box-success {

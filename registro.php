@@ -159,7 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </header>
 
     <!-- Contenido Principal -->
-    <main class="register-main">
+    <main class="register-main container-registro">
         
         <div class="register-header">
             <p class="register-eyebrow">CREACIÓN DE CUENTA</p>
