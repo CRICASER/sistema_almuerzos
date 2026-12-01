@@ -12,6 +12,12 @@ if (!isset($_SESSION['id_usuario']) || !isset($_SESSION['rol'])) {
     exit;
 }
 
+// Redirección para rol cocina: siempre ir al panel de administración
+if (($_SESSION['rol'] ?? '') === 'cocina') {
+    header('Location: admin_panel.php');
+    exit;
+}
+
 // Evita que "Atrás" muestre la vista después de cerrar sesión.
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');

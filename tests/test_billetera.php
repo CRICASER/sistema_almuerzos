@@ -508,7 +508,7 @@ probar('Deduplicación de comprobante por hash en BD de prueba', function (): vo
     $adminId = 2;
 
     $hashNuevo = hash('sha256', 'comprobante-nuevo');
-    $id1 = BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF1', 'comprobantes/a.webp', $hashNuevo);
+    $id1 = BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF1', 'comprobantes/' . str_repeat('a', 32) . '.webp', $hashNuevo);
     check($id1 > 0, 'Primera solicitud con hash nuevo aceptada');
 
     $stmt = $pdo->prepare('SELECT comprobante_hash FROM recargas_saldo WHERE id = :id');
@@ -517,7 +517,7 @@ probar('Deduplicación de comprobante por hash en BD de prueba', function (): vo
 
     // Duplicado con solicitud pendiente debe rechazarse
     esperarCodigo(
-        fn () => BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF2', 'comprobantes/b.webp', $hashNuevo),
+        fn () => BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF2', 'comprobantes/' . str_repeat('b', 32) . '.webp', $hashNuevo),
         409,
         'Hash duplicado pendiente rechazado'
     );
@@ -526,14 +526,14 @@ probar('Deduplicación de comprobante por hash en BD de prueba', function (): vo
     $pdo->prepare("UPDATE recargas_saldo SET estado='aprobada', aprobado_por=:admin, procesado_en=NOW() WHERE id=:id")
         ->execute([':admin' => $adminId, ':id' => $id1]);
     esperarCodigo(
-        fn () => BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF3', 'comprobantes/c.webp', $hashNuevo),
+        fn () => BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF3', 'comprobantes/' . str_repeat('c', 32) . '.webp', $hashNuevo),
         409,
         'Hash duplicado aprobado rechazado'
     );
 
     // Hash diferente debe aceptarse
     $hashOtro = hash('sha256', 'comprobante-otro');
-    $id2 = BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF4', 'comprobantes/d.webp', $hashOtro);
+    $id2 = BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF4', 'comprobantes/' . str_repeat('d', 32) . '.webp', $hashOtro);
     check($id2 > 0, 'Solicitud con hash diferente aceptada');
 });
 

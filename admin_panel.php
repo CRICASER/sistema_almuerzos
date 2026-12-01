@@ -790,116 +790,51 @@ $total_recargas_pendientes = count($recargas_pendientes);
                 </div>
             <?php endif; ?>
 
-            <!-- Formulario de Validación de Ficha -->
-            <form action="admin_panel.php" method="POST" class="scan-form">
-                <?= csrf_field() ?>
-
-                <!-- Campo principal: QR firmado -->
-                <label for="qr_valor" class="scan-label">
-                    Escanear QR de la ficha
-                </label>
-                <div class="scan-row">
-                    <input
-                        type="text"
-                        id="qr_valor"
-                        name="qr_valor"
-                        class="input-qr"
-                        placeholder="Escanea o pega el código QR firmado"
-                        autofocus
-                        autocomplete="off"
-                        autocapitalize="off"
-                        spellcheck="false"
-                    >
-                    <button type="submit" name="accion" value="validar_qr" class="btn-primary btn-scan">
-                        Validar QR
-                    </button>
-                </div>
-
-                <div class="scan-divider"><span>o validación manual de contingencia</span></div>
-
-                <!-- Campo secundario: código de ficha -->
-                <label for="codigo_contingencia" class="scan-label scan-label--secondary">
-                    Código de ficha (sin QR)
-                </label>
-                <div class="scan-row">
-                    <input
-                        type="text"
-                        id="codigo_contingencia"
-                        name="codigo_contingencia"
-                        class="input-ficha"
-                        placeholder="Ej: #001 o 1"
-                        autocomplete="off"
-                        inputmode="numeric"
-                    >
-                    <button type="submit" name="accion" value="validar_codigo" class="btn-outline-primary btn-scan">
-                        Validar Código
-                    </button>
-                </div>
-            </form>
-
-            <!-- Tarjeta de Confirmación Verde (Condicional si la ficha está pagada) -->
-            <?php if ($aprendiz_validado): ?>
-                <div class="alert-box-success" style="border: 2px solid var(--sena-green-btn); background-color: #f0fdf4; padding: var(--space-24); border-radius: var(--radius-sm); margin-bottom: var(--space-32);">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: var(--space-16); border-bottom: 1px solid #bbf7d0; padding-bottom: var(--space-12);">
+            <!-- Estación de Validación QR para Cocina -->
+            <section id="qr-station" class="qr-station-section" aria-labelledby="qr-station-title">
+                <div class="qr-station-card">
+                    <div class="qr-station-header">
                         <div>
-                            <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--sena-green-dark); letter-spacing: 0.05em;">
-                                ESTADO: PAGO VERIFICADO
-                            </span>
-                            <h2 style="font-size: 2.25rem; color: var(--sena-green-dark); margin-top: var(--space-4); line-height: 1.1;">
-                                <?= htmlspecialchars($aprendiz_validado['codigo_ficha'], ENT_QUOTES, 'UTF-8') ?>
-                            </h2>
+                            <p class="qr-station-kicker">COCINA · TURNO ACTUAL</p>
+                            <h2 id="qr-station-title" class="qr-station-title">Estación de Validación QR</h2>
+                            <p class="qr-station-subtitle">Escanea el código QR del aprendiz para validar y registrar la entrega en tiempo real.</p>
                         </div>
-                        <span style="background-color: var(--sena-green-btn); color: #fff; padding: var(--space-4) var(--space-12); border-radius: var(--radius-xs); font-size: 0.75rem; font-weight: 700;">
-                            LISTO PARA ENTREGA
-                        </span>
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-12); margin-bottom: var(--space-20);">
-                        <div>
-                            <p style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase;">Aprendiz</p>
-                            <p style="font-size: 1rem; font-weight: 700; color: var(--text-primary);">
-                                <?= htmlspecialchars($aprendiz_validado['nombre_completo'], ENT_QUOTES, 'UTF-8') ?>
-                            </p>
-                        </div>
-                        <div>
-                            <p style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase;">Documento</p>
-                            <p style="font-size: 1rem; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums;">
-                                <?= htmlspecialchars($aprendiz_validado['documento'], ENT_QUOTES, 'UTF-8') ?>
-                            </p>
-                        </div>
-                        <div>
-                            <p style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase;">Ficha / Programa</p>
-                            <p style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);">
-                                <?= htmlspecialchars($aprendiz_validado['ficha'], ENT_QUOTES, 'UTF-8') ?> — <?= htmlspecialchars($aprendiz_validado['programa'], ENT_QUOTES, 'UTF-8') ?>
-                            </p>
-                        </div>
-                        <div>
-                            <p style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase;">Jornada</p>
-                            <p style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary); text-transform: capitalize;">
-                                <?= htmlspecialchars($aprendiz_validado['jornada'], ENT_QUOTES, 'UTF-8') ?>
-                            </p>
+                        <div class="qr-station-controls">
+                            <button type="button" id="btn-activar-camara" class="btn-primary qr-btn">Activar Cámara</button>
+                            <button type="button" id="btn-detener-camara" class="btn-outline-primary qr-btn" style="display:none;">Detener Cámara</button>
                         </div>
                     </div>
 
-                    <!-- Formulario para Confirmar Entrega (revalida y bloquea de nuevo) -->
-                    <form action="admin_panel.php" method="POST">
-                        <?= csrf_field() ?>
-                        <?php if ($origen_validacion === 'qr'): ?>
-                            <input type="hidden" name="qr_valor" value="<?= htmlspecialchars($_POST['qr_valor'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                            <button type="submit" name="accion" value="canjear_qr" class="btn-primary btn-canjear">
-                                ✓ Confirmar Entrega de Almuerzo
-                            </button>
-                        <?php else: ?>
-                            <input type="hidden" name="codigo_contingencia" value="<?= htmlspecialchars($_POST['codigo_contingencia'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                            <button type="submit" name="accion" value="canjear_codigo" class="btn-primary btn-canjear">
-                                ✓ Confirmar Entrega de Almuerzo
-                            </button>
-                        <?php endif; ?>
-                    </form>
+                    <div class="qr-station-body">
+                        <div class="qr-reader-wrap">
+                            <div id="qr-reader" class="qr-reader" aria-label="Lector de código QR"></div>
+                            <p class="qr-reader-hint">Apunta la cámara trasera al código QR del comprobante.</p>
+                        </div>
+
+                        <div class="qr-manual-wrap">
+                            <label for="qr-manual-input" class="qr-manual-label">Respaldo manual / pistola láser</label>
+                            <p class="qr-manual-help">Pega o escanea la cadena firmada del QR y presiona Validar.</p>
+                            <div class="qr-manual-row">
+                                <input
+                                    type="text"
+                                    id="qr-manual-input"
+                                    class="input-qr qr-manual-input"
+                                    placeholder="Pega aquí el token QR firmado"
+                                    autocomplete="off"
+                                    autocapitalize="off"
+                                    spellcheck="false"
+                                >
+                                <button type="button" id="btn-validar-manual" class="btn-primary qr-btn">Validar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="qr-feedback" class="qr-feedback" aria-live="polite" aria-atomic="true"></div>
                 </div>
-            <?php endif; ?>
+            </section>
 
             <!-- Buscador con debounce (300 ms): filtra fichas de hoy y auditoría -->
+            <?php if ($es_admin): ?>
             <form action="admin_panel.php" method="GET" class="search-bar" role="search">
                 <label for="buscador" class="search-bar__label">Buscar en fichas y auditoría</label>
                 <div class="search-bar__row">
@@ -927,6 +862,7 @@ $total_recargas_pendientes = count($recargas_pendientes);
                     </p>
                 <?php endif; ?>
             </form>
+            <?php endif; ?>
 
             <?php if ($es_admin): ?>
             <!-- Dashboard de Analítica (solo admin) -->
@@ -1031,7 +967,7 @@ $total_recargas_pendientes = count($recargas_pendientes);
             <!-- Historial de Fichas Validadas Hoy -->
             <section class="history-section">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
-                    <h3>Fichas de Hoy</h3>
+                    <h3><?= $es_cocina ? 'Historial de Entregas de la Jornada Actual' : 'Fichas de Hoy' ?></h3>
                     <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
                         Entregados: <?= $total_entregados ?>
                     </span>
@@ -1182,6 +1118,7 @@ $total_recargas_pendientes = count($recargas_pendientes);
             </section>
             <?php endif; ?>
 
+            <?php if ($es_admin): ?>
             <!-- Auditoría: Últimos Movimientos del Sistema -->
             <section class="history-section">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
@@ -1270,6 +1207,7 @@ $total_recargas_pendientes = count($recargas_pendientes);
                     </nav>
                 <?php endif; ?>
             </section>
+            <?php endif; ?>
 
         </main>
 
@@ -1322,6 +1260,267 @@ $total_recargas_pendientes = count($recargas_pendientes);
         }
     })();
     </script>
+  <style>
+    .qr-station-card{background:var(--surface,#fff);border:2px solid var(--border,#E2E8F0);border-radius:16px;padding:var(--space-24);margin-bottom:var(--space-24);box-shadow:0 4px 12px rgba(0,0,0,.05)}
+    .qr-station-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+    .qr-station-kicker{margin:0 0 4px;font-size:.75rem;font-weight:700;letter-spacing:.04em;color:var(--sena-green-dark,#39A900);text-transform:uppercase}
+    .qr-station-title{margin:0;font-size:1.5rem;color:var(--sena-green-dark,#2d8600)}
+    .qr-station-subtitle{margin:6px 0 0;font-size:.875rem;color:var(--text-secondary,#475569);max-width:60ch}
+    .qr-station-controls{display:flex;gap:8px;flex-wrap:wrap}
+    .qr-btn{min-width:160px}
+    .qr-station-body{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:24px;align-items:start}
+    .qr-reader-wrap{width:100%;max-width:560px}
+    .qr-reader{width:100%;max-width:560px;min-height:280px;border-radius:8px;overflow:hidden;background:#0f172a}
+    .qr-reader video,.qr-reader img{border-radius:8px}
+    .qr-reader-hint{margin:8px 0 0;font-size:.8125rem;color:var(--text-secondary,#475569)}
+    .qr-manual-wrap{background:#f8fafc;border:1px solid var(--border,#E2E8F0);border-radius:12px;padding:16px}
+    .qr-manual-label{display:block;font-size:.8125rem;font-weight:700;color:var(--text-primary,#0f172a);margin-bottom:4px}
+    .qr-manual-help{margin:0 0 12px;font-size:.8125rem;color:var(--text-secondary,#475569)}
+    .qr-manual-row{display:flex;gap:8px;flex-wrap:wrap}
+    .qr-manual-input{flex:1;min-width:220px}
+    .qr-feedback{margin-top:16px;padding:14px 16px;border-radius:10px;font-size:.9375rem;font-weight:600;display:none}
+    .qr-feedback.is-visible{display:block}
+    .qr-feedback--success{background:#DCFCE7;color:#0B3B1E;border:1px solid #16A34A}
+    .qr-feedback--error{background:#FEE2E2;color:#991B1B;border:1px solid #DC2626}
+    .qr-feedback--info{background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe}
+    .qr-feedback__title{font-size:1rem;font-weight:800;margin:0 0 4px;line-height:1.3}
+    .qr-feedback__detail{font-size:.9375rem;font-weight:600;margin-top:2px}
+    .qr-feedback__meta{font-size:.8125rem;font-weight:500;margin-top:6px;opacity:.95}
+    @media (max-width:900px){.qr-station-body{grid-template-columns:1fr}.qr-reader-wrap{max-width:none}}
+    @media (max-width:480px){.qr-btn{width:100%;min-width:0}.qr-station-controls{width:100%}.qr-station-controls .qr-btn{flex:1}}
+  </style>
+  <script src="assets/js/html5-qrcode.min.js"></script>
+  <script>
+  (function() {
+    var station = document.getElementById('qr-station');
+    if (!station) return;
+    var btnActivar = document.getElementById('btn-activar-camara');
+    var btnDetener = document.getElementById('btn-detener-camara');
+    var btnManual = document.getElementById('btn-validar-manual');
+    var inputManual = document.getElementById('qr-manual-input');
+    var feedback = document.getElementById('qr-feedback');
+    var readerId = 'qr-reader';
+    var html5QrCode = null;
+    var cameraActive = false;
+    var processing = false;
+    var lastScanValue = '';
+    var lastScanAt = 0;
+    var COOLDOWN_MS = 2500;
+
+    function showFeedback(type, title, detail, metaHtml) {
+      feedback.className = 'qr-feedback is-visible qr-feedback--' + type;
+      feedback.innerHTML = '';
+      var t = document.createElement('div');
+      t.className = 'qr-feedback__title';
+      t.textContent = title;
+      feedback.appendChild(t);
+      if (detail) {
+        var d = document.createElement('div');
+        d.className = 'qr-feedback__detail';
+        d.textContent = detail;
+        feedback.appendChild(d);
+      }
+      if (metaHtml) {
+        var m = document.createElement('div');
+        m.className = 'qr-feedback__meta';
+        m.innerHTML = metaHtml;
+        feedback.appendChild(m);
+      }
+    }
+
+    function setProcessing(state) {
+      processing = state;
+      if (btnManual) { btnManual.disabled = state; btnManual.textContent = state ? 'Validando...' : 'Validar'; }
+      if (inputManual) { inputManual.disabled = state; }
+    }
+
+    function beepSuccess() {
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        var ctx = new Ctx();
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(function(){ osc.stop(); ctx.close(); }, 150);
+      } catch(e) {}
+    }
+
+    function beepError() {
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        var ctx = new Ctx();
+        function tone(startMs, freq, durMs) {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.value = 0.08;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + startMs/1000);
+          osc.stop(ctx.currentTime + (startMs + durMs)/1000);
+        }
+        tone(0, 220, 150);
+        tone(220, 220, 150);
+        setTimeout(function(){ try { ctx.close(); } catch(e){} }, 500);
+      } catch(e) {}
+    }
+
+    function escapeHtml(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    function prependDeliveryRow(d) {
+      var table = document.querySelector('.history-section .data-table tbody');
+      if (!table) {
+        var container = document.querySelector('.history-section .table-container');
+        if (container) {
+          container.innerHTML = '<table class="data-table"><thead><tr><th>Estado</th><th>Código</th><th>Aprendiz</th><th>Jornada</th><th>Hora</th></tr></thead><tbody></tbody></table>';
+          table = container.querySelector('tbody');
+        }
+      }
+      if (!table) return;
+      var empty = document.querySelector('.history-section .empty-state');
+      if (empty) {
+        var c = empty.closest('.table-container') || empty.parentNode;
+        c.innerHTML = '<table class="data-table"><thead><tr><th>Estado</th><th>Código</th><th>Aprendiz</th><th>Jornada</th><th>Hora</th></tr></thead><tbody></tbody></table>';
+        table = c.querySelector('tbody');
+      }
+      var tr = document.createElement('tr');
+      tr.style.backgroundColor = '#f0fdf4';
+      function mkTd(html, style, text) {
+        var cell = document.createElement('td');
+        if (style) cell.setAttribute('style', style);
+        if (html) cell.innerHTML = html; else cell.textContent = text || '';
+        return cell;
+      }
+      tr.appendChild(mkTd('<span style="display:inline-block;padding:4px 8px;border-radius:9999px;background:rgba(57,169,0,.1);color:var(--sena-green-dark);font-size:.75rem;font-weight:700;">Entregado</span>', null, null));
+      tr.appendChild(mkTd(null, 'font-weight:700;', '#' + String(d.consecutivo || '')));
+      tr.appendChild(mkTd(null, null, d.aprendiz || ''));
+      tr.appendChild(mkTd(null, null, d.jornada || '—'));
+      tr.appendChild(mkTd(null, 'font-variant-numeric:tabular-nums;', d.hora || ''));
+      table.insertBefore(tr, table.firstChild);
+    }
+
+    function canjearQr(qrValor) {
+      var now = Date.now();
+      if (processing) return;
+      if (qrValor === lastScanValue && (now - lastScanAt) < COOLDOWN_MS) return;
+      if ((now - lastScanAt) < COOLDOWN_MS) return;
+      processing = true;
+      lastScanValue = qrValor;
+      lastScanAt = now;
+      setProcessing(true);
+      showFeedback('info', 'Validando QR...', 'Procesando solicitud en el servidor.');
+      fetch('api/v1/canjear.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': <?php echo json_encode(csrf_token(), JSON_UNESCAPED_UNICODE); ?>
+        },
+        body: JSON.stringify({ qr_signed_token: qrValor })
+      }).then(function(res) {
+        return res.json().catch(function(){ return null; }).then(function(json){ return { ok: res.ok, status: res.status, json: json }; });
+      }).then(function(result) {
+        var json = result.json || {};
+        if (result.ok && json.success) {
+          var d = json.data || {};
+          var nombre = d.aprendiz || 'Aprendiz';
+          var documento = d.documento ? ('Doc: ' + d.documento) : '';
+          var programa = d.programa ? ('Programa: ' + d.programa) : '';
+          var consecutivo = d.consecutivo ? ('Consecutivo: #' + d.consecutivo) : '';
+          var hora = d.hora ? ('Hora: ' + d.hora) : '';
+          var meta = [documento, programa, consecutivo, hora].filter(Boolean).map(escapeHtml).join(' · ');
+          showFeedback('success', '✅ QR AUTÉNTICO · ALMUERZO ENTREGADO', nombre, meta);
+          if (navigator.vibrate) { try { navigator.vibrate(200); } catch(e){} }
+          beepSuccess();
+          prependDeliveryRow(d);
+          if (inputManual && inputManual.value.trim() === qrValor.trim()) inputManual.value = '';
+        } else {
+          var motivo = json.error || json.code || ('Error HTTP ' + result.status);
+          showFeedback('error', '❌ QR RECHAZADO', String(motivo), '');
+          if (navigator.vibrate) { try { navigator.vibrate([150, 80, 150]); } catch(e){} }
+          beepError();
+        }
+      }).catch(function() {
+        showFeedback('error', '❌ QR RECHAZADO', 'Error de conexión al validar el QR.', '');
+        if (navigator.vibrate) { try { navigator.vibrate([150, 80, 150]); } catch(e){} }
+        beepError();
+      }).then(function() {
+        var elapsed = Date.now() - now;
+        var wait = COOLDOWN_MS - elapsed;
+        setTimeout(function(){ setProcessing(false); }, wait > 0 ? wait : 0);
+      });
+    }
+
+    function startCamera() {
+      if (cameraActive) return;
+      if (typeof Html5Qrcode === 'undefined') {
+        showFeedback('error', 'No se pudo cargar el lector QR.', 'Verifica que assets/js/html5-qrcode.min.js esté disponible.');
+        return;
+      }
+      html5QrCode = new Html5Qrcode(readerId);
+      var config = { fps: 10, qrbox: function(viewW, viewH) {
+        var min = Math.min(viewW, viewH);
+        var size = Math.max(180, Math.min(280, Math.floor(min * 0.7)));
+        return { width: size, height: size };
+      }, aspectRatio: 1.7778 };
+      html5QrCode.start(
+        { facingMode: 'environment' },
+        config,
+        function(decodedText) { canjearQr(decodedText); },
+        function() {}
+      ).then(function() {
+        cameraActive = true;
+        btnActivar.style.display = 'none';
+        btnDetener.style.display = '';
+        showFeedback('info', 'Cámara activa.', 'Apunta al código QR del comprobante.');
+      }).catch(function(err) {
+        cameraActive = false;
+        btnActivar.style.display = '';
+        btnDetener.style.display = 'none';
+        var detail = (err && err.name) ? (err.name + (err.message ? ': ' + err.message : '')) : 'Verifica permisos del navegador.';
+        showFeedback('error', 'No se pudo activar la cámara.', detail);
+      });
+    }
+
+    function stopCamera() {
+      if (!html5QrCode || !cameraActive) {
+        cameraActive = false;
+        btnActivar.style.display = '';
+        btnDetener.style.display = 'none';
+        return;
+      }
+      html5QrCode.stop().then(function() { return html5QrCode.clear(); }).catch(function(){}).then(function() {
+        cameraActive = false;
+        btnActivar.style.display = '';
+        btnDetener.style.display = 'none';
+        showFeedback('info', 'Cámara detenida.', 'Puedes activarla nuevamente cuando lo necesites.');
+      });
+    }
+
+    if (btnActivar) btnActivar.addEventListener('click', startCamera);
+    if (btnDetener) btnDetener.addEventListener('click', stopCamera);
+    if (btnManual) btnManual.addEventListener('click', function() {
+      var val = inputManual ? inputManual.value.trim() : '';
+      if (!val) { showFeedback('error', 'Ingresa un código QR para validar.', 'Pega la cadena firmada del comprobante.'); if (inputManual) inputManual.focus(); return; }
+      canjearQr(val);
+    });
+    if (inputManual) inputManual.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); if (btnManual) btnManual.click(); }
+    });
+  })();
+  </script>
   <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
