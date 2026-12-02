@@ -207,7 +207,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <div class="input-group">
                             <label for="password">CONTRASEÑA SOFÍA PLUS</label>
-                            <input type="password" id="password" name="password" placeholder="Ingresa tu contraseña" required>
+                            <div class="pwd-field-wrap">
+<input type="password" id="password" name="password" placeholder="Ingresa tu contraseña" autocomplete="current-password" required>
+</div>
                         </div>
 
                         <div class="forgot-password-row">
@@ -274,5 +276,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   </script>
 
+<script src="assets/js/password-eye.js?v=<?= filemtime(__DIR__ . '/assets/js/password-eye.js') ?>"></script>
 </body>
 </html>

@@ -141,7 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registro Aprendiz | SENA</title>
-    <link rel="stylesheet" href="assets/css/estilos.css">
+    <link rel="stylesheet" href="assets/css/estilos.css?v=<?= filemtime(__DIR__ . '/assets/css/estilos.css') ?>">
 </head>
 <body class="register-body">
 
@@ -218,12 +218,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <div class="input-group">
                 <label for="password">CONTRASEÑA</label>
-                <input type="password" id="password" name="password" placeholder="Crea tu contraseña" required>
+                <div class="pwd-field-wrap">
+<input type="password" id="password" name="password" placeholder="Crea tu contraseña" autocomplete="new-password" minlength="8" required>
+</div>
             </div>
 
             <div class="input-group">
                 <label for="codigo_invitacion">CÓDIGO DE INVITACIÓN</label>
-                <input type="password" id="codigo_invitacion" name="codigo_invitacion" placeholder="Ingresa el código entregado por Bienestar" autocomplete="off" required>
+                <div class="pwd-field-wrap">
+<input type="password" id="codigo_invitacion" name="codigo_invitacion" placeholder="Ingresa el código entregado por Bienestar" autocomplete="off" required>
+</div>
             </div>
 
             <!-- Botón a lo ancho de las dos columnas -->
@@ -237,6 +241,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 El registro público de aprendices está deshabilitado. Para crear tu cuenta, acércate al área de Bienestar al Aprendiz y solicita el código institucional.
             </p>
             <a href="login.php" class="btn-primary" style="display: inline-block; text-decoration: none;">Ir a iniciar sesión</a>
+<a href="restablecer.php" class="forgot-link" style="display: inline-block; margin-top: 12px;">¿Olvidaste tu contraseña?</a>
         </div>
         <?php endif; ?>
     </main>
@@ -247,5 +252,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <span>REGISTRO / 02</span>
     </footer>
 
+<script src="assets/js/password-eye.js?v=<?= filemtime(__DIR__ . '/assets/js/password-eye.js') ?>"></script>
 </body>
 </html>
