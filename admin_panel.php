@@ -593,8 +593,9 @@ $buscar_texto    = admin_texto_busqueda($buscar_crudo);
 $hay_filtro      = ($buscar_texto !== '');
 $patron_busqueda = '%' . admin_escapar_like($buscar_texto) . '%';
 
-// 20 registros por página en cada listado.
+// 20 registros por página en Fichas de Hoy; 10 en Auditoría.
 $por_pagina = 20;
+$por_pagina_aud = 10;
 
 // Paginación de "Fichas de Hoy" (se acota al total real más abajo).
 $pagina          = admin_pagina_solicitada('pagina');
@@ -714,9 +715,9 @@ try {
     $stmt_aud_count->execute();
     $total_auditoria = (int) $stmt_aud_count->fetchColumn();
 
-    $total_paginas_aud = max(1, (int) ceil($total_auditoria / $por_pagina));
+    $total_paginas_aud = max(1, (int) ceil($total_auditoria / $por_pagina_aud));
     $pagina_aud        = min($pagina_aud, $total_paginas_aud);
-    $offset_aud        = ($pagina_aud - 1) * $por_pagina;
+    $offset_aud        = ($pagina_aud - 1) * $por_pagina_aud;
 
     $stmt_aud = $pdo->prepare("
         SELECT a.accion, a.detalle, a.ip, a.fecha, u.nombre_completo
@@ -732,7 +733,7 @@ try {
         $stmt_aud->bindValue(':buscar2', $patron_busqueda, PDO::PARAM_STR);
         $stmt_aud->bindValue(':buscar3', $patron_busqueda, PDO::PARAM_STR);
     }
-    $stmt_aud->bindValue(':limit', $por_pagina, PDO::PARAM_INT);
+    $stmt_aud->bindValue(':limit', $por_pagina_aud, PDO::PARAM_INT);
     $stmt_aud->bindValue(':offset', $offset_aud, PDO::PARAM_INT);
     $stmt_aud->execute();
     $movimientos = $stmt_aud->fetchAll();
@@ -1498,7 +1499,7 @@ if ($es_admin) {
                                     <th>Usuario</th>
                                     <th>Resultado</th>
                                     <th>Detalle</th>
-                                    <th>IP</th>
+                                    <th class="td-ip">IP</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1519,7 +1520,7 @@ if ($es_admin) {
                                         <td data-label="Detalle" style="color: var(--text-secondary);">
                                             <?= htmlspecialchars($mov['detalle'] ?? '', ENT_QUOTES, 'UTF-8') ?>
                                         </td>
-                                        <td data-label="IP" style="font-variant-numeric: tabular-nums; color: var(--text-muted);">
+ <td class="td-ip" data-label="IP">
                                             <?= htmlspecialchars($mov['ip'] ?? '', ENT_QUOTES, 'UTF-8') ?>
                                         </td>
                                     </tr>

@@ -3742,4 +3742,62 @@ input[type="submit"].is-procesando {
         width: 100%;
     }
 }
+/* ==========================================================================
+   21. TABLA DE AUDITORÍA: SCROLL INTERNO, CABECERA FIJA Y COLUMNA IP
+   ========================================================================== */
+
+.td-ip {
+    white-space: nowrap;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.8125rem;
+    color: #475569;
+    text-align: right;
+}
+
+@media (min-width: 769px) {
+    #tab-auditoria .data-table-container,
+    #tab-auditoria .table-responsive {
+        max-height: 450px;
+        overflow-y: auto;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+    }
+
+    /* Barra de scroll discreta, acorde al panel. */
+    #tab-auditoria .data-table-container::-webkit-scrollbar,
+    #tab-auditoria .table-responsive::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    #tab-auditoria .data-table-container::-webkit-scrollbar-thumb,
+    #tab-auditoria .table-responsive::-webkit-scrollbar-thumb {
+        background-color: #CBD5E1;
+        border-radius: 4px;
+    }
+
+    #tab-auditoria .data-table thead th {
+        position: sticky;
+        top: 0;
+        background-color: #F8FAFC;
+        z-index: 100;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+}
+
+@media (max-width: 768px) {
+    /* La IP es un dato técnico: se omite en la tarjeta apilada. */
+    #tab-auditoria .data-table td.td-ip {
+        display: none !important;
+    }
+
+    #tab-auditoria .data-table td.td-ip::before {
+        display: none !important;
+    }
+
+    #tab-auditoria .data-table tr {
+        padding: 8px 12px;
+        margin-bottom: 8px;
+    }
+}
+
 
