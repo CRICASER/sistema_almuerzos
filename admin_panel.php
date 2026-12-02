@@ -853,7 +853,7 @@ if ($es_admin) {
                 </span>
                 <form action="logout.php" method="POST" style="margin: 0;">
                     <?= csrf_field() ?>
-                    <button type="submit" class="back-link" style="color: var(--danger-accent); background: none; border: none; font: inherit; cursor: pointer;">Cerrar Sesión</button>
+                    <button type="submit" class="back-link" style="color: #FFFFFF !important; background: transparent; border: 1px solid rgba(255,255,255,0.35); font: inherit; font-weight: 600; cursor: pointer; padding: 6px 12px; border-radius: 6px;">Cerrar Sesión</button>
                 </form>
             </div>
         </header>
@@ -907,6 +907,29 @@ if ($es_admin) {
                 <?php endif; ?>
             </nav>
         </aside>
+
+        <!-- Navegación móvil sincronizada (visible solo en <= 900px) -->
+        <nav class="admin-mobile-tabs" aria-label="Módulos del panel (móvil)">
+            <a href="#tab-escaner" class="sidebar-link admin-tab-link is-active" data-tab="tab-escaner">
+                <span>Escáner QR</span>
+            </a>
+            <?php if ($es_admin): ?>
+                <a href="#tab-caja" class="sidebar-link admin-tab-link" data-tab="tab-caja">
+                    <span>Caja</span>
+                    <span class="admin-tab-badge"><?= count($reservas_pendientes_caja) ?></span>
+                </a>
+                <a href="#tab-recargas" class="sidebar-link admin-tab-link" data-tab="tab-recargas">
+                    <span>Recargas</span>
+                    <span class="admin-tab-badge"><?= $total_recargas_pendientes ?></span>
+                </a>
+                <a href="#tab-analitica" class="sidebar-link admin-tab-link" data-tab="tab-analitica">
+                    <span>Analítica</span>
+                </a>
+                <a href="#tab-auditoria" class="sidebar-link admin-tab-link" data-tab="tab-auditoria">
+                    <span>Auditoría</span>
+                </a>
+            <?php endif; ?>
+        </nav>
 
         <!-- Contenido Principal -->
         <main class="app-main admin-main">
@@ -2027,14 +2050,13 @@ if ($es_admin) {
     </script>
 
     <style>
-    /* Tab panel visibility */
-    .admin-tab-panel { display: none; }
-    .admin-tab-panel.is-active { display: block; }
-    .admin-tab-link.is-active { color: var(--primary); font-weight: 600; }
-    /* Responsive mobile: scrollable tab bar */
-    @media (max-width: 768px) {
-      .admin-tab-nav { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 4px; padding: 8px 0; border-bottom: 1px solid #ddd; }
-      .admin-tab-nav .admin-tab-link { flex: 0 0 auto; white-space: nowrap; padding: 8px 12px; border-radius: 6px; font-size: 0.85rem; }
+    /* Ajustes móviles del panel admin: en <=900px la barra móvil reemplaza al nav lateral */
+    @media (max-width: 900px) {
+      .admin-sidebar .sidebar-header,
+      .admin-sidebar .nav-sidebar { display: none !important; }
+      .admin-sidebar { padding: var(--space-12, 12px) var(--space-16, 16px); border-right: none; border-bottom: 1px solid var(--border-color, #E2E8F0); background: #FFFFFF; min-height: 0; }
+      .admin-sidebar .stats-container { display: flex !important; }
+      .app-main { padding: var(--space-16, 16px); }
     }
     </style>
 

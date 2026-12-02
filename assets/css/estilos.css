@@ -1644,9 +1644,106 @@ p {
         margin-bottom: var(--space-12);
         padding-bottom: var(--space-8);
     }
+}
 
+/* En móvil (<= 900px): ocultar nav lateral; se usa .admin-mobile-tabs */
+@media (max-width: 900px) {
     .admin-sidebar .nav-sidebar {
         display: none;
+    }
+}
+
+/* --- TABS DEL PANEL ADMIN (sidebar + barra móvil) --- */
+.admin-tab-panel {
+    display: none;
+}
+
+.admin-tab-panel.is-active {
+    display: block;
+}
+
+.admin-sidebar .admin-tab-link.is-active,
+.admin-sidebar .admin-tab-link[aria-selected="true"] {
+    background-color: rgba(11, 59, 30, 0.10);
+    color: #0B3B1E;
+    border-left-color: #0B3B1E;
+    font-weight: 700;
+}
+
+.admin-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.35rem;
+    margin-left: 0.35rem;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #FFFFFF;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: middle;
+}
+
+/* Barra móvil de tabs: oculta en escritorio, visible en <= 900px */
+.admin-mobile-tabs {
+    display: none;
+}
+
+@media (max-width: 900px) {
+    .admin-mobile-tabs {
+        display: flex;
+        gap: 0.5rem;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 0.5rem 1rem;
+        margin: 0;
+        background: #FFFFFF;
+        border-bottom: 1px solid #E2E8F0;
+        scrollbar-width: thin;
+    }
+
+    .admin-mobile-tabs .admin-tab-link {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        white-space: nowrap;
+        padding: 0.55rem 0.9rem;
+        border-radius: 999px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        text-decoration: none;
+        border: 1px solid #CBD5E1;
+        background: #FFFFFF;
+        color: #334155;
+        line-height: 1.2;
+    }
+
+    .admin-mobile-tabs .admin-tab-link:hover {
+        background: #F1F5F9;
+        color: #0B3B1E;
+    }
+
+    .admin-mobile-tabs .admin-tab-link.is-active,
+    .admin-mobile-tabs .admin-tab-link[aria-selected="true"] {
+        background: #0B3B1E;
+        color: #FFFFFF;
+        border-color: #0B3B1E;
+        font-weight: 700;
+    }
+
+    .admin-mobile-tabs .admin-tab-link.is-active .admin-tab-badge,
+    .admin-mobile-tabs .admin-tab-link[aria-selected="true"] .admin-tab-badge {
+        background: #FFFFFF;
+        color: #0B3B1E;
+    }
+
+    .admin-mobile-tabs .admin-tab-link:focus-visible {
+        outline: 2px solid #0B3B1E;
+        outline-offset: 2px;
     }
 }
 
