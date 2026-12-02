@@ -3755,33 +3755,47 @@ input[type="submit"].is-procesando {
 }
 
 @media (min-width: 769px) {
-    #tab-auditoria .data-table-container,
-    #tab-auditoria .table-responsive {
-        max-height: 450px;
-        overflow-y: auto;
-        border: 1px solid #E2E8F0;
-        border-radius: 8px;
-    }
+#tab-auditoria .data-table-container,
+#tab-auditoria .table-responsive {
+/* Sin max-height ni overflow-y: la tabla fluye con la página. */
+border: 1px solid #E2E8F0;
+border-radius: 8px;
+}
 
-    /* Barra de scroll discreta, acorde al panel. */
-    #tab-auditoria .data-table-container::-webkit-scrollbar,
-    #tab-auditoria .table-responsive::-webkit-scrollbar {
-        width: 6px;
-    }
+#tab-auditoria .data-table {
+width: 100%;
+table-layout: fixed;
+}
 
-    #tab-auditoria .data-table-container::-webkit-scrollbar-thumb,
-    #tab-auditoria .table-responsive::-webkit-scrollbar-thumb {
-        background-color: #CBD5E1;
-        border-radius: 4px;
-    }
+#tab-auditoria .data-table th:nth-child(1),
+#tab-auditoria .data-table td:nth-child(1) { width: 15%; }
+#tab-auditoria .data-table th:nth-child(2),
+#tab-auditoria .data-table td:nth-child(2) { width: 18%; }
+#tab-auditoria .data-table th:nth-child(3),
+#tab-auditoria .data-table td:nth-child(3) { width: 20%; }
+#tab-auditoria .data-table th:nth-child(4),
+#tab-auditoria .data-table td:nth-child(4) {
+width: 32%;
+max-width: 300px;
+word-break: break-word;
+overflow-wrap: anywhere;
+}
+#tab-auditoria .data-table th:nth-child(5),
+#tab-auditoria .data-table td:nth-child(5) { width: 15%; }
 
-    #tab-auditoria .data-table thead th {
-        position: sticky;
-        top: 0;
-        background-color: #F8FAFC;
-        z-index: 100;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-    }
+#tab-auditoria .data-table th.td-ip,
+#tab-auditoria .data-table td.td-ip {
+white-space: nowrap;
+text-align: right;
+}
+
+#tab-auditoria .data-table thead th {
+position: sticky;
+top: 0;
+background-color: #F8FAFC;
+z-index: 100;
+box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
 }
 
 @media (max-width: 768px) {
@@ -3799,5 +3813,97 @@ input[type="submit"].is-procesando {
         margin-bottom: 8px;
     }
 }
+/* ==========================================================================
+22. AUDITORÍA: SUB-PESTAÑAS DE CATEGORÍA Y ESTADO VACÍO
+========================================================================== */
+
+.audit-cats {
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+margin: 0 0 var(--space-16, 16px);
+}
+
+.audit-cat {
+display: inline-flex;
+align-items: center;
+gap: 8px;
+padding: 8px 14px;
+border: 1px solid #CBD5E1;
+border-radius: 999px;
+background: #FFFFFF;
+color: #334155;
+font: inherit;
+font-size: 0.875rem;
+font-weight: 600;
+line-height: 1;
+cursor: pointer;
+transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.audit-cat:hover {
+background: #F0FDF4;
+border-color: #0B3B1E;
+color: #0B3B1E;
+}
+
+.audit-cat.is-active,
+.audit-cat[aria-selected="true"] {
+background: #0B3B1E;
+border-color: #0B3B1E;
+color: #FFFFFF;
+}
+
+.audit-cat__count {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+min-width: 22px;
+height: 22px;
+padding: 0 6px;
+border-radius: 999px;
+background: #E2E8F0;
+color: #334155;
+font-size: 0.75rem;
+font-weight: 700;
+font-variant-numeric: tabular-nums;
+}
+
+.audit-cat.is-active .audit-cat__count,
+.audit-cat[aria-selected="true"] .audit-cat__count {
+background: rgba(255, 255, 255, 0.92);
+color: #0B3B1E;
+}
+
+.audit-cat:focus-visible {
+outline: 3px solid rgba(11, 59, 30, 0.3);
+outline-offset: 2px;
+}
+
+#tab-auditoria .data-table-container[aria-busy="true"] {
+opacity: 0.6;
+transition: opacity 0.15s ease;
+}
+
+.audit-empty-cell {
+padding: 28px 12px !important;
+text-align: center !important;
+color: #64748B;
+font-size: 0.9375rem;
+font-weight: 600;
+}
+
+@media (max-width: 768px) {
+.audit-cats {
+gap: 6px;
+margin-bottom: 12px;
+}
+
+.audit-cat {
+padding: 7px 11px;
+font-size: 0.8125rem;
+}
+}
+
 
 

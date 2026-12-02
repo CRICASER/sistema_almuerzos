@@ -291,7 +291,32 @@ function admin_url_listado(array $cambios = []): string
     return 'admin_panel.php' . ($cadena !== '' ? '?' . $cadena : '');
 }
 
-// Expiración perezosa: libera fichas vencidas al entrar al panel
+/**
+ * Categoría de auditoría solicitada; siempre cae en 'sesiones' si no es válida.
+ */
+function admin_categoria_auditoria(string $valor): string
+{
+    return in_array($valor, ['sesiones', 'recargas', 'canjes'], true) ? $valor : 'sesiones';
+}
+
+/**
+ * Condición SQL de una categoría de auditoría.
+ *
+ * La categoría proviene de una lista blanca, así que el fragmento es
+ * estático y no depende de entrada del usuario. Los patrones cubren tanto
+ * los códigos históricos (INICIO_SESION, QR_CANJEADO) como los prefijos
+ * documentados (LOGIN, QR_, PAGO_).
+ */
+function admin_condicion_auditoria(string $categoria): string
+{
+    return match ($categoria) {
+        'recargas' => "(a.accion LIKE 'RECARGA%')",
+        'canjes' => "(a.accion LIKE 'RESERVA%' OR a.accion LIKE 'CANJE%' OR a.accion LIKE 'QR%' OR a.accion LIKE 'PAGO%' OR a.accion LIKE 'LIBERAD%' OR a.accion LIKE 'CONFIRMAR_PAGO%')",
+        default => "(a.accion LIKE 'LOGIN%' OR a.accion LIKE 'INICIO_SESION%' OR a.accion LIKE 'SESION%' OR a.accion LIKE 'CIERRE_SESION%' OR a.accion LIKE 'LOGOUT%' OR a.accion LIKE 'PASSWORD%' OR a.accion LIKE 'RATE_LIMIT%' OR a.accion LIKE 'BLOQUEO%' OR a.accion LIKE 'REGISTRO%')",
+    };
+}
+// Expiración perezosa: libera fichas vencidas al entrar al panel.
+
 liberar_reservas_vencidas($pdo);
 $aprendiz_validado = null;
 $origen_validacion = null;
@@ -592,6 +617,9 @@ $buscar_crudo    = is_string($_GET['buscar'] ?? null) ? $_GET['buscar'] : '';
 $buscar_texto    = admin_texto_busqueda($buscar_crudo);
 $hay_filtro      = ($buscar_texto !== '');
 $patron_busqueda = '%' . admin_escapar_like($buscar_texto) . '%';
+// Categoría activa de la auditoría (lista blanca; por defecto sesiones).
+$cat_aud = admin_categoria_auditoria(is_string($_GET['cat_aud'] ?? null) ? $_GET['cat_aud'] : 'sesiones');
+$conteos_aud = ['sesiones' => 0, 'recargas' => 0, 'canjes' => 0];
 
 // 20 registros por página en Fichas de Hoy; 10 en Auditoría.
 $por_pagina = 20;
@@ -698,46 +726,61 @@ try {
     $stmt_hist->execute();
     $historial = $stmt_hist->fetchAll();
 
-    // 8. Auditoría: mismo esquema de conteo + página (tabla separada, con su
-    //    propio parámetro pagina_aud y sus propios placeholders únicos).
-    $stmt_aud_count = $pdo->prepare("
-        SELECT COUNT(*)
-        FROM auditoria a
-        LEFT JOIN usuarios u ON u.id = a.id_usuario
-        WHERE 1 = 1
-        {$filtro_auditoria}
-    ");
-    if ($hay_filtro) {
-        $stmt_aud_count->bindValue(':buscar1', $patron_busqueda, PDO::PARAM_STR);
-        $stmt_aud_count->bindValue(':buscar2', $patron_busqueda, PDO::PARAM_STR);
-        $stmt_aud_count->bindValue(':buscar3', $patron_busqueda, PDO::PARAM_STR);
-    }
-    $stmt_aud_count->execute();
-    $total_auditoria = (int) $stmt_aud_count->fetchColumn();
+// 8. Auditoría: una categoría activa y 10 movimientos por página.
+$condiciones_aud = [
+    'sesiones' => admin_condicion_auditoria('sesiones'),
+    'recargas' => admin_condicion_auditoria('recargas'),
+    'canjes' => admin_condicion_auditoria('canjes'),
+];
 
-    $total_paginas_aud = max(1, (int) ceil($total_auditoria / $por_pagina_aud));
-    $pagina_aud        = min($pagina_aud, $total_paginas_aud);
-    $offset_aud        = ($pagina_aud - 1) * $por_pagina_aud;
+$stmt_aud_conteos = $pdo->prepare("
+SELECT
+    SUM(CASE WHEN {$condiciones_aud['sesiones']} THEN 1 ELSE 0 END) AS sesiones,
+    SUM(CASE WHEN {$condiciones_aud['recargas']} THEN 1 ELSE 0 END) AS recargas,
+    SUM(CASE WHEN {$condiciones_aud['canjes']} THEN 1 ELSE 0 END) AS canjes
+FROM auditoria a
+LEFT JOIN usuarios u ON u.id = a.id_usuario
+WHERE 1 = 1
+{$filtro_auditoria}
+");
+if ($hay_filtro) {
+    $stmt_aud_conteos->bindValue(':buscar1', $patron_busqueda, PDO::PARAM_STR);
+    $stmt_aud_conteos->bindValue(':buscar2', $patron_busqueda, PDO::PARAM_STR);
+    $stmt_aud_conteos->bindValue(':buscar3', $patron_busqueda, PDO::PARAM_STR);
+}
+$stmt_aud_conteos->execute();
+$fila_conteos = $stmt_aud_conteos->fetch() ?: [];
+$conteos_aud = [
+    'sesiones' => (int) ($fila_conteos['sesiones'] ?? 0),
+    'recargas' => (int) ($fila_conteos['recargas'] ?? 0),
+    'canjes' => (int) ($fila_conteos['canjes'] ?? 0),
+];
+$total_auditoria = (int) ($conteos_aud[$cat_aud] ?? 0);
 
-    $stmt_aud = $pdo->prepare("
-        SELECT a.accion, a.detalle, a.ip, a.fecha, u.nombre_completo
-        FROM auditoria a
-        LEFT JOIN usuarios u ON u.id = a.id_usuario
-        WHERE 1 = 1
-        {$filtro_auditoria}
-        ORDER BY a.id DESC
-        LIMIT :limit OFFSET :offset
-    ");
-    if ($hay_filtro) {
-        $stmt_aud->bindValue(':buscar1', $patron_busqueda, PDO::PARAM_STR);
-        $stmt_aud->bindValue(':buscar2', $patron_busqueda, PDO::PARAM_STR);
-        $stmt_aud->bindValue(':buscar3', $patron_busqueda, PDO::PARAM_STR);
-    }
-    $stmt_aud->bindValue(':limit', $por_pagina_aud, PDO::PARAM_INT);
-    $stmt_aud->bindValue(':offset', $offset_aud, PDO::PARAM_INT);
-    $stmt_aud->execute();
-    $movimientos = $stmt_aud->fetchAll();
+$total_paginas_aud = max(1, (int) ceil($total_auditoria / $por_pagina_aud));
+$pagina_aud = min($pagina_aud, $total_paginas_aud);
+$offset_aud = ($pagina_aud - 1) * $por_pagina_aud;
 
+$cond_cat_aud = $condiciones_aud[$cat_aud] ?? $condiciones_aud['sesiones'];
+$stmt_aud = $pdo->prepare("
+SELECT a.accion, a.detalle, a.ip, a.fecha, u.nombre_completo
+FROM auditoria a
+LEFT JOIN usuarios u ON u.id = a.id_usuario
+WHERE 1 = 1
+AND {$cond_cat_aud}
+{$filtro_auditoria}
+ORDER BY a.id DESC
+LIMIT :limit OFFSET :offset
+");
+if ($hay_filtro) {
+    $stmt_aud->bindValue(':buscar1', $patron_busqueda, PDO::PARAM_STR);
+    $stmt_aud->bindValue(':buscar2', $patron_busqueda, PDO::PARAM_STR);
+    $stmt_aud->bindValue(':buscar3', $patron_busqueda, PDO::PARAM_STR);
+}
+$stmt_aud->bindValue(':limit', $por_pagina_aud, PDO::PARAM_INT);
+$stmt_aud->bindValue(':offset', $offset_aud, PDO::PARAM_INT);
+$stmt_aud->execute();
+$movimientos = $stmt_aud->fetchAll();
 } catch (PDOException $e) {
     // La vista debe seguir renderizando aunque falle el listado: se dejan
     // los valores neutros para que la paginación muestre "Página 1 de 1".
@@ -1471,84 +1514,73 @@ if ($es_admin) {
                     </span>
                 </div>
 
-                <?php if (empty($movimientos)): ?>
-                    <!-- Empty State (distingue "sin datos" de "sin resultados") -->
-                    <div class="empty-state empty-state--vacio">
-                        <?php if ($hay_filtro): ?>
-                            <p style="font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); margin: 0 0 var(--space-8);">
-                                No se encontraron resultados para la búsqueda
-                            </p>
-                            <p style="font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); margin: 0;">
-                                Ningún movimiento de auditoría coincide con “<?= htmlspecialchars($buscar_texto, ENT_QUOTES, 'UTF-8') ?>”.
-                                <a href="admin_panel.php" style="color: var(--sena-green-dark); font-weight: 700;">Limpiar filtro</a>
-                            </p>
-                        <?php else: ?>
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true" style="width: 48px; height: 48px; color: #CBD5E1; margin: 0 auto 16px auto; display: block;">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                            <p class="empty-state__title">No hay movimientos registrados</p>
-                            <p class="empty-state__text">La actividad del sistema aparecerá aquí.</p>
-                        <?php endif; ?>
-                    </div>
-                <?php else: ?>
-                    <div class="data-table-container">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Fecha</th>
-                                    <th>Usuario</th>
-                                    <th>Resultado</th>
-                                    <th>Detalle</th>
-                                    <th class="td-ip">IP</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($movimientos as $mov): ?>
-                                    <?php $etiqueta = admin_etiqueta_movimiento((string) $mov['accion']); ?>
-                                    <tr>
-                                        <td data-label="Fecha" style="white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-secondary);">
-                                            <?= htmlspecialchars(date('d/m/Y H:i', strtotime($mov['fecha'])), ENT_QUOTES, 'UTF-8') ?>
-                                        </td>
-                                        <td data-label="Usuario">
-                                            <?= htmlspecialchars($mov['nombre_completo'] ?? 'Sistema', ENT_QUOTES, 'UTF-8') ?>
-                                        </td>
-                                        <td data-label="Acción">
-                                            <span class="badge <?= htmlspecialchars($etiqueta['clase'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <?= htmlspecialchars($etiqueta['texto'], ENT_QUOTES, 'UTF-8') ?>
-                                            </span>
-                                        </td>
-                                        <td data-label="Detalle" style="color: var(--text-secondary);">
-                                            <?= htmlspecialchars($mov['detalle'] ?? '', ENT_QUOTES, 'UTF-8') ?>
-                                        </td>
- <td class="td-ip" data-label="IP">
-                                            <?= htmlspecialchars($mov['ip'] ?? '', ENT_QUOTES, 'UTF-8') ?>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                <?php endif; ?>
+<div class="audit-cats" role="tablist" aria-label="Categorías de auditoría">
+<?php $etiquetas_cat_aud = ['sesiones' => 'Sesiones', 'recargas' => 'Recargas', 'canjes' => 'Canjes']; ?>
+<?php foreach ($etiquetas_cat_aud as $cat_clave => $cat_nombre): ?>
+<button type="button" class="audit-cat<?= $cat_aud === $cat_clave ? ' is-active' : '' ?>"
+data-cat-aud="<?= htmlspecialchars($cat_clave, ENT_QUOTES, 'UTF-8') ?>"
+role="tab" aria-selected="<?= $cat_aud === $cat_clave ? 'true' : 'false' ?>">
+<span><?= htmlspecialchars($cat_nombre, ENT_QUOTES, 'UTF-8') ?></span>
+<span class="audit-cat__count" data-count-aud="<?= htmlspecialchars($cat_clave, ENT_QUOTES, 'UTF-8') ?>"><?= (int) ($conteos_aud[$cat_clave] ?? 0) ?></span>
+</button>
+<?php endforeach; ?>
+</div>
 
-                <?php if ($total_paginas_aud > 1): ?>
-                    <nav class="pagination" aria-label="Paginación de movimientos de auditoría">
-                        <?php if ($pagina_aud > 1): ?>
-                            <a class="pagination__link" rel="prev" href="<?= htmlspecialchars(admin_url_listado(['pagina_aud' => $pagina_aud - 1]), ENT_QUOTES, 'UTF-8') ?>">« Anterior</a>
-                        <?php else: ?>
-                            <span class="pagination__link pagination__link--disabled" aria-disabled="true">« Anterior</span>
-                        <?php endif; ?>
+<div class="data-table-container" id="auditoria-tabla-container" data-cat-aud="<?= htmlspecialchars($cat_aud, ENT_QUOTES, 'UTF-8') ?>">
+<table class="data-table" id="auditoria-tabla">
+<thead>
+<tr>
+<th>Fecha</th>
+<th>Usuario</th>
+<th>Resultado</th>
+<th>Detalle</th>
+<th class="td-ip">IP</th>
+</tr>
+</thead>
+<tbody id="auditoria-tbody">
+<?php if (empty($movimientos)): ?>
+<tr class="audit-empty-row"><td colspan="5" class="audit-empty-cell">No hay movimientos en esta categoría</td></tr>
+<?php else: ?>
+<?php foreach ($movimientos as $mov): ?>
+<?php $etiqueta = admin_etiqueta_movimiento((string) $mov['accion']); ?>
+<tr>
+<td data-label="Fecha" style="white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-secondary);">
+<?= htmlspecialchars(date('d/m/Y H:i', strtotime($mov['fecha'])), ENT_QUOTES, 'UTF-8') ?>
+</td>
+<td data-label="Usuario">
+<?= htmlspecialchars($mov['nombre_completo'] ?? 'Sistema', ENT_QUOTES, 'UTF-8') ?>
+</td>
+<td data-label="Acción">
+<span class="badge <?= htmlspecialchars($etiqueta['clase'], ENT_QUOTES, 'UTF-8') ?>">
+<?= htmlspecialchars($etiqueta['texto'], ENT_QUOTES, 'UTF-8') ?>
+</span>
+</td>
+<td data-label="Detalle" style="color: var(--text-secondary);">
+<?= htmlspecialchars($mov['detalle'] ?? '', ENT_QUOTES, 'UTF-8') ?>
+</td>
+<td class="td-ip" data-label="IP">
+<?= htmlspecialchars($mov['ip'] ?? '', ENT_QUOTES, 'UTF-8') ?>
+</td>
+</tr>
+<?php endforeach; ?>
+<?php endif; ?>
+</tbody>
+</table>
+</div>
 
-                        <span class="pagination__info">
-                            Página <?= (int) $pagina_aud ?> de <?= (int) $total_paginas_aud ?> · <?= (int) $total_auditoria ?> movimientos
-                        </span>
+<nav class="pagination" id="auditoria-paginacion" data-pagina="<?= (int) $pagina_aud ?>" aria-label="Paginación de movimientos de auditoría"<?= $total_paginas_aud <= 1 ? ' hidden' : '' ?>>
+<a class="pagination__link<?= $pagina_aud <= 1 ? ' pagination__link--disabled' : '' ?>" id="auditoria-prev" rel="prev"
+href="<?= htmlspecialchars(admin_url_listado(['pagina_aud' => max(1, $pagina_aud - 1), 'cat_aud' => $cat_aud]), ENT_QUOTES, 'UTF-8') ?>"
+<?= $pagina_aud <= 1 ? 'aria-disabled="true" tabindex="-1"' : '' ?>>« Anterior</a>
 
-                        <?php if ($pagina_aud < $total_paginas_aud): ?>
-                            <a class="pagination__link" rel="next" href="<?= htmlspecialchars(admin_url_listado(['pagina_aud' => $pagina_aud + 1]), ENT_QUOTES, 'UTF-8') ?>">Siguiente »</a>
-                        <?php else: ?>
-                            <span class="pagination__link pagination__link--disabled" aria-disabled="true">Siguiente »</span>
-                        <?php endif; ?>
-                    </nav>
-                <?php endif; ?>
+<span class="pagination__info" id="auditoria-info">
+Página <?= (int) $pagina_aud ?> de <?= (int) $total_paginas_aud ?> · <?= (int) $total_auditoria ?> movimientos
+</span>
+
+<a class="pagination__link<?= $pagina_aud >= $total_paginas_aud ? ' pagination__link--disabled' : '' ?>" id="auditoria-next" rel="next"
+href="<?= htmlspecialchars(admin_url_listado(['pagina_aud' => min($total_paginas_aud, $pagina_aud + 1), 'cat_aud' => $cat_aud]), ENT_QUOTES, 'UTF-8') ?>"
+<?= $pagina_aud >= $total_paginas_aud ? 'aria-disabled="true" tabindex="-1"' : '' ?>>Siguiente »</a>
+</nav>
             </section>
             <?php endif; ?>
             </div><!-- /tab-auditoria -->
@@ -1582,12 +1614,17 @@ if ($es_admin) {
             }
         }
 
-        function aplicarFiltro() {
-            // Toda búsqueda nueva reinicia la paginación de ambos listados a 1.
-            var destino = 'admin_panel.php?buscar=' + encodeURIComponent(input.value.trim())
-                + '&pagina=1&pagina_aud=1';
-            window.location.assign(destino);
-        }
+function aplicarFiltro() {
+  // En Auditoría el filtrado es AJAX: este script no debe navegar.
+  var tabAud = document.getElementById('tab-auditoria');
+  if (tabAud && tabAud.classList.contains('is-active')) {
+    return;
+  }
+  // Toda búsqueda nueva reinicia la paginación de ambos listados a 1.
+  var destino = 'admin_panel.php?buscar=' + encodeURIComponent(input.value.trim())
+  + '&pagina=1&pagina_aud=1';
+  window.location.assign(destino);
+}
 
         // Debounce: solo se navega cuando el usuario deja de escribir 300 ms.
         input.addEventListener('input', function () {
@@ -3125,6 +3162,215 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
             document.body.appendChild(a); a.click(); document.body.removeChild(a);
         });
     })();
-    </script>
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  'use strict';
+
+  var contenedor = document.getElementById('auditoria-tabla-container');
+  var tbody = document.getElementById('auditoria-tbody');
+  if (!contenedor || !tbody) return;
+
+  var nav = document.getElementById('auditoria-paginacion');
+  var info = document.getElementById('auditoria-info');
+  var prev = document.getElementById('auditoria-prev');
+  var next = document.getElementById('auditoria-next');
+  var buscador = document.getElementById('buscador');
+  var botonesCat = document.querySelectorAll('.audit-cat');
+
+  var catActual = contenedor.getAttribute('data-cat-aud') || 'sesiones';
+  var paginaActual = parseInt((nav && nav.getAttribute('data-pagina')) || '1', 10);
+  if (!paginaActual || paginaActual < 1) paginaActual = 1;
+  var controlador = null;
+  var temporizador = null;
+
+  function escapeHTML(valor) {
+    var mapa = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+    return String(valor == null ? '' : valor).replace(/[&<>"']/g, function (c) {
+      return mapa[c];
+    });
+  }
+
+  function tabAuditoriaActiva() {
+    var tab = document.getElementById('tab-auditoria');
+    return !!(tab && tab.classList.contains('is-active'));
+  }
+
+  function urlListado(pagina) {
+    var params = new URLSearchParams();
+    params.set('cat_aud', catActual);
+    if (pagina > 1) params.set('pagina_aud', String(pagina));
+    var q = buscador ? buscador.value.trim() : '';
+    if (q) params.set('buscar', q);
+    return 'admin_panel.php?' + params.toString() + '#tab-auditoria';
+  }
+
+  function actualizarURL() {
+    try {
+      history.replaceState(null, '', urlListado(paginaActual));
+    } catch (error) {
+      // Navegadores sin History API: la vista sigue funcionando.
+    }
+  }
+
+  function marcarCategoria(categoria) {
+    Array.prototype.forEach.call(botonesCat, function (boton) {
+      var activa = boton.getAttribute('data-cat-aud') === categoria;
+      boton.classList.toggle('is-active', activa);
+      boton.setAttribute('aria-selected', activa ? 'true' : 'false');
+    });
+  }
+
+  function pintarConteos(conteos) {
+    Object.keys(conteos || {}).forEach(function (clave) {
+      var badge = document.querySelector('[data-count-aud="' + clave + '"]');
+      if (badge) badge.textContent = String(Number(conteos[clave]) || 0);
+    });
+  }
+
+  function pintarFilas(filas) {
+    if (!filas.length) {
+      tbody.innerHTML = '<tr class="audit-empty-row"><td colspan="5" class="audit-empty-cell">No hay movimientos en esta categoría</td></tr>';
+      return;
+    }
+    var html = '';
+    filas.forEach(function (fila) {
+      var clase = escapeHTML(fila.clase || 'badge-neutral');
+      html += '<tr>' +
+        '<td data-label="Fecha" style="white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--text-secondary);">' + escapeHTML(fila.fecha) + '</td>' +
+        '<td data-label="Usuario">' + escapeHTML(fila.nombre_completo || 'Sistema') + '</td>' +
+        '<td data-label="Acción"><span class="badge ' + clase + '">' + escapeHTML(fila.etiqueta || fila.accion) + '</span></td>' +
+        '<td data-label="Detalle" style="color:var(--text-secondary);">' + escapeHTML(fila.detalle) + '</td>' +
+        '<td class="td-ip" data-label="IP">' + escapeHTML(fila.ip) + '</td>' +
+      '</tr>';
+    });
+    tbody.innerHTML = html;
+  }
+
+  function marcarBoton(boton, deshabilitado) {
+    if (!boton) return;
+    if (deshabilitado) {
+      boton.classList.add('pagination__link--disabled');
+      boton.setAttribute('aria-disabled', 'true');
+      boton.setAttribute('tabindex', '-1');
+    } else {
+      boton.classList.remove('pagination__link--disabled');
+      boton.removeAttribute('aria-disabled');
+      boton.removeAttribute('tabindex');
+    }
+  }
+
+  function pintarPaginacion(datos) {
+    var totalPaginas = Math.max(1, Number(datos.total_paginas) || 1);
+    var totalRegistros = Number(datos.total_registros) || 0;
+    paginaActual = Math.max(1, Number(datos.pagina) || 1);
+
+    if (info) {
+      info.textContent = 'Página ' + paginaActual + ' de ' + totalPaginas + ' · ' + totalRegistros + ' movimientos';
+    }
+    if (nav) {
+      nav.hidden = totalPaginas <= 1;
+      nav.setAttribute('data-pagina', String(paginaActual));
+    }
+    marcarBoton(prev, paginaActual <= 1);
+    marcarBoton(next, paginaActual >= totalPaginas);
+    if (prev) prev.setAttribute('href', urlListado(Math.max(1, paginaActual - 1)));
+    if (next) next.setAttribute('href', urlListado(Math.min(totalPaginas, paginaActual + 1)));
+  }
+
+  function cargar(categoria, pagina) {
+    if (controlador) controlador.abort();
+    var miControlador = new AbortController();
+  catActual = categoria;
+  marcarCategoria(categoria);
+  contenedor.setAttribute('data-cat-aud', categoria);
+    controlador = miControlador;
+
+    var params = new URLSearchParams();
+    params.set('cat_aud', categoria);
+    params.set('pagina', String(pagina));
+    var q = buscador ? buscador.value.trim() : '';
+    if (q) params.set('buscar', q);
+
+    contenedor.setAttribute('aria-busy', 'true');
+    fetch('api/v1/auditoria_listar.php?' + params.toString(), {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' },
+      signal: miControlador.signal
+    }).then(function (respuesta) {
+      if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+      return respuesta.json();
+    }).then(function (datos) {
+      if (!datos || datos.success !== true) throw new Error('Respuesta inválida');
+      catActual = categoria;
+      paginaActual = Math.max(1, Number(datos.pagina) || 1);
+      pintarConteos(datos.conteos || {});
+      pintarFilas(datos.filas || []);
+      pintarPaginacion(datos);
+      marcarCategoria(catActual);
+      contenedor.setAttribute('data-cat-aud', catActual);
+      actualizarURL();
+      if (controlador === miControlador) contenedor.removeAttribute('aria-busy');
+    }).catch(function (error) {
+      if (error && error.name === 'AbortError') return;
+      tbody.innerHTML = '<tr class="audit-empty-row"><td colspan="5" class="audit-empty-cell">No se pudo cargar la auditoría. Intenta de nuevo.</td></tr>';
+      if (controlador === miControlador) contenedor.removeAttribute('aria-busy');
+    });
+  }
+
+  Array.prototype.forEach.call(botonesCat, function (boton) {
+    boton.addEventListener('click', function (evento) {
+      evento.preventDefault();
+      var categoria = boton.getAttribute('data-cat-aud');
+      if (!categoria) return;
+      window.clearTimeout(temporizador);
+      cargar(categoria, 1);
+    });
+  });
+
+  if (prev) {
+    prev.addEventListener('click', function (evento) {
+      evento.preventDefault();
+      if (prev.getAttribute('aria-disabled') === 'true') return;
+      cargar(catActual, Math.max(1, paginaActual - 1));
+    });
+  }
+
+  if (next) {
+    next.addEventListener('click', function (evento) {
+      evento.preventDefault();
+      if (next.getAttribute('aria-disabled') === 'true') return;
+      cargar(catActual, paginaActual + 1);
+    });
+  }
+
+  if (buscador) {
+    buscador.addEventListener('input', function () {
+      if (!tabAuditoriaActiva()) return;
+      window.clearTimeout(temporizador);
+      temporizador = window.setTimeout(function () {
+        cargar(catActual, 1);
+      }, 300);
+    });
+
+    if (buscador.form) {
+      buscador.form.addEventListener('submit', function (evento) {
+        if (!tabAuditoriaActiva()) return;
+        evento.preventDefault();
+        window.clearTimeout(temporizador);
+        cargar(catActual, 1);
+      });
+    }
+  }
+
+  // El conmutador de pestañas reescribe el hash: restauramos ?cat_aud.
+  Array.prototype.forEach.call(document.querySelectorAll('.admin-tab-link[data-tab="tab-auditoria"]'), function (enlace) {
+    enlace.addEventListener('click', function () {
+      window.setTimeout(actualizarURL, 0);
+    });
+  });
+});
+</script>
 </body>
 </html>
