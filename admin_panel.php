@@ -984,6 +984,15 @@ if ($es_admin) {
             </div>
         </header>
 
+        <?php
+        // Badges del menú: ámbar mientras hay trabajo pendiente, neutro en cero.
+        $badge_caja_n = count($reservas_pendientes_caja);
+        $badge_recargas_n = (int) $total_recargas_pendientes;
+        $clase_badge_menu = static function (int $n): string {
+            return 'admin-tab-badge ' . ($n > 0 ? 'is-alerta' : 'is-cero');
+        };
+        ?>
+
         <!-- Sidebar Lateral con Estadísticas -->
         <aside class="sidebar admin-sidebar">
             <div class="sidebar-header">
@@ -1018,11 +1027,11 @@ if ($es_admin) {
                 <?php if ($es_admin): ?>
                     <a href="#tab-caja" class="sidebar-link admin-tab-link" data-tab="tab-caja">
                         <span>Caja</span>
-                        <span class="admin-tab-badge" id="badge-caja"><?= count($reservas_pendientes_caja) ?></span>
+                        <span class="<?= $clase_badge_menu($badge_caja_n) ?>" id="badge-caja"><?= $badge_caja_n ?></span>
                     </a>
                     <a href="#tab-recargas" class="sidebar-link admin-tab-link" data-tab="tab-recargas">
                         <span>Recargas</span>
-                        <span class="admin-tab-badge" id="badge-recargas"><?= $total_recargas_pendientes ?></span>
+                        <span class="<?= $clase_badge_menu($badge_recargas_n) ?>" id="badge-recargas"><?= $badge_recargas_n ?></span>
                     </a>
                     <a href="#tab-analitica" class="sidebar-link admin-tab-link" data-tab="tab-analitica">
                         <span>Analítica</span>
@@ -1042,11 +1051,11 @@ if ($es_admin) {
             <?php if ($es_admin): ?>
                 <a href="#tab-caja" class="sidebar-link admin-tab-link" data-tab="tab-caja">
                     <span>Caja</span>
-                    <span class="admin-tab-badge"><?= count($reservas_pendientes_caja) ?></span>
+                    <span class="<?= $clase_badge_menu($badge_caja_n) ?>" data-badge-menu="caja"><?= $badge_caja_n ?></span>
                 </a>
                 <a href="#tab-recargas" class="sidebar-link admin-tab-link" data-tab="tab-recargas">
                     <span>Recargas</span>
-                    <span class="admin-tab-badge"><?= $total_recargas_pendientes ?></span>
+                    <span class="<?= $clase_badge_menu($badge_recargas_n) ?>" data-badge-menu="recargas"><?= $badge_recargas_n ?></span>
                 </a>
                 <a href="#tab-analitica" class="sidebar-link admin-tab-link" data-tab="tab-analitica">
                     <span>Analítica</span>
@@ -1060,10 +1069,10 @@ if ($es_admin) {
         <!-- Contenido Principal -->
         <main class="app-main admin-main">
 
-            <div class="greeting-section">
-                <p class="date-text">MÓDULO DE ATENCIÓN</p>
-                <h1>Validación de Fichas</h1>
-                <p class="subtitle">Verifica el código de reserva presentado por el aprendiz antes de despachar el almuerzo.</p>
+            <div class="greeting-section" id="encabezado-modulo">
+                <p class="date-text" id="encabezado-kicker">MÓDULO DE ATENCIÓN</p>
+                <h1 id="encabezado-titulo">Validación de Fichas</h1>
+                <p class="subtitle" id="encabezado-subtitulo">Verifica el código de reserva presentado por el aprendiz antes de despachar el almuerzo.</p>
             </div>
 
             <!-- Mensajes Flash de Alerta -->
@@ -1108,10 +1117,18 @@ if ($es_admin) {
                     </div>
 
                     <div class="qr-station-body">
-                        <div class="qr-reader-wrap">
-                            <div id="qr-reader" class="qr-reader" aria-label="Lector de código QR"></div>
-                            <p class="qr-reader-hint">Apunta la cámara trasera al código QR del comprobante.</p>
+                <div class="qr-reader-wrap">
+                    <div class="qr-reader-viewport">
+                        <div id="qr-reader" class="qr-reader" aria-label="Lector de código QR"></div>
+                        <div class="qr-reticle" aria-hidden="true">
+                            <span class="qr-reticle__corner qr-reticle__corner--tl"></span>
+                            <span class="qr-reticle__corner qr-reticle__corner--tr"></span>
+                            <span class="qr-reticle__corner qr-reticle__corner--bl"></span>
+                            <span class="qr-reticle__corner qr-reticle__corner--br"></span>
                         </div>
+                    </div>
+                    <p class="qr-reader-hint">Apunta la cámara trasera al código QR del comprobante.</p>
+                </div>
 
                         <div class="qr-manual-wrap">
                             <label for="qr-manual-input" class="qr-manual-label">Respaldo manual / pistola láser</label>
@@ -1352,9 +1369,9 @@ if ($es_admin) {
                                         $estado_r_label = $estado_r === 'aprobada' ? 'Aprobada' : ($estado_r === 'rechazada' ? 'Rechazada' : 'Pendiente');
                                     ?>
                                     <tr>
-                                        <td>
-                                            <strong><?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?></strong><br>
-                                            <span style="font-size: 0.75rem; color: var(--text-secondary);">
+                    <td class="celda-aprendiz">
+                        <strong class="celda-aprendiz__nombre" title="<?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?></strong><br>
+                                            <span class="celda-aprendiz__doc">
                                                 DOC. <?= htmlspecialchars((string) $recarga['documento'], ENT_QUOTES, 'UTF-8') ?>
                                                 · Saldo: $<?= number_format((int) $recarga['saldo_cop'], 0, ',', '.') ?>
                                             </span>
@@ -1425,7 +1442,7 @@ if ($es_admin) {
                             <h2 id="analytics-title" class="section-title">Estadísticas de Hoy</h2>
                         </div>
                         <div class="section-header__right">
-                            <button type="button" class="btn btn-sm btn-outline-primary" id="btn-export-analytics-csv">Exportar CSV</button>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btn-export-analytics-csv" title="Descargar la analítica del día en formato CSV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>Exportar CSV</span></button>
                         </div>
                     </div>
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px;">
@@ -1596,8 +1613,16 @@ if ($es_admin) {
     .qr-btn{min-width:160px}
     .qr-station-body{display:flex;flex-direction:column;gap:24px}
     .qr-reader-wrap{max-width:520px;width:100%;margin:0 auto}
+.qr-reader-viewport{position:relative;width:100%;max-width:560px}
     .qr-reader{width:100%;max-width:560px;aspect-ratio:4/3;min-height:300px;border-radius:8px;overflow:hidden;background:#0f172a}
     .qr-reader video,.qr-reader img{border-radius:8px}
+.qr-reticle{position:absolute;inset:12%;pointer-events:none;border-radius:12px}
+.qr-reticle__corner{position:absolute;width:34px;height:34px;border:0 solid #FFFFFF;filter:drop-shadow(0 0 2px rgba(11,59,30,.7))}
+.qr-reticle__corner--tl{top:0;left:0;border-top-width:4px;border-left-width:4px;border-top-left-radius:12px}
+.qr-reticle__corner--tr{top:0;right:0;border-top-width:4px;border-right-width:4px;border-top-right-radius:12px}
+.qr-reticle__corner--bl{bottom:0;left:0;border-bottom-width:4px;border-left-width:4px;border-bottom-left-radius:12px}
+.qr-reticle__corner--br{bottom:0;right:0;border-bottom-width:4px;border-right-width:4px;border-bottom-right-radius:12px}
+.qr-reader-viewport:not(:has(video)) .qr-reticle{opacity:.55}
     .qr-reader-hint{margin:8px 0 0;font-size:.8125rem;color:var(--text-secondary,#475569)}
     .qr-manual-wrap{background:#f8fafc;border:1px solid var(--border,#E2E8F0);border-radius:12px;padding:16px}
     .qr-manual-label{display:block;font-size:.8125rem;font-weight:700;color:var(--text-primary,#0f172a);margin-bottom:4px}
@@ -2497,6 +2522,7 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
       var total = lista.length;
       setTexto('recargas-header-count', total);
       setTexto('sidebar-recargas-count', total);
+        fijarBadgeMenu('recargas', total);
 
       // Si el administrador está editando un input, no tocar el DOM de la
       // sección para no robar el foco; solo actualizar los contadores.
@@ -2565,8 +2591,8 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
           accion = '<span class="status-badge status-badge--danger">✗ Rechazada</span>';
         }
         html += '<tr>' +
-          '<td><strong>' + escapeHtmlHtml(r.nombre_completo || '') + '</strong><br>' +
-          '<span style="font-size:0.75rem;color:var(--text-secondary);">' + doc + ' · Saldo: ' + saldo + '</span></td>' +
+          '<td class="celda-aprendiz"><strong class="celda-aprendiz__nombre" title="' + escapeAttr(r.nombre_completo || '') + '">' + escapeHtmlHtml(r.nombre_completo || '') + '</strong><br>' +
+          '<span class="celda-aprendiz__doc">' + doc + ' · Saldo: ' + saldo + '</span></td>' +
           '<td><strong>$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + '</strong></td>' +
           '<td>' + (r.metodo === 'efectivo' ? 'Efectivo en caja' : escapeHtmlHtml(r.metodo || '—')) + '</td>' +
           '<td>' + ref + '</td>' +
@@ -2583,6 +2609,19 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
       nodo.dataset.pollSnap = String(total);
       section.appendChild(nodo);
     }
+
+        // Los badges del menú comparten la semántica ámbar/neutro del servidor.
+        function fijarBadgeMenu(clave, valor) {
+            var n = Math.max(0, parseInt(valor, 10) || 0);
+            var nodos = document.querySelectorAll(
+                clave === 'caja' ? '#badge-caja, [data-badge-menu="caja"]' : '#badge-recargas, [data-badge-menu="recargas"]'
+            );
+            Array.prototype.forEach.call(nodos, function (badge) {
+                if (badge.textContent !== String(n)) badge.textContent = String(n);
+                badge.classList.toggle('is-alerta', n > 0);
+                badge.classList.toggle('is-cero', n === 0);
+            });
+        }
 
     function escapeHtmlHtml(s) {
       return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -2615,6 +2654,7 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     if (esRolConContadores()) live.fijarContadores(json.contadores);
     if (json.fichas_hoy) live.sincronizarFichas(json.fichas_hoy);
     if (json.pendientes_caja) live.sincronizarCaja(json.pendientes_caja);
+            if (Array.isArray(json.pendientes_caja)) fijarBadgeMenu('caja', json.pendientes_caja.length);
     }
     if (json.recargas_pendientes) {
     renderRecargasPendientes(json.recargas_pendientes);
@@ -2730,54 +2770,105 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     })();
     </script>
 
-    <!-- Tab switching via hash and panel visibility -->
+    <!-- Pestañas + encabezado dinámico: hash, aria-selected y título del módulo -->
     <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Hilfestellung: TABS ADMIN WHITELIST
-        var TABS_ADMIN = ['tab-escaner','tab-caja','tab-recargas','tab-analitica','tab-auditoria'];
-        
-        function activateTab(tabId) {
-            // Validar en whitelist
-            if (!TABS_ADMIN.includes(tabId)) tabId = 'tab-escaner';
-            
-            // Actualizar links
-            document.querySelectorAll('.admin-tab-link').forEach(function(l) {
-                l.classList.toggle('is-active', l.getAttribute('data-tab')===tabId);
-                l.setAttribute('aria-selected', l.getAttribute('data-tab')===tabId);
-            });
-            // Actualizar paneles
-            document.querySelectorAll('.admin-tab-panel').forEach(function(p) {
-                p.classList.remove('is-active','d-block');
-                p.style.display = 'none';
-            });
-            var target = document.getElementById(tabId);
-            if (target) { target.classList.add('is-active'); target.style.display = 'block'; }
-            
-            // history.replaceState sin recargar
-            history.replaceState(null, '', '#'+tabId);
+    (function () {
+        'use strict';
+
+        var TABS_ADMIN = ['tab-escaner', 'tab-caja', 'tab-recargas', 'tab-analitica', 'tab-auditoria'];
+
+        // Cada pestaña define el rubro y el título del encabezado principal. Se
+        // conservan separados (kicker + h1) para no romper la jerarquía visual.
+        var ENCABEZADOS = {
+            'tab-escaner': {
+                kicker: 'MÓDULO DE ATENCIÓN',
+                titulo: 'Validación de Fichas',
+                subtitulo: 'Verifica el código de reserva presentado por el aprendiz antes de despachar el almuerzo.'
+            },
+            'tab-caja': {
+                kicker: 'GESTIÓN DE CAJA',
+                titulo: 'Reservas Pendientes',
+                subtitulo: 'Confirmación y cobro de almuerzos en efectivo o Nequi directo.'
+            },
+            'tab-recargas': {
+                kicker: 'BILLETERA INTERNA',
+                titulo: 'Solicitudes de Recarga',
+                subtitulo: 'Revisión y aprobación de comprobantes de saldo para aprendices.'
+            },
+            'tab-analitica': {
+                kicker: 'REPORTES Y ESTADÍSTICAS',
+                titulo: 'Métricas del Servicio',
+                subtitulo: 'Rendimiento de entregas, horas pico y canales de pago de hoy.'
+            },
+            'tab-auditoria': {
+                kicker: 'SEGURIDAD Y AUDITORÍA',
+                titulo: 'Registro de Eventos',
+                subtitulo: 'Trazabilidad detallada de inicios de sesión, recargas y canjes.'
+            }
+        };
+
+        function fijarTexto(id, texto) {
+            var el = document.getElementById(id);
+            if (el && el.textContent !== texto) el.textContent = texto;
         }
-        
-        // Click handlers en la barra de tabs
-        document.querySelectorAll('.admin-tab-link').forEach(function(link) {
-            link.addEventListener('click', function(e) {
-                var tid = this.getAttribute('data-tab');
-                activateTab(tid);
-                e.preventDefault();
+
+        function actualizarEncabezado(tabId) {
+            var datos = ENCABEZADOS[tabId] || ENCABEZADOS['tab-escaner'];
+            fijarTexto('encabezado-kicker', datos.kicker);
+            fijarTexto('encabezado-titulo', datos.titulo);
+            fijarTexto('encabezado-subtitulo', datos.subtitulo);
+            document.title = datos.titulo + ' | Panel de Cafetería | SENA';
+        }
+
+        function activateTab(tabId) {
+            // Whitelist + existencia real del panel: cocina no tiene todos los tabs.
+            if (TABS_ADMIN.indexOf(tabId) === -1 || !document.getElementById(tabId)) tabId = 'tab-escaner';
+
+            document.querySelectorAll(".admin-tab-link").forEach(function (link) {
+                var activo = link.getAttribute("data-tab") === tabId;
+                link.classList.toggle("is-active", activo);
+                link.setAttribute("aria-selected", activo ? "true" : "false");
+            });
+
+            document.querySelectorAll(".admin-tab-panel").forEach(function (panel) {
+                panel.classList.remove("is-active", "d-block");
+                panel.style.display = "none";
+            });
+
+            var target = document.getElementById(tabId);
+            if (target) {
+                target.classList.add("is-active");
+                target.style.display = "block";
+            }
+
+            actualizarEncabezado(tabId);
+
+            if (window.location.hash !== "#" + tabId) {
+                history.replaceState(null, "", "#" + tabId);
+            }
+        }
+
+        document.querySelectorAll(".admin-tab-link").forEach(function (link) {
+            link.addEventListener("click", function (evento) {
+                evento.preventDefault();
+                activateTab(this.getAttribute("data-tab"));
             });
         });
-        
-        // Al cargar, activar pestaña según hash
-        var hash = window.location.hash;
-        if (hash) {
-            var btn = document.querySelector('a[data-tab="'+hash.slice(1)+'"]');
-            if (btn) activateTab(hash.slice(1));
-            else history.replaceState(null, '', '#tab-escaner');
-        } else {
-            // Fallback: primero link activo
-            var first = document.querySelector('.admin-tab-link.is-active');
-            if (!first) activateTab('tab-escaner');
+
+        // Atrás/Adelante del navegador sobre el hash: el encabezado se resincroniza.
+        window.addEventListener("hashchange", function () {
+            activateTab(String(window.location.hash || "").replace(/^#/, ""));
+        });
+
+        // Carga inicial: hash válido > enlace activo del servidor > escáner.
+        var hashInicial = String(window.location.hash || "").replace(/^#/, "");
+        if (TABS_ADMIN.indexOf(hashInicial) === -1) {
+            var primero = document.querySelector(".admin-tab-link.is-active");
+            var tabActivo = primero ? primero.getAttribute("data-tab") : "";
+            hashInicial = TABS_ADMIN.indexOf(tabActivo) !== -1 ? tabActivo : "tab-escaner";
         }
-    });
+        activateTab(hashInicial);
+    })();
     </script>
 
     <!-- Buscador global: filtrado cliente sin recargar -->
@@ -2828,45 +2919,168 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
         var modData = <?= json_encode($chart_mod_valores ?? [0,0]) ?>;
         
         var chartHora=null, chartMod=null;
-        
-        function buildCharts(){
-            if (typeof Chart==='undefined') return;
+
+        // El backend puede mandar 2 o 3 canales segun el dia. Estos son los
+        // nombres que llegan en los labels (minusculas, sin tildes).
+        var COLOR_CANAL = {
+            'saldo': '#0B3B1E',
+            'nequi': '#0284C7',
+            'efectivo': '#D97706'
+        };
+        var COLORES_RESPALDO = ["#64748B", "#0EA5E9", "#F59E0B", "#8B5CF6"];
+
+        function colorPorCanal(etiqueta, indice) {
+            var clave = String(etiqueta == null ? "" : etiqueta)
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-z]/g, "");
+            if (COLOR_CANAL[clave]) return COLOR_CANAL[clave];
+            if (clave.indexOf('saldo') === 0 || clave.indexOf('billetera') === 0) return COLOR_CANAL.saldo;
+            if (clave.indexOf('nequi') !== -1) return COLOR_CANAL.nequi;
+            if (clave.indexOf('efectivo') !== -1 || clave.indexOf('caja') !== -1) return COLOR_CANAL.efectivo;
+            return COLORES_RESPALDO[indice % COLORES_RESPALDO.length];
+        }
+
+        function construirCharts(){
+            if (typeof Chart === 'undefined') return;
             var ctxH = document.getElementById('chart-entregas-hora');
             var ctxM = document.getElementById('chart-modalidad-pago');
-            if (ctxH && !chartHora){
+
+            if (ctxH && !chartHora) {
                 chartHora = new Chart(ctxH, {
                     type: 'bar',
-                    data: { labels: horaLabels, datasets: [{ label: 'Entregas', data: horaData, backgroundColor: 'rgba(53,162,235,0.5)', borderColor: 'rgba(53,162,235,1)', borderWidth: 1 }] },
-                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+                    data: {
+                        labels: horaLabels,
+                        datasets: [{
+                            label: 'Entregas',
+                            data: horaData,
+                            backgroundColor: 'rgba(11, 59, 30, 0.72)',
+                            borderColor: '#0B3B1E',
+                            borderWidth: 1,
+                            borderRadius: 4,
+                            maxBarThickness: 28
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        layout: {
+                            // Holgura inferior: las etiquetas de hora no se recortan.
+                            padding: { top: 8, right: 8, bottom: 24, left: 4 }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: "rgba(15, 23, 42, 0.94)",
+                                titleColor: "#F8FAFC",
+                                bodyColor: "#E2E8F0",
+                                borderColor: "#334155",
+                                borderWidth: 1,
+                                cornerRadius: 6,
+                                padding: 10,
+                                displayColors: false,
+                                callbacks: {
+                                    label: function (contexto) {
+                                        var valor = Number(contexto.parsed.y || 0);
+                                        return valor + (valor === 1 ? ' entrega' : ' entregas');
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                ticks: {
+                                    autoSkip: true,
+                                    maxRotation: 0,
+                                    minRotation: 0,
+                                    color: "#64748B",
+                                    font: { size: 11 }
+                                }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: "rgba(148, 163, 184, 0.25)" },
+                                ticks: { precision: 0, color: "#64748B" }
+                            }
+                        }
+                    }
                 });
             }
-            if (ctxM && !chartMod){
+
+            if (ctxM && !chartMod) {
+                var etiquetas = Array.isArray(modLabels) ? modLabels : [];
+                var colores = etiquetas.map(function (etiqueta, indice) {
+                    return colorPorCanal(etiqueta, indice);
+                });
+                if (!colores.length) colores = [COLOR_CANAL.saldo];
                 chartMod = new Chart(ctxM, {
                     type: 'doughnut',
-                    data: { labels: modLabels, datasets: [{ data: modData, backgroundColor: ['#35a2eb','#ffc107','#28a745','#dc3545'] }] },
-                    options: { responsive: true, maintainAspectRatio: false }
+                    data: {
+                        labels: etiquetas,
+                        datasets: [{
+                            data: modData,
+                            backgroundColor: colores,
+                            borderColor: "#FFFFFF",
+                            borderWidth: 2,
+                            hoverOffset: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: "62%",
+                        layout: { padding: { top: 4, right: 8, bottom: 4, left: 8 } },
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                                labels: { boxWidth: 12, boxHeight: 12, usePointStyle: true, color: "#334155" }
+                            },
+                            tooltip: {
+                                backgroundColor: "rgba(15, 23, 42, 0.94)",
+                                titleColor: "#F8FAFC",
+                                bodyColor: "#E2E8F0",
+                                borderColor: "#334155",
+                                borderWidth: 1,
+                                cornerRadius: 6,
+                                padding: 10,
+                                callbacks: {
+                                    label: function (contexto) {
+                                        var total = contexto.dataset.data.reduce(function (a, b) {
+                                            return a + Number(b || 0);
+                                        }, 0);
+                                        var valor = Number(contexto.parsed || 0);
+                                        var pct = total > 0 ? Math.round((valor / total) * 100) : 0;
+                                        return " " + contexto.label + ": " + valor + " (" + pct + "%)";
+                                    }
+                                }
+                            }
+                        }
+                    }
                 });
-            }
         }
+        }
+        
         function resizeCharts(){
             if (chartHora) chartHora.resize();
             if (chartMod) chartMod.resize();
         }
-        
+
         // Cuando se muestre la pestaña analytics, redibujar
         document.querySelectorAll('.admin-tab-link').forEach(function(l){
             l.addEventListener('click', function(){
                 setTimeout(function(){
-                    buildCharts();
+                    construirCharts();
                     resizeCharts();
                 }, 50);
             });
         });
         
         if (document.readyState==='loading'){
-            document.addEventListener('DOMContentLoaded', buildCharts);
+            document.addEventListener('DOMContentLoaded', construirCharts);
         } else {
-            buildCharts();
+            construirCharts();
         }
     })();
     </script>

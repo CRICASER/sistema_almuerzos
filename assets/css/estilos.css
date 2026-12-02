@@ -1665,27 +1665,28 @@ p {
 
 .admin-sidebar .admin-tab-link.is-active,
 .admin-sidebar .admin-tab-link[aria-selected="true"] {
-    background-color: rgba(11, 59, 30, 0.10);
+    background-color: #ECFDF5;
     color: #0B3B1E;
     border-left-color: #0B3B1E;
     font-weight: 700;
 }
 
+/* Forma base del contador. El color lo deciden las clases semánticas
+   .is-alerta / .is-cero de la sección 19.2 (pendientes vs. cero). */
 .admin-tab-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 1.25rem;
+    min-width: 1.5rem;
     height: 1.25rem;
-    padding: 0 0.35rem;
+    padding: 0 0.4rem;
     margin-left: 0.35rem;
     border-radius: 999px;
-    background: #dc2626;
-    color: #FFFFFF;
     font-size: 0.6875rem;
     font-weight: 700;
     line-height: 1;
     vertical-align: middle;
+    font-variant-numeric: tabular-nums;
 }
 
 /* Barra móvil de tabs: oculta en escritorio, visible en <= 900px */
@@ -1736,11 +1737,6 @@ p {
         font-weight: 700;
     }
 
-    .admin-mobile-tabs .admin-tab-link.is-active .admin-tab-badge,
-    .admin-mobile-tabs .admin-tab-link[aria-selected="true"] .admin-tab-badge {
-        background: #FFFFFF;
-        color: #0B3B1E;
-    }
 
     .admin-mobile-tabs .admin-tab-link:focus-visible {
         outline: 2px solid #0B3B1E;
@@ -3362,5 +3358,228 @@ input[type="submit"].is-procesando {
  outline: 2px solid #86EFAC;
  outline-offset: -2px;
  }
+}
+
+/* ==========================================================================
+   19. PULIDO VISUAL DEL DASHBOARD (encabezado, menú, tablas y analítica)
+   ========================================================================== */
+
+/* --- 19.1 Estado activo uniforme: TODOS los enlaces del sidebar ---------- */
+.admin-sidebar .nav-sidebar .admin-tab-link.is-active,
+.admin-sidebar .nav-sidebar .admin-tab-link[aria-selected="true"],
+.admin-sidebar .nav-sidebar .admin-tab-link.is-active:hover,
+.admin-sidebar .nav-sidebar .admin-tab-link[aria-selected="true"]:hover {
+    background-color: #ECFDF5;
+    border-left: 4px solid #0B3B1E;
+    color: #0B3B1E;
+    font-weight: 700;
+    padding-left: calc(var(--space-12) - 2px);
+}
+
+.admin-sidebar .nav-sidebar .admin-tab-link:focus-visible {
+    outline: 2px solid #0B3B1E;
+    outline-offset: 2px;
+}
+
+/* --- 19.2 Badges del menú: ámbar con pendientes, neutro en cero ---------- */
+.admin-tab-badge.is-alerta {
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #F59E0B;
+}
+
+.admin-tab-badge.is-cero {
+    background: #F1F5F9;
+    color: #475569;
+    border: 1px solid transparent;
+}
+
+/* En la barra móvil el enlace activo es sólido verde: el contador se adapta.
+   Con pendientes conserva el ámbar para no perder la señal de urgencia. */
+.admin-mobile-tabs .admin-tab-link.is-active .admin-tab-badge.is-cero,
+.admin-mobile-tabs .admin-tab-link[aria-selected="true"] .admin-tab-badge.is-cero {
+    background: #FFFFFF;
+    color: #0B3B1E;
+    border-color: #FFFFFF;
+}
+
+.admin-mobile-tabs .admin-tab-link.is-active .admin-tab-badge.is-alerta,
+.admin-mobile-tabs .admin-tab-link[aria-selected="true"] .admin-tab-badge.is-alerta {
+    background: #FEF3C7;
+    color: #92400E;
+    border-color: #F59E0B;
+}
+
+/* --- 19.3 Tablas del panel: celdas centradas, badges sin recortes --------- */
+.admin-main .data-table td {
+    vertical-align: middle;
+    overflow-wrap: break-word;
+}
+
+.admin-main .data-table th {
+    white-space: nowrap;
+}
+
+.status-badge {
+    display: inline-block;
+    white-space: nowrap;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.35;
+    vertical-align: middle;
+}
+
+.status-badge--success {
+    background: #DCFCE7;
+    color: #166534;
+    border: 1px solid #86EFAC;
+}
+
+.status-badge--warning {
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #F59E0B;
+}
+
+.status-badge--danger {
+    background: #FEE2E2;
+    color: #991B1B;
+    border: 1px solid #FCA5A5;
+}
+
+/* --- 19.4 Recargas: scroll limpio, nombres acotados y pie sin líneas ----- */
+#tab-recargas .history-section,
+#recargas-saldo {
+    /* Ningún borde o sombra huérfano al pie de la tarjeta. */
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+#recargas-saldo > .data-table-container {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    scrollbar-width: thin;
+}
+
+#recargas-saldo .data-table tr:last-child td {
+    /* Última fila apoyada en el radio del contenedor, sin borde suelto. */
+    border-bottom: 0;
+}
+
+/* Ocho columnas no caben legibles en la tarjeta: la tabla conserva un ancho
+   mínimo cómodo y el contenedor aporta el scroll horizontal. Ningún valor se
+   parte en dos líneas y los chips nunca se cortan. */
+#recargas-saldo .data-table {
+    min-width: 880px;
+}
+
+#recargas-saldo .data-table th,
+#recargas-saldo .data-table td {
+    white-space: nowrap;
+}
+
+#recargas-saldo .data-table td.celda-aprendiz {
+    width: 220px;
+    min-width: 220px;
+    max-width: 220px;
+    white-space: normal;
+}
+
+/* Nombre largo en una sola línea con puntos suspensivos; el texto íntegro
+   viaja en el atributo title de la celda. */
+#recargas-saldo .celda-aprendiz__nombre {
+    display: block;
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#recargas-saldo .celda-aprendiz__doc {
+    display: block;
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+#recargas-saldo .status-badge,
+#recargas-saldo .recarga-acciones__btn {
+    white-space: nowrap;
+}
+
+/* --- 19.4b Tabla de auditoría: la columna de detalle puede ser larga ------- */
+#tab-auditoria .data-table td {
+    vertical-align: middle;
+    word-break: break-word;
+}
+
+/* --- 19.5 Estado vacío de Caja centrado y botón CSV secundario ----------- */
+#caja-zona {
+    display: flex;
+    flex-direction: column;
+    min-height: 220px;
+}
+
+#caja-zona > .empty-state--vacio {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 220px;
+}
+
+#caja-zona > .data-table-container {
+    flex: 1 1 auto;
+}
+
+#btn-export-analytics-csv {
+    width: auto;
+    max-width: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #0F172A;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+#btn-export-analytics-csv:hover {
+    background: #F8FAFC;
+    border-color: #94A3B8;
+}
+
+#btn-export-analytics-csv:focus-visible {
+    outline: 2px solid #0B3B1E;
+    outline-offset: 2px;
+}
+
+#btn-export-analytics-csv svg {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+}
+
+/* --- 19.6 Encabezado dinámico por pestaña -------------------------------- */
+#encabezado-titulo {
+    transition: opacity 0.15s ease;
 }
 
