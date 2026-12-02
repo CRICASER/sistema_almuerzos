@@ -1648,6 +1648,7 @@ p {
 
 /* En móvil (<= 900px): ocultar nav lateral; se usa .admin-mobile-tabs */
 @media (max-width: 900px) {
+    .admin-sidebar .sidebar-header,
     .admin-sidebar .nav-sidebar {
         display: none;
     }

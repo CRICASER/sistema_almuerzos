@@ -5,7 +5,7 @@
 // ============================================================================
 
 /**
- * Libera las reservas 'pendiente' cuya fecha_creacion supere el límite de
+ * Libera las reservas 'pendiente' cuya created_at supere el límite de
  * tiempo configurado en TIEMPO_EXPIRACION_MIN (config.local.php ► app.tiempo_expiracion_min).
  *
  * Se llama al inicio de index.php, admin_panel.php y dentro de la transacción
@@ -32,7 +32,7 @@ function liberar_reservas_vencidas(PDO $pdo): int
         UPDATE reservas
         SET    estado = 'liberado'
         WHERE  estado = 'pendiente'
-        AND    fecha_creacion < :limite
+        AND    created_at < :limite
     ");
     $stmt->execute([':limite' => $limite]);
 

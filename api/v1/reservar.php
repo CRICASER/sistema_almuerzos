@@ -70,6 +70,15 @@ try {
     } catch (Exception $e) {
         $codeEx = (int)$e->getCode();
         $msg = $e->getMessage();
+        if ($codeEx === 400) {
+            http_response_code(400);
+            echo json_encode([
+                'success' => false,
+                'error' => $msg,
+                'code' => 'RECARGA_PENDIENTE',
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         if ($codeEx === 402) {
             http_response_code(402);
             echo json_encode([

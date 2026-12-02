@@ -237,7 +237,7 @@ class ReservaModel
                 $pdo->rollBack();
             }
             $code = (int) $e->getCode();
-            if (in_array($code, [402, 409, 422], true)) {
+            if (in_array($code, [400, 402, 409, 422], true)) {
                 throw new Exception($e->getMessage(), $code, $e);
             }
             error_log('[RESERVA MODEL ERROR] ' . $e->getMessage());

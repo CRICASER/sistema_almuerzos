@@ -258,7 +258,7 @@ probar('Integración atómica con el flujo de reservas', function (): void {
     check(str_contains($reserva, 'descontarSaldoAlmuerzo'), 'ReservaModel descuenta saldo');
     check(str_contains($reserva, 'PAGO_CON_SALDO'), 'ReservaModel audita el pago con saldo');
     check(str_contains($reserva, '$usarSaldo'), 'ReservaModel recibe usarSaldo');
-    check(str_contains($reserva, 'in_array($code, [402, 409, 422], true)'), 'ReservaModel conserva el código 402');
+    check(str_contains($reserva, 'in_array($code, [400, 402, 409, 422], true)'), 'ReservaModel conserva el código 402');
 
     $reservar = fuente('reservar.php');
     check(str_contains($reservar, 'usar_saldo'), 'reservar.php lee usar_saldo');
@@ -334,7 +334,7 @@ probar('Interfaz de aprendiz y de administrador', function (): void {
     check(str_contains($index, 'filemtime(__DIR__'), 'Versión del CSS por filemtime');
     check(!str_contains($index, 'href="assets/css/estilos.css">'), 'Sin enlace de CSS estático');
     check(str_contains($index, 'Reservar y pagar con saldo ($2.000)'), 'Botón de pago con saldo en Sentence Case');
-    check(str_contains($index, 'Reservar y pagar en efectivo o Nequi'), 'Botón alternativo en Sentence Case');
+    check(str_contains($index, 'Pagar en efectivo / Nequi'), 'Botón alternativo en Sentence Case');
     check(str_contains($index, 'Selecciona una opción de pago arriba para generar tu código QR.'), 'Texto de estado vacío actualizado');
     check(str_contains($index, "cupo['cupo_maximo']"), 'Lee cupo_maximo de cupos_dia');
     check(str_contains($index, "cupo['cupos_totales']"), 'Mantiene compatibilidad con cupos_totales');
@@ -535,6 +535,24 @@ probar('Deduplicación de comprobante por hash en BD de prueba', function (): vo
     $hashOtro = hash('sha256', 'comprobante-otro');
     $id2 = BilleteraModel::solicitarRecarga($pdo, $usuarioId, 5000, 'nequi', 'REF4', 'comprobantes/' . str_repeat('d', 32) . '.webp', $hashOtro);
     check($id2 > 0, 'Solicitud con hash diferente aceptada');
+});
+
+probar('Regresión: tabla admin de recargas muestra estado, aprobador y acciones condicionales', function (): void {
+    $admin = fuente('admin_panel.php');
+    check(str_contains($admin, '<th>Estado</th>'), 'admin_panel.php tiene columna Estado en recargas');
+    check(str_contains($admin, '<th>Aprobado por</th>'), 'admin_panel.php tiene columna Aprobado por en recargas');
+    check(str_contains($admin, "status-badge--warning"), 'admin_panel.php mapea estado pendiente a badge warning');
+    check(str_contains($admin, "status-badge--success"), 'admin_panel.php mapea estado aprobada a badge success');
+    check(str_contains($admin, "status-badge--danger"), 'admin_panel.php mapea estado rechazada a badge danger');
+    check(str_contains($admin, 'aprobador_nombre'), 'admin_panel.php renderiza aprobador_nombre');
+    check(str_contains($admin, 'procesado_en'), 'admin_panel.php renderiza procesado_en');
+    check(str_contains($admin, 'action="procesar_recarga.php"'), 'admin_panel.php envía acciones de recarga a procesar_recarga.php');
+    check(str_contains($admin, 'value="aprobar"'), 'admin_panel.php conserva acción aprobar');
+    check(str_contains($admin, 'value="rechazar"'), 'admin_panel.php conserva acción rechazar');
+    check(str_contains($admin, "r.aprobador_nombre"), 'JS de recargas usa aprobador_nombre');
+    check(str_contains($admin, "r.procesado_en"), 'JS de recargas usa procesado_en');
+    check(str_contains($admin, '<th>Estado</th><th>Aprobado por</th><th>Acciones</th>'), 'JS de recargas renderiza cabeceras nuevas');
+    check(str_contains($admin, 'No hay recargas pendientes'), 'admin_panel.php conserva empty state de recargas');
 });
 
 probar('Sintaxis PHP de los archivos modificados', function (): void {

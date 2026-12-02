@@ -117,6 +117,14 @@ try {
             'tipo' => 'error',
             'texto' => 'Lo sentimos, los cupos para hoy están agotados.',
         ];
+    } elseif ($code === 400) {
+        http_response_code(400);
+        $_SESSION['flash_message'] = [
+            'tipo' => 'error',
+            'texto' => $mensaje,
+        ];
+        header('Location: index.php#billetera');
+        exit;
     } elseif ($code === 402) {
         $_SESSION['flash_message'] = [
             'tipo' => 'error',

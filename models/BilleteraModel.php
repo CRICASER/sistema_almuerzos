@@ -89,6 +89,15 @@ final class BilleteraModel
         return $saldo_cop - $costo_cop;
     }
 
+    public static function tieneRecargaPendiente(PDO $pdo, int $usuario_id): bool
+    {
+        $stmt = $pdo->prepare(
+            "SELECT 1 FROM recargas_saldo WHERE usuario_id = :usuario_id AND estado = 'pendiente' LIMIT 1"
+        );
+        $stmt->execute([':usuario_id' => $usuario_id]);
+        return $stmt->fetchColumn() !== false;
+    }
+
     public static function obtenerSaldo(PDO $pdo, int $usuario_id): int
     {
         $stmt = $pdo->prepare('SELECT saldo_cop FROM usuarios WHERE id = :id LIMIT 1');
@@ -207,9 +216,15 @@ final class BilleteraModel
         $limite = max(1, min(100, $limite));
         $stmt = $pdo->prepare(
             'SELECT r.id, r.usuario_id, r.monto_cop, r.metodo, r.referencia, r.comprobante_ruta, ' .
-            'r.estado, r.creado_en, u.nombre_completo, u.documento, u.saldo_cop ' .
-            'FROM recargas_saldo r INNER JOIN usuarios u ON u.id = r.usuario_id ' .
-            "WHERE r.estado = 'pendiente' ORDER BY r.creado_en ASC, r.id ASC LIMIT :limite"
+            'r.estado, r.creado_en, r.aprobado_por, r.procesado_en, ' .
+            'u.nombre_completo, u.documento, u.saldo_cop, ua.nombre_completo AS aprobador_nombre ' .
+            'FROM recargas_saldo r ' .
+            'INNER JOIN usuarios u ON u.id = r.usuario_id ' .
+            'LEFT JOIN usuarios ua ON ua.id = r.aprobado_por ' .
+            "WHERE r.estado = 'pendiente' " .
+            "   OR (r.estado IN ('aprobada','rechazada') AND r.procesado_en >= DATE_SUB(NOW(), INTERVAL 7 DAY)) " .
+            'ORDER BY (r.estado = \'pendiente\') DESC, r.creado_en DESC ' .
+            'LIMIT :limite'
         );
         $stmt->bindValue(':limite', $limite, PDO::PARAM_INT);
         $stmt->execute();
@@ -321,7 +336,14 @@ final class BilleteraModel
         if ($saldo_actual === false) {
             throw new RuntimeException('El usuario no existe.', 404);
         }
-        $nuevo_saldo = self::calcularSaldoTrasConsumo((int) $saldo_actual, $costo_cop);
+        $saldo_actual_int = (int) $saldo_actual;
+        if ($saldo_actual_int < $costo_cop && self::tieneRecargaPendiente($pdo, $usuario_id)) {
+            throw new RuntimeException(
+                'Tienes una recarga en proceso. Espera a que sea aprobada para pagar con saldo.',
+                400
+            );
+        }
+        $nuevo_saldo = self::calcularSaldoTrasConsumo($saldo_actual_int, $costo_cop);
         $stmt = $pdo->prepare('UPDATE usuarios SET saldo_cop = :nuevo_saldo WHERE id = :id AND saldo_cop >= :costo');
         $stmt->execute([':nuevo_saldo' => $nuevo_saldo, ':id' => $usuario_id, ':costo' => $costo_cop]);
         if ($stmt->rowCount() !== 1) {

@@ -131,16 +131,21 @@ try {
 
 // La billetera se consulta aparte: si la migración 007 aún no está aplicada,
 // el resto del panel sigue funcionando y se conserva el flujo de pago normal.
+$tiene_recarga_pendiente = false;
 if ($es_aprendiz) {
     try {
         $saldo_cop = BilleteraModel::obtenerSaldo($pdo, $id_usuario);
         $recargas_recientes = BilleteraModel::listarHistorialUsuario($pdo, $id_usuario, 5);
+        $tiene_recarga_pendiente = BilleteraModel::tieneRecargaPendiente($pdo, $id_usuario);
         $billetera_disponible = true;
     } catch (Throwable $e) {
         error_log('[BILLETERA INDEX ERROR] ' . $e->getMessage());
     }
 }
 
+$bloqueo_recarga_pendiente = $billetera_disponible
+    && $tiene_recarga_pendiente
+    && $saldo_cop < BilleteraModel::COSTO_ALMUERZO;
 $puede_pagar_saldo = $billetera_disponible && !$tiene_ficha && $cupos_disponibles > 0 && $saldo_cop >= 2000;
 
 // Pago con saldo si hay reserva pendiente de hoy (para saldos recargados o recién habilitados)
@@ -375,34 +380,43 @@ $qr_validez_texto = match ($estado_reserva) {
                             <input type="hidden" name="usar_saldo" value="1">
                             <button type="submit" class="btn-primary btn-full">Reservar y pagar con saldo ($2.000)</button>
                         </form>
-                        <form action="reservar.php" method="POST" style="margin-bottom: 1.5rem;">
+                    <?php elseif ($bloqueo_recarga_pendiente): ?>
+                        <div style="margin-bottom: 0.75rem;">
+                            <button type="button" class="btn-primary btn-full" disabled style="background: #9ca3af; border-color: #9ca3af; color: #fff; cursor: not-allowed; opacity: 1;">Recarga en revisión (Espera aprobación)</button>
+                        </div>
+                        <form action="reservar.php" method="POST">
                             <?= csrf_field() ?>
-                            <button type="submit" class="btn-outline-primary btn-full">Reservar y pagar en efectivo o Nequi</button>
+                            <button type="submit" class="btn-primary btn-full">Reservar ficha ahora</button>
                         </form>
                     <?php else: ?>
-                        <form action="reservar.php" method="POST" style="margin-bottom: 1.5rem;">
+                        <form action="reservar.php" method="POST">
                             <?= csrf_field() ?>
                             <button type="submit" class="btn-primary btn-full">Reservar ficha ahora</button>
                         </form>
                     <?php endif; ?>
                 <?php else: ?>
-                    <button type="button" class="btn-dark btn-full" disabled style="opacity: 0.5; cursor: not-allowed; margin-bottom: 1.5rem;">Cupos agotados por hoy</button>
+                    <button class="btn-primary btn-full" disabled style="opacity: 0.6; cursor: not-allowed;">Cupos agotados</button>
                 <?php endif; ?>
-            <?php else: ?>
-                <?php if ($estado_reserva === 'pendiente'): ?>
-                    <div id="pago-pendiente-saldo-wrap" data-reserva-id="<?= (int) $id_reserva_hoy ?>" style="margin-bottom: 1.5rem;">
+            <?php elseif ($tiene_ficha && $estado_reserva === 'pendiente'): ?>
+                <!-- Tiene reserva pendiente pero aún no pagada: opciones de pago -->
+                <div class="pago-pendiente-wrap" id="pago-pendiente-saldo-wrap">
+                    <?php if ($billetera_disponible): ?>
                         <div id="pago-pendiente-saldo-form" style="<?= $puede_pagar_reserva_pendiente ? '' : 'display:none;' ?>">
-                            <form action="pagar_reserva_saldo.php" method="POST" style="margin-bottom: 0.75rem;">
+                            <form action="pagar_reserva_saldo.php" method="POST">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="reserva_id" value="<?= (int) $id_reserva_hoy ?>">
-                                <button type="submit" class="btn-primary btn-full">Pagar con saldo disponible ($2.000)</button>
+                                <button type="submit" class="btn-primary btn-full btn-pagar-saldo">Pagar con saldo ($2.000)</button>
                             </form>
-                            <p class="text-muted" style="margin:0 0 0.75rem; font-size:0.9rem; text-align:center;">O si prefieres, paga en efectivo o Nequi en el punto autorizado.</p>
                         </div>
-                        <p id="pago-pendiente-saldo-insuficiente" class="text-muted" style="margin:0 0 0.75rem; font-size:0.9rem; <?= $puede_pagar_reserva_pendiente ? 'display:none;' : '' ?>">Saldo insuficiente para pagar con billetera. Recarga tu saldo o paga en efectivo/Nequi.</p>
-                        <a href="pago_efectivo.php" class="btn-outline-primary" style="display:block; text-align:center; text-decoration:none;">Ver instrucciones de pago en efectivo / Nequi</a>
+                        <div id="pago-pendiente-saldo-bloqueado" style="<?= (!$puede_pagar_reserva_pendiente && $bloqueo_recarga_pendiente) ? '' : 'display:none;'; ?> margin-bottom: 0.5rem;">
+                            <button type="button" class="btn-primary btn-full" disabled style="background: #9ca3af; border-color: #9ca3af; color: #fff; cursor: not-allowed; opacity: 1;">Recarga en revisión (Espera aprobación)</button>
+                        </div>
+                        <p id="pago-pendiente-saldo-insuficiente" class="text-muted" style="<?= (!$puede_pagar_reserva_pendiente && !$bloqueo_recarga_pendiente) ? '' : 'display:none;'; ?> margin: 0 0 0.5rem 0; font-size: 0.85rem;">Saldo insuficiente para pagar con billetera. Recarga tu saldo o paga en efectivo/Nequi.</p>
+                    <?php endif; ?>
+                    <div style="margin-top: 0.5rem;">
+                        <a href="pago_efectivo.php" class="btn-outline-primary" style="display:block; text-align:center; text-decoration:none;">Pagar en efectivo / Nequi</a>
                     </div>
-                <?php endif; ?>
+                </div>
             <?php endif; ?>
             
             <!-- Título de la Ficha -->
@@ -634,6 +648,7 @@ $qr_validez_texto = match ($estado_reserva) {
       var saldo = Number(json.saldo_cop || 0);
       var formWrap = document.getElementById('pago-pendiente-saldo-form');
       var insuf = document.getElementById('pago-pendiente-saldo-insuficiente');
+      var bloqueado = document.getElementById('pago-pendiente-saldo-bloqueado');
 
       if (!reserva || estado !== 'pendiente') {
         wrap.style.display = 'none';
@@ -643,9 +658,15 @@ $qr_validez_texto = match ($estado_reserva) {
       if (saldo >= 2000) {
         if (formWrap) formWrap.style.display = '';
         if (insuf) insuf.style.display = 'none';
+        if (bloqueado) bloqueado.style.display = 'none';
       } else {
         if (formWrap) formWrap.style.display = 'none';
-        if (insuf) insuf.style.display = '';
+        if (bloqueado) {
+          bloqueado.style.display = '';
+          if (insuf) insuf.style.display = 'none';
+        } else {
+          if (insuf) insuf.style.display = '';
+        }
       }
     }
 

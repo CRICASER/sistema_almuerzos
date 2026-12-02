@@ -109,10 +109,20 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    error_log('[pagar_reserva_saldo ERROR] ' . $e->getMessage());
+    $mensaje = $e->getMessage();
+    $codigo = (int) $e->getCode();
+    error_log('[pagar_reserva_saldo ERROR] ' . $mensaje);
+
+    if ($codigo === 400) {
+        http_response_code(400);
+        $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => $mensaje];
+        header('Location: index.php#billetera');
+        exit;
+    }
+
     // Si fue excepción de saldo insuficiente del modelo, ya manejamos mensaje arriba
-    if (str_contains($e->getMessage(), 'Saldo insuficiente') || str_contains($e->getMessage(), 'No se pudo descontar')) {
-        $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => $e->getMessage()];
+    if (str_contains($mensaje, 'Saldo insuficiente') || str_contains($mensaje, 'No se pudo descontar')) {
+        $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => $mensaje];
     } else {
         $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Error inesperado al procesar el pago. Intente nuevamente.'];
     }

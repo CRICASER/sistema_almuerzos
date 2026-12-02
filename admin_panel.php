@@ -1181,11 +1181,19 @@ if ($es_admin) {
                                     <th>Método</th>
                                     <th>Referencia</th>
                                     <th>Fecha</th>
+                                    <th>Estado</th>
+                                    <th>Aprobado por</th>
                                     <th>Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($recargas_pendientes as $recarga): ?>
+                                    <?php
+                                        $estado_r = (string) ($recarga['estado'] ?? 'pendiente');
+                                        $es_pendiente_r = ($estado_r === 'pendiente');
+                                        $estado_r_class = $estado_r === 'aprobada' ? 'status-badge--success' : ($estado_r === 'rechazada' ? 'status-badge--danger' : 'status-badge--warning');
+                                        $estado_r_label = $estado_r === 'aprobada' ? 'Aprobada' : ($estado_r === 'rechazada' ? 'Rechazada' : 'Pendiente');
+                                    ?>
                                     <tr>
                                         <td>
                                             <strong><?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?></strong><br>
@@ -1197,7 +1205,7 @@ if ($es_admin) {
                                         <td style="font-weight: 700; font-variant-numeric: tabular-nums;">
                                             $<?= number_format((int) $recarga['monto_cop'], 0, ',', '.') ?> COP
                                         </td>
-                                        <td><?= $recarga['metodo'] === 'efectivo' ? 'Efectivo en caja' : 'Nequi' ?></td>
+                                        <td><?= ($recarga['metodo'] ?? '') === 'efectivo' ? 'Efectivo en caja' : htmlspecialchars((string) ($recarga['metodo'] ?? '—'), ENT_QUOTES, 'UTF-8') ?></td>
                                         <td style="max-width: 180px; word-break: break-word;">
                                             <?= !empty($recarga['referencia']) ? htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') : '—' ?>
                                             <?php if (!empty($recarga['comprobante_ruta'])): ?>
@@ -1205,14 +1213,41 @@ if ($es_admin) {
                                                    target="_blank" rel="noopener noreferrer">Ver pantallazo</a>
                                             <?php endif; ?>
                                         </td>
-                                        <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td style="white-space: nowrap;">
+                                            <?php if (!empty($recarga['creado_en'])): ?>
+                                                <?= htmlspecialchars(date('d/m/Y h:i A', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?>
+                                            <?php else: ?>
+                                                —
+                                            <?php endif; ?>
+                                        </td>
                                         <td>
-                                            <form action="procesar_recarga.php" method="POST" class="recarga-acciones">
-                                                <?= csrf_field() ?>
-                                                <input type="hidden" name="recarga_id" value="<?= (int) $recarga['id'] ?>">
-                                                <button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>
-                                                <button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>
-                                            </form>
+                                            <span class="status-badge <?= $estado_r_class ?>">
+                                                <?= $estado_r_label ?>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <?php if (!empty($recarga['aprobador_nombre'])): ?>
+                                                <?= htmlspecialchars((string) $recarga['aprobador_nombre'], ENT_QUOTES, 'UTF-8') ?>
+                                                <?php if (!empty($recarga['procesado_en'])): ?>
+                                                    <br><span style="font-size:0.75rem;color:var(--text-secondary);"><?= htmlspecialchars(date('d/m/Y h:i A', strtotime((string) $recarga['procesado_en'])), ENT_QUOTES, 'UTF-8') ?></span>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <span style="color: var(--text-secondary);">—</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($es_pendiente_r): ?>
+                                                <form method="POST" action="procesar_recarga.php" class="recarga-acciones">
+                                                    <?= csrf_field() ?>
+                                                    <input type="hidden" name="recarga_id" value="<?= (int) $recarga['id'] ?>">
+                                                    <button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>
+                                                    <button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>
+                                                </form>
+                                            <?php elseif ($estado_r === 'aprobada'): ?>
+                                                <span class="status-badge status-badge--success">✓ Aprobada</span>
+                                            <?php else: ?>
+                                                <span class="status-badge status-badge--danger">✗ Rechazada</span>
+                                            <?php endif; ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -1827,7 +1862,7 @@ if ($es_admin) {
       var csrfName = csrfAttr ? (csrfAttr.getAttribute('name') || 'csrftoken') : 'csrftoken';
 
       var html = '<div class="data-table-container"><table class="data-table"><thead><tr>' +
-        '<th>Aprendiz</th><th>Monto</th><th>Método</th><th>Referencia</th><th>Fecha</th><th>Acciones</th>' +
+        '<th>Aprendiz</th><th>Monto</th><th>Método</th><th>Referencia</th><th>Fecha</th><th>Estado</th><th>Aprobado por</th><th>Acciones</th>' +
         '</tr></thead><tbody>';
       lista.forEach(function(r) {
         var doc = r.documento ? 'DOC. ' + escapeHtmlHtml(r.documento) : '';
@@ -1837,20 +1872,42 @@ if ($es_admin) {
           ref += ' <a class="comprobante-link" href="ver_comprobante.php?id=' + Number(r.id || 0) + '" target="_blank" rel="noopener noreferrer">Ver pantallazo</a>';
         }
         var fecha = r.creado_en ? escapeHtmlHtml(r.creado_en) : '';
+        var estado = escapeHtmlHtml(r.estado || 'pendiente');
+        var estadoClass = estado === 'aprobada' ? 'status-badge--success' : (estado === 'rechazada' ? 'status-badge--danger' : 'status-badge--warning');
+        var estadoLabel = estado === 'aprobada' ? 'Aprobada' : (estado === 'rechazada' ? 'Rechazada' : 'Pendiente');
+        var aprobador = '';
+        if (r.aprobador_nombre) {
+          aprobador = escapeHtmlHtml(r.aprobador_nombre);
+          if (r.procesado_en) {
+            aprobador += '<br><span style="font-size:0.75rem;color:var(--text-secondary);">' + escapeHtmlHtml(r.procesado_en) + '</span>';
+          }
+        } else {
+          aprobador = '<span style="color: var(--text-secondary);">—</span>';
+        }
+        var accion = '';
+        if (estado === 'pendiente') {
+          accion = '<form method="POST" action="procesar_recarga.php" class="recarga-acciones">' +
+            '<input type="hidden" name="' + escapeHtmlHtml(csrfName) + '" value="' + escapeHtmlHtml(csrfValue) + '">' +
+            '<input type="hidden" name="recarga_id" value="' + Number(r.id || 0) + '">' +
+            '<button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>' +
+            '<button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>' +
+          '</form>';
+        } else if (estado === 'aprobada') {
+          accion = '<span class="status-badge status-badge--success">✓ Aprobada</span>';
+        } else {
+          accion = '<span class="status-badge status-badge--danger">✗ Rechazada</span>';
+        }
         html += '<tr>' +
           '<td><strong>' + escapeHtmlHtml(r.nombre_completo || '') + '</strong><br>' +
           '<span style="font-size:0.75rem;color:var(--text-secondary);">' + doc + ' · Saldo: ' + saldo + '</span></td>' +
-          '<td style="font-weight:700;font-variant-numeric:tabular-nums;">$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + ' COP</td>' +
-          '<td>' + escapeHtmlHtml(r.metodo === 'efectivo' ? 'Efectivo en caja' : 'Nequi') + '</td>' +
-          '<td style="max-width:180px;word-break:break-word;">' + ref + '</td>' +
+          '<td><strong>$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + '</strong></td>' +
+          '<td>' + (r.metodo === 'efectivo' ? 'Efectivo en caja' : escapeHtmlHtml(r.metodo || '—')) + '</td>' +
+          '<td>' + ref + '</td>' +
           '<td>' + fecha + '</td>' +
-          '<td><form action="procesar_recarga.php" method="POST" class="recarga-acciones">' +
-          '<input type="hidden" name="' + escapeAttr(csrfName) + '" value="' + escapeAttr(csrfValue) + '">' +
-          '<input type="hidden" name="recarga_id" value="' + Number(r.id || 0) + '">' +
-          '<button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>' +
-          '<button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>' +
-          '</form></td>' +
-          '</tr>';
+          '<td><span class="status-badge ' + estadoClass + '">' + estadoLabel + '</span></td>' +
+          '<td>' + aprobador + '</td>' +
+          '<td>' + accion + '</td>' +
+        '</tr>';
       });
       html += '</tbody></table></div>';
       var nuevo = document.createElement('div');
