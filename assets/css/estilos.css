@@ -3765,28 +3765,51 @@ border-radius: 8px;
 #tab-auditoria .data-table {
 width: 100%;
 table-layout: fixed;
+border-collapse: collapse;
+}
+
+#tab-auditoria .data-table th,
+#tab-auditoria .data-table td {
+padding: 12px 10px;
+vertical-align: middle;
 }
 
 #tab-auditoria .data-table th:nth-child(1),
-#tab-auditoria .data-table td:nth-child(1) { width: 15%; }
+#tab-auditoria .data-table td:nth-child(1) {
+width: 16%;
+/* La fecha se renderiza con nowrap inline; se fuerza el ajuste para no invadir Usuario. */
+white-space: normal !important;
+line-height: 1.35;
+}
+
 #tab-auditoria .data-table th:nth-child(2),
-#tab-auditoria .data-table td:nth-child(2) { width: 18%; }
+#tab-auditoria .data-table td:nth-child(2) {
+width: 18%;
+overflow-wrap: break-word;
+word-break: normal;
+}
+
 #tab-auditoria .data-table th:nth-child(3),
-#tab-auditoria .data-table td:nth-child(3) { width: 20%; }
+#tab-auditoria .data-table td:nth-child(3) {
+width: 18%;
+}
+
 #tab-auditoria .data-table th:nth-child(4),
 #tab-auditoria .data-table td:nth-child(4) {
 width: 32%;
-max-width: 300px;
-word-break: break-word;
-overflow-wrap: anywhere;
+max-width: none;
+overflow-wrap: break-word;
+word-break: normal;
+line-height: 1.4;
 }
-#tab-auditoria .data-table th:nth-child(5),
-#tab-auditoria .data-table td:nth-child(5) { width: 15%; }
 
-#tab-auditoria .data-table th.td-ip,
+#tab-auditoria .data-table th:nth-child(5),
 #tab-auditoria .data-table td.td-ip {
+width: 16%;
 white-space: nowrap;
 text-align: right;
+font-size: 0.78rem;
+overflow: visible;
 }
 
 #tab-auditoria .data-table thead th {
