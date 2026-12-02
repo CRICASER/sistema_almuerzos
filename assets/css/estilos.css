@@ -3700,21 +3700,20 @@ input[type="submit"].is-procesando {
         background: #FFFFFF;
     }
 
-    #tab-auditoria .data-table td {
-        border: none;
-        padding: 4px 0;
+#tab-auditoria .data-table td {
+ padding: 2px 0;
         text-align: left;
     }
 
-    #tab-auditoria .data-table td::before {
-        content: attr(data-label);
-        font-weight: 700;
-        display: block;
-        color: #64748B;
-        font-size: 0.75rem;
-        text-transform: uppercase;
-    }
-
+#tab-auditoria .data-table td::before {
+content: attr(data-label);
+font-weight: 700;
+display: block;
+color: #64748B;
+font-size: 0.75rem;
+text-transform: uppercase;
+margin-bottom: 2px;
+}
     /* Recargas: Aprobar y Rechazar siempre visibles y accesibles. Si la
        tabla no cabe, el contenedor aporta scroll horizontal. */
     #tab-recargas .data-table-container {
@@ -3776,17 +3775,19 @@ vertical-align: middle;
 
 #tab-auditoria .data-table th:nth-child(1),
 #tab-auditoria .data-table td:nth-child(1) {
-width: 15%;
+width: 14%;
 padding: 12px 8px;
 /* La fecha se renderiza con nowrap inline; se fuerza el ajuste para no invadir Usuario. */
 white-space: normal !important;
 line-height: 1.35;
+word-break: normal;
+overflow-wrap: normal;
 vertical-align: middle;
 }
 
 #tab-auditoria .data-table th:nth-child(2),
 #tab-auditoria .data-table td:nth-child(2) {
-width: 17%;
+width: 15%;
 padding: 12px 10px;
 overflow-wrap: break-word;
 word-break: normal;
@@ -3795,7 +3796,7 @@ vertical-align: middle;
 
 #tab-auditoria .data-table th:nth-child(3),
 #tab-auditoria .data-table td:nth-child(3) {
-width: 21%;
+width: 24%;
 padding: 12px 12px 12px 8px;
 vertical-align: middle;
 overflow: hidden;
@@ -3806,11 +3807,12 @@ overflow: hidden;
 display: inline-block;
 max-width: 100%;
 padding: 4px 8px;
+border-radius: 4px;
 font-size: 0.72rem;
 line-height: 1.2;
-white-space: nowrap;
-overflow: hidden;
-text-overflow: ellipsis;
+text-align: center;
+white-space: normal;
+word-break: break-word;
 vertical-align: middle;
 }
 
@@ -3829,6 +3831,7 @@ vertical-align: middle;
 #tab-auditoria .data-table td.td-ip {
 width: 16%;
 padding: 12px 8px;
+padding-right: 16px;
 white-space: nowrap;
 text-align: right;
 font-size: 0.78rem;
@@ -3846,19 +3849,23 @@ box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 @media (max-width: 768px) {
-    /* La IP es un dato técnico: se omite en la tarjeta apilada. */
-    #tab-auditoria .data-table td.td-ip {
-        display: none !important;
-    }
+/* La IP es un dato técnico: se omite en la tarjeta apilada. */
+#tab-auditoria .data-table td.td-ip {
+display: none !important;
+}
 
-    #tab-auditoria .data-table td.td-ip::before {
-        display: none !important;
-    }
+#tab-auditoria .data-table td.td-ip::before {
+display: none !important;
+}
 
-    #tab-auditoria .data-table tr {
-        padding: 8px 12px;
-        margin-bottom: 8px;
-    }
+#tab-auditoria .data-table td:nth-child(3) {
+margin-bottom: 8px;
+}
+
+#tab-auditoria .data-table tr {
+padding: 8px 12px;
+margin-bottom: 8px;
+}
 }
 /* ==========================================================================
 22. AUDITORÍA: SUB-PESTAÑAS DE CATEGORÍA Y ESTADO VACÍO
