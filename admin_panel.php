@@ -1505,21 +1505,21 @@ if ($es_admin) {
                                 <?php foreach ($movimientos as $mov): ?>
                                     <?php $etiqueta = admin_etiqueta_movimiento((string) $mov['accion']); ?>
                                     <tr>
-                                        <td style="white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-secondary);">
+                                        <td data-label="Fecha" style="white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-secondary);">
                                             <?= htmlspecialchars(date('d/m/Y H:i', strtotime($mov['fecha'])), ENT_QUOTES, 'UTF-8') ?>
                                         </td>
-                                        <td>
+                                        <td data-label="Usuario">
                                             <?= htmlspecialchars($mov['nombre_completo'] ?? 'Sistema', ENT_QUOTES, 'UTF-8') ?>
                                         </td>
-                                        <td>
+                                        <td data-label="Acción">
                                             <span class="badge <?= htmlspecialchars($etiqueta['clase'], ENT_QUOTES, 'UTF-8') ?>">
                                                 <?= htmlspecialchars($etiqueta['texto'], ENT_QUOTES, 'UTF-8') ?>
                                             </span>
                                         </td>
-                                        <td style="color: var(--text-secondary);">
+                                        <td data-label="Detalle" style="color: var(--text-secondary);">
                                             <?= htmlspecialchars($mov['detalle'] ?? '', ENT_QUOTES, 'UTF-8') ?>
                                         </td>
-                                        <td style="font-variant-numeric: tabular-nums; color: var(--text-muted);">
+                                        <td data-label="IP" style="font-variant-numeric: tabular-nums; color: var(--text-muted);">
                                             <?= htmlspecialchars($mov['ip'] ?? '', ENT_QUOTES, 'UTF-8') ?>
                                         </td>
                                     </tr>
@@ -2924,8 +2924,8 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
         // nombres que llegan en los labels (minusculas, sin tildes).
         var COLOR_CANAL = {
             'saldo': '#0B3B1E',
-            'nequi': '#0284C7',
-            'efectivo': '#D97706'
+            'nequi': '#2E7D32',
+            'efectivo': '#F39C12'
         };
         var COLORES_RESPALDO = ["#64748B", "#0EA5E9", "#F59E0B", "#8B5CF6"];
 
@@ -2959,7 +2959,7 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
                             borderColor: '#0B3B1E',
                             borderWidth: 1,
                             borderRadius: 4,
-                            maxBarThickness: 28
+                            barThickness: 16
                         }]
                     },
                     options: {

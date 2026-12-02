@@ -334,7 +334,7 @@ $qr_validez_texto = match ($estado_reserva) {
                                     };
                                 ?>
                                 <li class="wallet-history__item">
-                                    <div>
+ <div class="wallet-history__item-main">
                                         <p class="wallet-history__amount">$<?= number_format((int) $recarga['monto_cop'], 0, ',', '.') ?> COP</p>
                                         <p class="wallet-history__meta">
                                             <?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?>

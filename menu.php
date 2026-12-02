@@ -96,7 +96,7 @@ $fecha_menu  = $dias_semana[(int) date('w')] . ' ' . (int) date('j') . ' de ' . 
             </ul>
 
             <!-- Botón de Reserva -->
-            <a href="pago_efectivo.php" class="btn-primary btn-full">Reservar Este Almuerzo</a>
+            <a href="pago_efectivo.php" class="btn-primary btn-full">Reservar este almuerzo</a>
 
         </main>
     </div>

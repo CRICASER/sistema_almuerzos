@@ -3583,3 +3583,163 @@ input[type="submit"].is-procesando {
     transition: opacity 0.15s ease;
 }
 
+/* ==========================================================================
+   20. CORRECCIÓN RESPONSIVE DEL PANEL ADMIN Y BILLETERA
+   Contenedores sin desbordes, pestañas móviles estables y tarjetas
+   apiladas para la auditoría. Ninguna regla oculta acciones en móvil.
+   ========================================================================== */
+
+/* Historial de recargas: el monto y la fecha nunca se pegan. */
+.wallet-history__item-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.wallet-history__monto {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #FFFFFF;
+    font-variant-numeric: tabular-nums;
+    margin-right: 8px;
+}
+
+.wallet-history__fecha {
+    margin-left: 8px;
+    font-size: 0.6875rem;
+    color: #FFFFFF;
+    text-align: right;
+}
+
+.wallet-history__item-main .wallet-history__amount,
+.wallet-history__item-main .wallet-history__meta {
+    margin: 0;
+}
+
+@media (max-width: 900px) {
+    body {
+        overflow-x: hidden;
+    }
+
+    /* Blindaje de contenedores: ninguna tabla ancha empuja el viewport ni
+       desborda la barra de pestañas. min-width:0 permite que los hijos
+       flexibles se encojan en lugar de imponer su ancho intrínseco. */
+    .app-container,
+    .admin-panel,
+    main,
+    .admin-main,
+    .admin-layout,
+    .admin-content,
+    .admin-main .card,
+    .card {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .admin-main .history-section,
+    .admin-main .data-table-container {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .admin-mobile-tabs {
+        display: flex;
+        overflow-x: auto;
+        white-space: nowrap;
+        gap: 8px;
+        max-width: 100%;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .admin-mobile-tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+    .admin-mobile-tabs .admin-tab-link {
+        flex: 0 0 auto;
+    }
+}
+
+@media (max-width: 768px) {
+    /* Las tablas conservan su scroll interno; nunca ensanchan la página. */
+    .admin-main .data-table-container {
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Auditoría / Últimos Movimientos: tarjeta apilada solo en esta tabla. */
+    #tab-auditoria .data-table,
+    #tab-auditoria .data-table thead,
+    #tab-auditoria .data-table tbody,
+    #tab-auditoria .data-table th,
+    #tab-auditoria .data-table td,
+    #tab-auditoria .data-table tr {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    #tab-auditoria .data-table thead {
+        display: none;
+    }
+
+    #tab-auditoria .data-table tr {
+        margin-bottom: 12px;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 12px;
+        background: #FFFFFF;
+    }
+
+    #tab-auditoria .data-table td {
+        border: none;
+        padding: 4px 0;
+        text-align: left;
+    }
+
+    #tab-auditoria .data-table td::before {
+        content: attr(data-label);
+        font-weight: 700;
+        display: block;
+        color: #64748B;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+    }
+
+    /* Recargas: Aprobar y Rechazar siempre visibles y accesibles. Si la
+       tabla no cabe, el contenedor aporta scroll horizontal. */
+    #tab-recargas .data-table-container {
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #tab-recargas .recarga-acciones,
+    .recarga-acciones,
+    .btn-accion {
+        display: flex !important;
+    }
+
+    #tab-recargas .recarga-acciones__btn {
+        display: inline-flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+}
+
+@media (max-width: 640px) {
+    .wallet-history__item-main {
+        width: 100%;
+    }
+}
+
