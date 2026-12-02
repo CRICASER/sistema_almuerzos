@@ -3770,46 +3770,70 @@ border-collapse: collapse;
 
 #tab-auditoria .data-table th,
 #tab-auditoria .data-table td {
-padding: 12px 10px;
+box-sizing: border-box;
 vertical-align: middle;
 }
 
 #tab-auditoria .data-table th:nth-child(1),
 #tab-auditoria .data-table td:nth-child(1) {
-width: 16%;
+width: 15%;
+padding: 12px 8px;
 /* La fecha se renderiza con nowrap inline; se fuerza el ajuste para no invadir Usuario. */
 white-space: normal !important;
 line-height: 1.35;
+vertical-align: middle;
 }
 
 #tab-auditoria .data-table th:nth-child(2),
 #tab-auditoria .data-table td:nth-child(2) {
-width: 18%;
+width: 17%;
+padding: 12px 10px;
 overflow-wrap: break-word;
 word-break: normal;
+vertical-align: middle;
 }
 
 #tab-auditoria .data-table th:nth-child(3),
 #tab-auditoria .data-table td:nth-child(3) {
-width: 18%;
+width: 21%;
+padding: 12px 12px 12px 8px;
+vertical-align: middle;
+overflow: hidden;
+}
+
+#tab-auditoria .data-table td:nth-child(3) span,
+#tab-auditoria .data-table td:nth-child(3) .badge {
+display: inline-block;
+max-width: 100%;
+padding: 4px 8px;
+font-size: 0.72rem;
+line-height: 1.2;
+white-space: nowrap;
+overflow: hidden;
+text-overflow: ellipsis;
+vertical-align: middle;
 }
 
 #tab-auditoria .data-table th:nth-child(4),
 #tab-auditoria .data-table td:nth-child(4) {
-width: 32%;
+width: 31%;
+padding: 12px 10px 12px 12px;
 max-width: none;
 overflow-wrap: break-word;
 word-break: normal;
 line-height: 1.4;
+vertical-align: middle;
 }
 
 #tab-auditoria .data-table th:nth-child(5),
 #tab-auditoria .data-table td.td-ip {
 width: 16%;
+padding: 12px 8px;
 white-space: nowrap;
 text-align: right;
 font-size: 0.78rem;
 overflow: visible;
+vertical-align: middle;
 }
 
 #tab-auditoria .data-table thead th {
