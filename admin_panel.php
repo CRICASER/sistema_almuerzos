@@ -14,6 +14,8 @@ if (!isset($_SESSION['id_usuario']) || !in_array($_SESSION['rol'] ?? '', ['admin
 }
 
 $es_admin = (($_SESSION['rol'] ?? '') === 'administrador');
+// Cocina ve el mismo panel con otro enfoque: entregas de la jornada y sin caja.
+$es_cocina = (($_SESSION['rol'] ?? '') === 'cocina');
 
 // Evita que "Atrás" muestre el panel después de cerrar sesión.
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -38,10 +40,54 @@ function admin_tab_valida(string $tab, bool $es_admin): string
 
 function admin_redirect_tab(string $tab = ''): never
 {
-    global $es_admin;
-    $destino = admin_tab_valida($tab, $es_admin);
-    header('Location: admin_panel.php#' . $destino);
-    exit;
+global $es_admin;
+$destino = admin_tab_valida($tab, $es_admin);
+header('Location: admin_panel.php#' . $destino);
+exit;
+}
+
+/**
+ * ¿La petición POST llegó desde el panel por fetch()?
+ *
+ * El panel envía X-Requested-With: XMLHttpRequest en sus envíos asíncronos.
+ * Un formulario HTML normal (o un cliente sin esa cabecera) nunca es tratado
+ * como AJAX, por lo que el flujo clásico con redirección sigue intacto.
+ */
+function admin_es_ajax(): bool
+{
+return strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+}
+
+/**
+ * Responde una acción POST del panel y termina la petición.
+ *
+ * - AJAX: JSON (200) con el resultado y la URL de descuento del flujo.
+ * - HTML: 303 See Other hacia el destino (PRG), para que el navegador
+ *   continúe con GET y el formulario no se reenvíe al recargar.
+ *
+ * @param array<string, mixed> $payload Datos adicionales del resultado
+ */
+function admin_responder_post(array $payload, string $destino): never
+{
+if (admin_es_ajax()) {
+$payload['success'] = !empty($payload['success']);
+$payload['redirect'] = $destino;
+if (!headers_sent()) {
+http_response_code(200);
+header('Content-Type: application/json; charset=UTF-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('X-Content-Type-Options: nosniff');
+}
+echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+exit;
+}
+
+if (!headers_sent()) {
+http_response_code(303);
+header('Location: ' . $destino);
+}
+exit;
 }
 
 $tab_post = admin_tab_valida((string) ($_POST['current_tab'] ?? ''), $es_admin);
@@ -51,38 +97,64 @@ $tab_post = admin_tab_valida((string) ($_POST['current_tab'] ?? ''), $es_admin);
 // ----------------------------------------------------------------------------
 
 /**
- * Busca y bloquea (SELECT ... FOR UPDATE) la reserva de hoy por hash de token.
- * Debe invocarse SIEMPRE dentro de una transacción ya iniciada.
- */
-function admin_bloquear_por_hash(PDO $pdo, string $hash, string $fecha): ?array
+* Código visible de la ficha (#001) derivado del consecutivo real.
+*
+* El esquema de producción de `reservas` no tiene `codigo_ficha`: el código
+* que ve el aprendiz es el consecutivo del día con tres dígitos. Si el
+* consecutivo no se pudo asignar (esquema mínimo), se usa el id de reserva
+* para que la ficha siga siendo identificable y única.
+*/
+function admin_codigo_ficha(int $consecutivo, int $id_reserva = 0): string
 {
-    $stmt = $pdo->prepare("
-        SELECT id, id_usuario, codigo_ficha, estado, fecha
-        FROM reservas
-        WHERE qr_token_hash = :hash AND fecha = :fecha
-        LIMIT 1
-        FOR UPDATE
-    ");
-    $stmt->execute([':hash' => $hash, ':fecha' => $fecha]);
-    $fila = $stmt->fetch();
-    return $fila ?: null;
+$numero = $consecutivo > 0 ? $consecutivo : $id_reserva;
+return sprintf('#%03d', max(0, $numero));
 }
 
 /**
- * Busca y bloquea la reserva de hoy por código de ficha (contingencia).
- */
+* Busca y bloquea (SELECT ... FOR UPDATE) la reserva de hoy por hash de token.
+* Debe invocarse SIEMPRE dentro de una transacción ya iniciada.
+*
+* Solo se leen columnas reales de `reservas`; pedir `codigo_ficha` lanzaría
+* PDOException y bloquearía toda la validación en producción.
+*/
+function admin_bloquear_por_hash(PDO $pdo, string $hash, string $fecha): ?array
+{
+$stmt = $pdo->prepare("
+SELECT id, id_usuario, consecutivo, estado, fecha
+FROM reservas
+WHERE qr_token_hash = :hash AND fecha = :fecha
+LIMIT 1
+FOR UPDATE
+");
+$stmt->execute([':hash' => $hash, ':fecha' => $fecha]);
+$fila = $stmt->fetch();
+return $fila ?: null;
+}
+
+/**
+* Busca y bloquea la reserva de hoy por código de contingencia (#012).
+*
+* El esquema real no expone `codigo_ficha`; el código impreso es el
+* consecutivo del día, así que la búsqueda se hace sobre esa columna
+* numérica (índice natural del día), nunca sobre texto libre.
+*/
 function admin_bloquear_por_codigo(PDO $pdo, string $codigo, string $fecha): ?array
 {
-    $stmt = $pdo->prepare("
-        SELECT id, id_usuario, codigo_ficha, estado, fecha
-        FROM reservas
-        WHERE codigo_ficha = :codigo AND fecha = :fecha
-        LIMIT 1
-        FOR UPDATE
-    ");
-    $stmt->execute([':codigo' => $codigo, ':fecha' => $fecha]);
-    $fila = $stmt->fetch();
-    return $fila ?: null;
+$numero = (int) preg_replace('/\D+/', '', $codigo);
+if ($numero <= 0) {
+return null;
+}
+
+$stmt = $pdo->prepare("
+SELECT id, id_usuario, consecutivo, estado, fecha
+FROM reservas
+WHERE consecutivo = :consecutivo AND fecha = :fecha
+LIMIT 1
+FOR UPDATE
+");
+$stmt->execute([':consecutivo' => $numero, ':fecha' => $fecha]);
+$fila = $stmt->fetch();
+return $fila ?: null;
 }
 
 /**
@@ -467,24 +539,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $stmt->execute([':id' => $reserva['id'], ':fecha' => $fecha_hoy]);
 
                         if ($stmt->rowCount() === 1) {
-                            $datos = admin_datos_aprendiz($pdo, $reserva);
+                        $datos = admin_datos_aprendiz($pdo, $reserva);
+                        $codigo_ficha = admin_codigo_ficha((int) ($datos['consecutivo'] ?? 0), (int) ($datos['id'] ?? 0));
 
-                            // Auditoría dentro de la misma transacción (nunca rompe el flujo)
-                            registrar_auditoria(
-                                $pdo,
-                                (int) $_SESSION['id_usuario'],
-                                'QR_CANJEADO',
-                                'Ficha ' . $datos['codigo_ficha'] . ' entregada al aprendiz '
-                                    . $datos['nombre_completo'] . ' (Doc: ' . $datos['documento'] . ')'
-                            );
+                        // Auditoría dentro de la misma transacción (nunca rompe el flujo)
+                        registrar_auditoria(
+                        $pdo,
+                        (int) $_SESSION['id_usuario'],
+                        'QR_CANJEADO',
+                        'Ficha ' . $codigo_ficha . ' entregada al aprendiz '
+                        . $datos['nombre_completo'] . ' (Doc: ' . $datos['documento'] . ')',
+                        );
 
-                            $pdo->commit();
+                        $pdo->commit();
 
-                            $_SESSION['flash'] = [
-                                'tipo'  => 'success',
-                                'texto' => 'Ficha ' . $datos['codigo_ficha'] . ' entregada correctamente a '
-                                    . $datos['nombre_completo'] . '.',
-                            ];
+                        $_SESSION['flash'] = [
+                        'tipo' => 'success',
+                        'texto' => 'Ficha ' . $codigo_ficha . ' entregada correctamente a '
+                        . $datos['nombre_completo'] . '.',
+                        ];
 
                             header('Location: admin_panel.php');
                             exit;
@@ -543,12 +616,14 @@ $movimientos = [];
 // parámetro nombrado en una consulta: MySQL respondería SQLSTATE[HY093].
 // ESCAPE '!' fija el carácter de escape de forma explícita, así el patrón no
 // depende de sql_mode (NO_BACKSLASH_ESCAPES).
+// El código visible de la ficha es el consecutivo del día (#001). Se compara
+// como texto para que "001" y "1" encuentren exactamente la misma ficha.
 $filtro_fichas = $hay_filtro ? "
-            AND (
-                r.codigo_ficha LIKE :buscar1 ESCAPE '!'
-                OR u.nombre_completo LIKE :buscar2 ESCAPE '!'
-                OR r.estado LIKE :buscar3 ESCAPE '!'
-            )" : '';
+AND (
+CAST(r.consecutivo AS CHAR) LIKE :buscar1 ESCAPE '!'
+OR u.nombre_completo LIKE :buscar2 ESCAPE '!'
+OR r.estado LIKE :buscar3 ESCAPE '!'
+)" : '';
 
 $filtro_auditoria = $hay_filtro ? "
             AND (
@@ -600,14 +675,16 @@ try {
     //    LIMIT/OFFSET se vinculan SIEMPRE con PARAM_INT: con
     //    ATTR_EMULATE_PREPARES desactivado MySQL recibe LIMIT ? OFFSET ? y
     //    los enteros deben llegar tipados como enteros.
+    // Columnas reales del esquema: el código de la ficha se deriva de
+    // `consecutivo` (no existe `codigo_ficha` en producción).
     $stmt_hist = $pdo->prepare("
-        SELECT r.codigo_ficha, r.estado, u.nombre_completo
-        FROM reservas r
-        JOIN usuarios u ON r.id_usuario = u.id
-        WHERE r.fecha = :fecha AND r.estado <> 'liberado'
-        {$filtro_fichas}
-        ORDER BY r.id DESC
-        LIMIT :limit OFFSET :offset
+    SELECT r.id, r.consecutivo, r.estado, u.nombre_completo
+    FROM reservas r
+    JOIN usuarios u ON r.id_usuario = u.id
+    WHERE r.fecha = :fecha AND r.estado <> 'liberado'
+    {$filtro_fichas}
+    ORDER BY r.id DESC
+    LIMIT :limit OFFSET :offset
     ");
     $stmt_hist->bindValue(':fecha', $fecha_hoy, PDO::PARAM_STR);
     if ($hay_filtro) {
@@ -684,80 +761,91 @@ $modalidad_pago = ['saldo' => 0, 'otros' => 0];
 $total_recaudado = 0;
 $precio_almuerzo = class_exists('BilleteraModel') ? (int) BilleteraModel::COSTO_ALMUERZO : 2000;
 if ($es_admin) {
-    try {
-        // Entregas por hora: usa entregado_en si existe; fallback a created_at/fecha_creacion.
-        $colHora = null;
-        foreach (['entregado_en', 'created_at', 'fecha_creacion'] as $candidato) {
-            $stmtCol = $pdo->prepare("
-                SELECT COUNT(*)
-                FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reservas' AND COLUMN_NAME = :col
-            ");
-            $stmtCol->execute([':col' => $candidato]);
-            if ((int) $stmtCol->fetchColumn() > 0) {
-                $colHora = $candidato;
-                break;
-            }
-        }
+try {
+// 1) Columnas opcionales del esquema: UNA sola consulta a
+// information_schema en lugar de una por columna candidata (antes se
+// pagaban hasta cuatro idas y vueltas antes de dibujar el panel).
+$columnas_reservas = [];
+try {
+$stmtCols = $pdo->prepare("
+SELECT COLUMN_NAME
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reservas'
+");
+$stmtCols->execute();
+foreach ($stmtCols->fetchAll(PDO::FETCH_COLUMN) as $nombre_col) {
+$columnas_reservas[strtolower((string) $nombre_col)] = true;
+}
+} catch (Throwable $e) {
+error_log('[ADMIN ANALITICA COLUMNAS] ' . $e->getMessage());
+}
+$tieneColumna = static function (string $nombre) use ($columnas_reservas): bool {
+return isset($columnas_reservas[strtolower($nombre)]);
+};
+
+// 2) Entregas por hora: created_at es la marca real del esquema;
+// entregado_en/fecha_creacion solo se usan si la columna existe.
+$colHora = null;
+foreach (['entregado_en', 'created_at', 'fecha_creacion'] as $candidato) {
+if ($tieneColumna($candidato)) {
+$colHora = $candidato;
+break;
+}
+}
         if ($colHora !== null) {
-            $sqlHora = "
-                SELECT HOUR(`{$colHora}`) AS hora, COUNT(*) AS total
-                FROM reservas
-                WHERE fecha = :fecha AND estado = 'entregado' AND `{$colHora}` IS NOT NULL
-                GROUP BY HOUR(`{$colHora}`)
-                ORDER BY hora ASC
-            ";
-            $stmtHora = $pdo->prepare($sqlHora);
-            $stmtHora->execute([':fecha' => $fecha_hoy]);
-            foreach ($stmtHora->fetchAll(PDO::FETCH_ASSOC) as $filaHora) {
-                $h = (int) ($filaHora['hora'] ?? -1);
-                if ($h >= 0 && $h <= 23) {
-                    $entregas_por_hora[$h] = (int) ($filaHora['total'] ?? 0);
-                }
-            }
+        $colHoraSeguro = preg_replace('/[^a-z0-9_]/', '', strtolower($colHora));
+        $sqlHora = "
+        SELECT HOUR(`{$colHoraSeguro}`) AS hora, COUNT(*) AS total
+        FROM reservas
+        WHERE fecha = :fecha AND estado = 'entregado' AND `{$colHoraSeguro}` IS NOT NULL
+        GROUP BY HOUR(`{$colHoraSeguro}`)
+        ORDER BY hora ASC
+        ";
+        $stmtHora = $pdo->prepare($sqlHora);
+        $stmtHora->execute([':fecha' => $fecha_hoy]);
+        foreach ($stmtHora->fetchAll(PDO::FETCH_ASSOC) as $filaHora) {
+        $h = (int) ($filaHora['hora'] ?? -1);
+        if ($h >= 0 && $h <= 23) {
+        $entregas_por_hora[$h] = (int) ($filaHora['total'] ?? 0);
+        }
+        }
         }
 
-        // Modalidad de pago: usar_saldo si existe; fallback por estado confirmado.
-        $tieneUsarSaldo = false;
-        $stmtColSaldo = $pdo->prepare("
-            SELECT COUNT(*)
-            FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reservas' AND COLUMN_NAME = 'usar_saldo'
-        ");
-        $stmtColSaldo->execute();
-        $tieneUsarSaldo = ((int) $stmtColSaldo->fetchColumn() > 0);
-
+        // 3) Modalidad de pago y recaudo en UNA sola consulta: antes se hacían
+        // dos recorridos completos de las mismas filas del día.
+        $tieneUsarSaldo = $tieneColumna('usar_saldo');
         if ($tieneUsarSaldo) {
-            $stmtMod = $pdo->prepare("
-                SELECT
-                    SUM(CASE WHEN usar_saldo = 1 THEN 1 ELSE 0 END) AS saldo,
-                    SUM(CASE WHEN usar_saldo = 0 OR usar_saldo IS NULL THEN 1 ELSE 0 END) AS otros
-                FROM reservas
-                WHERE fecha = :fecha AND estado IN ('pagado', 'entregado')
-            ");
+        $stmtMod = $pdo->prepare("
+        SELECT
+        SUM(CASE WHEN usar_saldo = 1 THEN 1 ELSE 0 END) AS saldo,
+        SUM(CASE WHEN usar_saldo = 0 OR usar_saldo IS NULL THEN 1 ELSE 0 END) AS otros,
+        COUNT(*) AS confirmadas
+        FROM reservas
+        WHERE fecha = :fecha AND estado IN ('pagado', 'entregado')
+        ");
         } else {
-            $stmtMod = $pdo->prepare("
-                SELECT 0 AS saldo, COUNT(*) AS otros
-                FROM reservas
-                WHERE fecha = :fecha AND estado IN ('pagado', 'entregado')
-            ");
+        // Esquema real: sin `usar_saldo` el pago con saldo se deduce de la
+        // auditoría del día; el resto se liquida como pago en caja.
+        $stmtMod = $pdo->prepare("
+        SELECT
+        LEAST(COUNT(*),
+        (SELECT COUNT(*) FROM auditoria WHERE accion = 'PAGO_CON_SALDO' AND DATE(fecha) = :fecha_aud)
+        ) AS saldo,
+        COUNT(*) AS otros,
+        COUNT(*) AS confirmadas
+        FROM reservas
+        WHERE fecha = :fecha AND estado IN ('pagado', 'entregado')
+        ");
         }
-        $stmtMod->execute([':fecha' => $fecha_hoy]);
+        $stmtMod->execute($tieneUsarSaldo ? [':fecha' => $fecha_hoy] : [':fecha' => $fecha_hoy, ':fecha_aud' => $fecha_hoy]);
         $mod = $stmtMod->fetch(PDO::FETCH_ASSOC) ?: [];
         $modalidad_pago['saldo'] = (int) ($mod['saldo'] ?? 0);
         $modalidad_pago['otros'] = (int) ($mod['otros'] ?? 0);
-
-        $stmtRec = $pdo->prepare("
-            SELECT COUNT(*)
-            FROM reservas
-            WHERE fecha = :fecha AND estado IN ('pagado', 'entregado')
-        ");
-        $stmtRec->execute([':fecha' => $fecha_hoy]);
-        $total_recaudado = ((int) $stmtRec->fetchColumn()) * $precio_almuerzo;
-    } catch (Throwable $e) {
+        $total_recaudado = ((int) ($mod['confirmadas'] ?? 0)) * $precio_almuerzo;
+        } catch (Throwable $e) {
         error_log('[ADMIN ANALITICA ERROR] ' . $e->getMessage());
-    }
-}
+        }
+        }
 
 // Recargas pendientes: consulta independiente para que un fallo de la tabla
 // no tumbe las fichas ni la auditoría del panel.
@@ -795,22 +883,60 @@ if (!isset($total_saldo_recargado_hoy)) {
 $reservas_pendientes_caja = [];
 if ($es_admin) {
     try {
+        // BUG S5 corregido: `r.hora_reserva` y `usuarios.id_usuario` no existen en
+        // el esquema real (usuarios usa `id` y reservas guarda la hora en
+        // `created_at`). Con las columnas equivocadas la pestaña Caja lanzaba
+        // PDOException y se quedaba vacía; ahora carga con una sola consulta.
         $stmtPendCaja = $pdo->prepare("
-            SELECT r.id, r.codigo_ficha, r.hora_reserva, r.estado,
-                   u.nombre_completo, u.documento, u.ficha AS ficha_aprendiz
-            FROM reservas r
-            INNER JOIN usuarios u ON r.id_usuario = u.id_usuario
-            WHERE r.fecha = :fecha AND r.estado = 'pendiente'
-            ORDER BY r.hora_reserva ASC, r.id ASC
+        SELECT r.id, r.consecutivo, r.estado,
+        TIME(r.created_at) AS hora_reserva,
+        u.nombre_completo, u.documento, u.ficha AS ficha_aprendiz
+        FROM reservas r
+        INNER JOIN usuarios u ON u.id = r.id_usuario
+        WHERE r.fecha = :fecha AND r.estado = 'pendiente'
+        ORDER BY (r.created_at IS NULL), r.created_at ASC, r.id ASC
         ");
         $stmtPendCaja->execute([':fecha' => $fecha_hoy]);
         $reservas_pendientes_caja = $stmtPendCaja->fetchAll(PDO::FETCH_ASSOC) ?: [];
     } catch (Throwable $e) {
-        error_log('[ADMIN PENDIENTES CAJA ERROR] ' . $e->getMessage());
-        $reservas_pendientes_caja = [];
+    error_log('[ADMIN PENDIENTES CAJA ERROR] ' . $e->getMessage());
+    $reservas_pendientes_caja = [];
     }
-}
-?>
+    }
+
+    // Fichas de hoy para la actualización instantánea del navegador.
+    //
+    // La API de canje devuelve id y consecutivo, pero no el nombre del aprendiz;
+    // este índice (una sola consulta, acotada a las fichas pagadas/entregadas del
+    // día) permite pintar la fila en el mismo tick en que llega el 200 OK, sin
+    // una segunda petición ni recargar la página.
+    $fichas_hoy_index = [];
+    try {
+    $stmtFichasLive = $pdo->prepare("
+    SELECT r.id, r.consecutivo, r.estado, u.nombre_completo
+    FROM reservas r
+    INNER JOIN usuarios u ON u.id = r.id_usuario
+    WHERE r.fecha = :fecha AND r.estado IN ('entregado', 'pagado')
+    ORDER BY (r.estado = 'entregado') DESC, r.id DESC
+    LIMIT 100
+    ");
+    $stmtFichasLive->execute([':fecha' => $fecha_hoy]);
+    foreach ($stmtFichasLive->fetchAll(PDO::FETCH_ASSOC) as $ficha_live) {
+    $entrada_live = [
+    'n' => (string) ($ficha_live['nombre_completo'] ?? ''),
+    'c' => (int) ($ficha_live['consecutivo'] ?? 0),
+    'e' => (string) ($ficha_live['estado'] ?? ''),
+    ];
+    $fichas_hoy_index['id:' . (int) $ficha_live['id']] = $entrada_live;
+    if ($entrada_live['c'] > 0) {
+    $fichas_hoy_index['c:' . $entrada_live['c']] = $entrada_live;
+    }
+    }
+    unset($ficha_live, $entrada_live);
+    } catch (Throwable $e) {
+    error_log('[ADMIN FICHAS HOY ERROR] ' . $e->getMessage());
+    }
+    ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1010,19 +1136,20 @@ if ($es_admin) {
             </section>
 
             <!-- Historial de Fichas Validadas Hoy -->
-            <section class="history-section">
+            <section class="history-section" id="fichas-hoy" data-fichas-hoy>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
                     <h3><?= $es_cocina ? 'Historial de Entregas de la Jornada Actual' : 'Fichas de Hoy' ?></h3>
                     <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
-                        Entregados: <?= $total_entregados ?>
+                    Entregados: <span id="fichas-hoy-entregados"><?= (int) $total_entregados ?></span>
                     </span>
                 </div>
 
+                <div id="fichas-hoy-zona">
                 <?php if (empty($historial)): ?>
-                    <!-- Empty State (distingue "sin datos" de "sin resultados") -->
-                    <div class="empty-state empty-state--vacio">
-                        <?php if ($hay_filtro): ?>
-                            <p style="font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); margin: 0 0 var(--space-8);">
+                <!-- Empty State (distingue "sin datos" de "sin resultados") -->
+                <div class="empty-state empty-state--vacio" id="fichas-hoy-vacio"<?= $hay_filtro ? ' data-sin-resultados="1"' : '' ?>>
+                <?php if ($hay_filtro): ?>
+                <p style="font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); margin: 0 0 var(--space-8);">
                                 No se encontraron resultados para la búsqueda
                             </p>
                             <p style="font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); margin: 0;">
@@ -1047,35 +1174,54 @@ if ($es_admin) {
                                     <th>Estado</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <?php foreach ($historial as $fila): ?>
+                            <tbody id="fichas-hoy-body">
+                            <?php foreach ($historial as $fila): ?>
                                     <?php
-                                        $badge_estado = match ($fila['estado']) {
-                                            'entregado' => ['texto' => 'CANJEADA', 'clase' => 'badge-success'],
-                                            'pagado'    => ['texto' => 'LISTA (PAGADA)', 'clase' => 'badge-info'],
-                                            default     => ['texto' => 'PENDIENTE', 'clase' => 'badge-warning'],
-                                        };
+                                    $badge_estado = match ($fila['estado']) {
+                                    'entregado' => ['texto' => 'CANJEADA', 'clase' => 'badge-success'],
+                                    'pagado' => ['texto' => 'LISTA (PAGADA)', 'clase' => 'badge-info'],
+                                    default => ['texto' => 'PENDIENTE', 'clase' => 'badge-warning'],
+                                    };
+                                    $ficha_actual = admin_codigo_ficha((int) ($fila['consecutivo'] ?? 0), (int) ($fila['id'] ?? 0));
                                     ?>
-                                    <tr>
-                                        <td>
-                                            <strong style="font-variant-numeric: tabular-nums; color: var(--sena-green-dark);">
-                                                <?= htmlspecialchars($fila['codigo_ficha'], ENT_QUOTES, 'UTF-8') ?>
-                                            </strong>
-                                        </td>
-                                        <td><?= htmlspecialchars($fila['nombre_completo'], ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td>
-                                            <span class="badge <?= htmlspecialchars($badge_estado['clase'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <?= htmlspecialchars($badge_estado['texto'], ENT_QUOTES, 'UTF-8') ?>
-                                            </span>
-                                        </td>
+                                    <tr data-reserva-id="<?= (int) ($fila['id'] ?? 0) ?>" data-consecutivo="<?= (int) ($fila['consecutivo'] ?? 0) ?>" data-nombre="<?= htmlspecialchars((string) $fila['nombre_completo'], ENT_QUOTES, 'UTF-8') ?>" data-busqueda="<?= htmlspecialchars(strtolower($ficha_actual . ' ' . $fila['nombre_completo'] . ' ' . $fila['estado']), ENT_QUOTES, 'UTF-8') ?>" data-ficha="<?= htmlspecialchars($ficha_actual, ENT_QUOTES, 'UTF-8') ?>" data-estado="<?= htmlspecialchars((string) $fila['estado'], ENT_QUOTES, 'UTF-8') ?>">
+                                    <td>
+                                    <strong style="font-variant-numeric: tabular-nums; color: var(--sena-green-dark);">
+                                    <?= htmlspecialchars(admin_codigo_ficha((int) ($fila['consecutivo'] ?? 0), (int) ($fila['id'] ?? 0)), ENT_QUOTES, 'UTF-8') ?>
+                                    </strong>
+                                    </td>
+                                    <td><?= htmlspecialchars($fila['nombre_completo'], ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td>
+                                    <span class="badge <?= htmlspecialchars($badge_estado['clase'], ENT_QUOTES, 'UTF-8') ?>" data-estado-badge>
+                                    <?= htmlspecialchars($badge_estado['texto'], ENT_QUOTES, 'UTF-8') ?>
+                                    </span>
+                                    </td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
-                        </table>
-                    </div>
-                <?php endif; ?>
+                            </table>
+                            </div>
+                            <?php endif; ?>
+                            </div><!-- /#fichas-hoy-zona -->
 
-                <?php if ($total_paginas > 1): ?>
+                            <!-- Plantilla de la tabla: permite materializarla al instante cuando aún se
+                            muestra el estado vacío, sin duplicar el marcado en JavaScript. -->
+                            <template id="fichas-hoy-plantilla">
+                            <div class="data-table-container">
+                            <table class="data-table">
+                            <thead>
+                            <tr>
+                            <th>Código</th>
+                            <th>Nombre del Aprendiz</th>
+                            <th>Estado</th>
+                            </tr>
+                            </thead>
+                            <tbody></tbody>
+                            </table>
+                            </div>
+                            </template>
+
+                            <?php if ($total_paginas > 1): ?>
                     <nav class="pagination" aria-label="Paginación de fichas de hoy">
                         <?php if ($pagina > 1): ?>
                             <a class="pagination__link" rel="prev" href="<?= htmlspecialchars(admin_url_listado(['pagina' => $pagina - 1]), ENT_QUOTES, 'UTF-8') ?>">« Anterior</a>
@@ -1103,18 +1249,19 @@ if ($es_admin) {
             <div id="tab-caja" class="admin-tab-panel" role="tabpanel">
             <!-- Sección: Reservas Pendientes de Pago en Caja (Hoy) - Solo Administradores -->
             <?php if ($es_admin): ?>
-            <section class="history-section" id="pendientes-caja">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
-                    <h3>Reservas Pendientes de Pago en Caja (Hoy)</h3>
-                    <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
-                        <?= count($reservas_pendientes_caja) ?> en espera
-                    </span>
-                </div>
+            <section class="history-section" id="pendientes-caja" data-poll="caja" data-csrf="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-12);">
+            <h3>Reservas Pendientes de Pago en Caja (Hoy)</h3>
+            <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">
+            <span id="caja-header-count"><?= count($reservas_pendientes_caja) ?></span> en espera
+            </span>
+            </div>
+            <div id="caja-zona">
                 <?php if (empty($reservas_pendientes_caja)): ?>
-                    <div class="empty-state empty-state--vacio">
-                        <p class="empty-state__title">No hay reservas pendientes de pago en caja hoy</p>
-                        <p class="empty-state__text">Las reservas con estado pendiente de hoy aparecerán aquí.</p>
-                    </div>
+                <div class="empty-state empty-state--vacio" id="caja-vacio">
+                <p class="empty-state__title">No hay reservas pendientes de pago en caja hoy</p>
+                <p class="empty-state__text">Las reservas con estado pendiente de hoy aparecerán aquí.</p>
+                </div>
                 <?php else: ?>
                     <div class="data-table-container">
                         <table class="data-table">
@@ -1127,13 +1274,22 @@ if ($es_admin) {
                                     <th>Acción</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <?php foreach ($reservas_pendientes_caja as $r): ?>
-                                    <tr>
-                                        <td><?= htmlspecialchars((string) ($r['documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($r['nombre_completo'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars((string) ($r['ficha_aprendiz'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><?= htmlspecialchars(date('H:i', strtotime((string) ($r['hora_reserva'] ?? ''))), ENT_QUOTES, 'UTF-8') ?></td>
+                            <tbody id="caja-body">
+                            <?php foreach ($reservas_pendientes_caja as $r): ?>
+                            <?php
+                            // TIME(created_at) ya viene como HH:MM:SS; si la reserva no tuviera hora
+                            // se muestra un guion en lugar de una fecha inventada por strtotime('').
+                            $hora_reserva_txt = (string) ($r['hora_reserva'] ?? '');
+                            $hora_reserva_txt = $hora_reserva_txt !== '' && strtotime($hora_reserva_txt) !== false
+                            ? date('H:i', strtotime($hora_reserva_txt))
+                            : '—';
+                            $hora_reserva_txt = substr($hora_reserva_txt, 0, 5);
+                            ?>
+                            <tr data-reserva-id="<?= (int) ($r['id'] ?? 0) ?>" data-hora="<?= htmlspecialchars($hora_reserva_txt, ENT_QUOTES, 'UTF-8') ?>">
+                            <td class="caja-documento"><?= htmlspecialchars((string) ($r['documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="caja-nombre"><?= htmlspecialchars((string) ($r['nombre_completo'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="caja-ficha"><?= htmlspecialchars((string) ($r['ficha_aprendiz'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars($hora_reserva_txt, ENT_QUOTES, 'UTF-8') ?></td>
                                         <td>
                                             <form action="admin_panel.php" method="POST" style="display:inline-block;" onsubmit="return confirm('¿Confirmar este pago?')">
                                                 <?= csrf_field() ?>
@@ -1149,11 +1305,12 @@ if ($es_admin) {
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
-                        </table>
-                    </div>
-                <?php endif; ?>
-            </section>
-                        </div><!-- /tab-caja -->
+                            </table>
+                            </div>
+                            <?php endif; ?>
+                            </div><!-- /#caja-zona -->
+                            </section>
+                            </div><!-- /tab-caja -->
 <?php endif; ?>
 
             <?php if ($es_admin): ?>
@@ -1459,7 +1616,539 @@ if ($es_admin) {
     @media (max-width:900px){.qr-station-body{flex-direction:column}.qr-reader-wrap{max-width:none}}
     @media (max-width:480px){.qr-btn{width:100%;min-width:0}}
   </style>
-  <script src="assets/js/html5-qrcode.min.js"></script>
+<script>
+// Índice consecutivo → aprendiz generado en el servidor. Permite completar el
+// nombre en la fila instantánea: api/v1/canjear.php solo devuelve IDs.
+window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+</script>
+
+<script>
+// ===========================================================================
+// MÓDULO: "FICHAS DE HOY" EN VIVO
+// Exporta window.AdminFichasHoy y lo consume el escáner (0 ms) y el polling.
+// ===========================================================================
+(function () {
+    'use strict';
+        // ---------------------------------------------------------------------------
+        // 'Fichas de Hoy': actualización instantánea (0 ms) en el navegador.
+        //
+        // Se usa una tarjeta de clase única con MutationObserver para marcar las
+        // filas nuevas, así una sola animación de entrada sirve tanto para la
+        // inserción del escáner como para el polling de 4 s. Nunca se toca
+        // document.activeElement: los inputs del operador conservan su foco.
+        // ---------------------------------------------------------------------------
+        var FICHAS_HOY_MARCA = 'flash-inserted';
+        var fichasHoyObserver = null;
+
+        function fichasHoyZona() {
+        return document.getElementById('fichas-hoy-zona');
+        }
+
+        function fichasHoyBody() {
+        return document.getElementById('fichas-hoy-body');
+        }
+
+        function fichasHoyVacio() {
+        return document.getElementById('fichas-hoy-vacio');
+        }
+
+        function fichasHoyConFiltro() {
+        var vacio = fichasHoyVacio();
+        return !!(vacio && vacio.getAttribute('data-sin-resultados') === '1');
+        }
+
+        function ajustarEntregadosDeHoy(delta) {
+        // La tabla puede estar paginada, así que el contador no se recalcula desde
+        // el DOM: se incrementa y el polling lo reafirma con el total del servidor.
+        var el = document.getElementById('fichas-hoy-entregados');
+        if (!el) return;
+        var actual = parseInt(el.textContent, 10);
+        if (isNaN(actual)) actual = 0;
+        el.textContent = String(Math.max(0, actual + delta));
+        }
+
+
+        function formatearConsecutivo(valor) {
+        var numero = parseInt(valor, 10);
+        if (isNaN(numero) || numero < 0) numero = 0;
+        return '#' + String(numero).padStart(3, '0');
+        }
+
+        function normalizarEstado(estado) {
+        var e = String(estado == null ? '' : estado).toLowerCase();
+        if (e === 'entregado') return 'entregado';
+        if (e === 'pagado') return 'pagado';
+        return 'pendiente';
+        }
+
+        function escaparHtml(texto) {
+        return String(texto == null ? '' : texto)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function etiquetaEstado(estado) {
+        if (estado === 'entregado') return { texto: 'CANJEADA', clase: 'badge-success' };
+        if (estado === 'pagado') return { texto: 'LISTA (PAGADA)', clase: 'badge-info' };
+        return { texto: 'PENDIENTE', clase: 'badge-warning' };
+        }
+
+        function animarFilaNueva(tr) {
+        if (!tr) return;
+        tr.classList.remove(FICHAS_HOY_MARCA);
+        // Leer offsetWidth fuerza el reflow: así la animación se reinicia aunque la
+        // fila ya estuviera pintada (p. ej. al actualizar un badge existente).
+        void tr.offsetWidth;
+        tr.classList.add(FICHAS_HOY_MARCA);
+        }
+
+        function inicializarZonaFichas() {
+        var zona = fichasHoyZona();
+        if (!zona) return;
+        if (fichasHoyObserver) return;
+        if (typeof MutationObserver !== 'function') return;
+        fichasHoyObserver = new MutationObserver(function(registros) {
+        for (var i = 0; i < registros.length; i++) {
+        var nodos = registros[i].addedNodes || [];
+        for (var j = 0; j < nodos.length; j++) {
+        var nodo = nodos[j];
+        if (nodo && nodo.nodeType === 1 && nodo.tagName === 'TR' && !nodo.classList.contains(FICHAS_HOY_MARCA)) {
+        animarFilaNueva(nodo);
+        }
+        }
+        }
+        });
+        fichasHoyObserver.observe(zona, { childList: true, subtree: true });
+        }
+
+        function crearFilaFicha(consecutivo, nombre, estado) {
+        var estadoNorm = normalizarEstado(estado);
+        var etiqueta = etiquetaEstado(estadoNorm);
+        var ficha = formatearConsecutivo(consecutivo);
+        var tr = document.createElement('tr');
+        tr.setAttribute('data-consecutivo', String(parseInt(consecutivo, 10) || 0));
+        tr.setAttribute('data-reserva-id', '');
+        tr.setAttribute('data-nombre', nombre || '');
+        tr.setAttribute('data-ficha', ficha);
+        tr.setAttribute('data-estado', estadoNorm);
+        tr.setAttribute('data-busqueda', (ficha + ' ' + (nombre || '') + ' ' + estadoNorm).toLowerCase());
+
+        var tdCodigo = document.createElement('td');
+        var strong = document.createElement('strong');
+        strong.setAttribute('style', 'font-variant-numeric: tabular-nums; color: var(--sena-green-dark);');
+        strong.textContent = ficha;
+        tdCodigo.appendChild(strong);
+
+        var tdNombre = document.createElement('td');
+        tdNombre.textContent = nombre || 'Aprendiz';
+
+        var tdEstado = document.createElement('td');
+        var badge = document.createElement('span');
+        badge.className = 'badge ' + etiqueta.clase;
+        badge.setAttribute('data-estado-badge', '');
+        badge.textContent = etiqueta.texto;
+        tdEstado.appendChild(badge);
+
+        tr.appendChild(tdCodigo);
+        tr.appendChild(tdNombre);
+        tr.appendChild(tdEstado);
+        return tr;
+        }
+
+        function crearTablaFichas() {
+        var body = fichasHoyBody();
+        if (body) return body;
+        var zona = fichasHoyZona();
+        if (!zona) return null;
+        var plantilla = document.getElementById('fichas-hoy-plantilla');
+        if (!plantilla || !plantilla.content || !plantilla.content.firstElementChild) return null;
+        // Solo se materializa cuando el servidor no pintó tabla: si existiera,
+        // fichasHoyBody() ya la habría devuelto arriba.
+        var contenedor = plantilla.content.firstElementChild.cloneNode(true);
+        // El id se asigna al materializar: dentro del <template> inert no existe.
+        var tbodyNuevo = contenedor.querySelector('tbody');
+        if (tbodyNuevo) tbodyNuevo.id = 'fichas-hoy-body';
+        var previos = zona.querySelectorAll('.empty-state, .data-table-container');
+        Array.prototype.forEach.call(previos, function (nodo) {
+        if (nodo.parentNode) nodo.parentNode.removeChild(nodo);
+        });
+        zona.appendChild(contenedor);
+        return tbodyNuevo;
+        }
+
+        function buscarFilaFicha(info) {
+        var body = fichasHoyBody();
+        if (!body) return null;
+        if (info.id > 0) {
+        var porId = body.querySelector('tr[data-reserva-id="' + info.id + '"]');
+        if (porId) return porId;
+        }
+        if (info.consecutivo > 0) {
+        var todas = body.querySelectorAll('tr[data-consecutivo]');
+        for (var i = 0; i < todas.length; i++) {
+        if (parseInt(todas[i].getAttribute('data-consecutivo'), 10) === info.consecutivo) return todas[i];
+        }
+        }
+        return null;
+        }
+
+        function aplicarEstadoFila(tr, estado) {
+        var estadoNorm = normalizarEstado(estado);
+        var etiqueta = etiquetaEstado(estadoNorm);
+        var badge = tr.querySelector('[data-estado-badge]') || tr.querySelector('.badge');
+        if (badge) {
+        badge.className = 'badge ' + etiqueta.clase;
+        badge.setAttribute('data-estado-badge', '');
+        if (badge.textContent !== etiqueta.texto) badge.textContent = etiqueta.texto;
+        }
+        if (tr.getAttribute('data-estado') !== estadoNorm) {
+        tr.setAttribute('data-estado', estadoNorm);
+        var ficha = tr.getAttribute('data-ficha') || '';
+        var nombre = tr.getAttribute('data-nombre') || '';
+        tr.setAttribute('data-busqueda', (ficha + ' ' + nombre + ' ' + estadoNorm).toLowerCase());
+        }
+        }
+
+        function insertarFilaFicha(tr) {
+        var body = crearTablaFichas();
+        if (!body) return null;
+        if (!(tr instanceof HTMLTableRowElement)) return null;
+        body.insertBefore(tr, body.firstChild);
+        return tr;
+        }
+
+        function registrarFichaValidada(reservaId, consecutivo, nombre, indiceFichas, estado) {
+        var data = indiceFichas || {};
+        var estadoFinal = normalizarEstado(estado || 'entregado');
+        var refId = reservaId || (data.id || data.reservaId || 0);
+        var refConsecutivo = consecutivo || (data.consecutivo || 0);
+        var nombreFinal = nombre || data.nombre_completo || data.aprendiz || data.nombre || '';
+
+        // El nombre se completa desde el índice del servidor: api/v1/canjear.php solo
+        // devuelve id y consecutivo.
+        if (!nombreFinal && refId && indiceFichas && indiceFichas['id:' + refId]) {
+        nombreFinal = indiceFichas['id:' + refId].n || '';
+        }
+        if (!nombreFinal && refConsecutivo && indiceFichas && indiceFichas['c:' + refConsecutivo]) {
+        nombreFinal = indiceFichas['c:' + refConsecutivo].n || '';
+        }
+
+        var existente = buscarFilaFicha({ id: Number(refId) || 0, consecutivo: Number(refConsecutivo) || 0 });
+        if (existente) {
+        aplicarEstadoFila(existente, estadoFinal);
+        if (nombreFinal && (existente.getAttribute('data-nombre') || '') === '') {
+        existente.setAttribute('data-nombre', nombreFinal);
+        var celdaNombre = existente.children[1];
+        if (celdaNombre) celdaNombre.textContent = nombreFinal;
+        }
+        animarFilaNueva(existente);
+        return existente;
+        }
+
+        var tr = crearFilaFicha(refConsecutivo, nombreFinal, estadoFinal);
+        if (refId) tr.setAttribute('data-reserva-id', String(Number(refId)));
+        return insertarFilaFicha(tr);
+        }
+
+
+
+        function verificarVacioFichas() {
+        var body = fichasHoyBody();
+        var zona = fichasHoyZona();
+        if (!body || !zona) return;
+        if (body.querySelector('tr[data-consecutivo]')) return;
+        var contenedor = zona.querySelector('.data-table-container');
+        if (contenedor) contenedor.remove();
+        if (zona.querySelector('.empty-state')) return;
+        var vacio = document.createElement('div');
+        vacio.className = 'empty-state empty-state--vacio';
+        vacio.id = 'fichas-hoy-vacio';
+        var titulo = document.createElement('p');
+        titulo.className = 'empty-state__title';
+        titulo.textContent = 'No hay fichas registradas';
+        var texto = document.createElement('p');
+        texto.className = 'empty-state__text';
+        texto.textContent = 'Las validaciones del día aparecerán aquí.';
+        vacio.appendChild(titulo);
+        vacio.appendChild(texto);
+        zona.appendChild(vacio);
+        }
+
+        function sincronizarFichasDesdeServidor(lista) {
+        if (!Array.isArray(lista)) return;
+        var zona = fichasHoyZona();
+        if (!zona) return;
+        // Con un filtro activo la tabla muestra un subconjunto del servidor: no se
+        // mezcla con el listado completo del polling.
+        if (fichasHoyConFiltro()) return;
+        if (!lista.length && !fichasHoyBody()) return;
+        var body = fichasHoyBody();
+        if (!body) body = crearTablaFichas();
+        if (!body) return;
+
+        // Con paginación (>1 página) el listado del servidor solo trae una parte:
+        // se actualizan e insertan filas, pero nunca se elimina ninguna, para no
+        // borrar fichas que pertenecen a otras páginas.
+        var paginado = !!document.querySelector('.pagination');
+        var vistos = {};
+
+        lista.forEach(function(item) {
+        if (!item) return;
+        var info = {
+        id: parseInt(item.id, 10) || 0,
+        consecutivo: parseInt(item.consecutivo, 10) || 0
+        };
+        var nombre = item.nombre_completo || item.nombre || '';
+        var estado = normalizarEstado(item.estado);
+        if (info.id) vistos[String(info.id)] = true;
+        var tr = buscarFilaFicha(info);
+        if (!tr) {
+        var nueva = crearFilaFicha(info.consecutivo, nombre, estado);
+        if (info.id) nueva.setAttribute('data-reserva-id', String(info.id));
+        insertarFilaFicha(nueva);
+        return;
+        }
+        aplicarEstadoFila(tr, estado);
+        if (nombre && tr.getAttribute('data-nombre') !== nombre) {
+        tr.setAttribute('data-nombre', nombre);
+        var celdaNombre = tr.children[1];
+        if (celdaNombre) celdaNombre.textContent = nombre;
+        }
+        });
+
+        // Reconciliación de bajas: una ficha 'pagado' que el servidor ya no lista
+        // (p. ej. reserva liberada en caja) desaparece; los contadores los fija el
+        // servidor en fijarContadoresServidor().
+        // Con 100 fichas se alcanzó el LIMIT de la consulta: podría faltar alguna.
+        if (paginado || lista.length >= 100) return;
+        var servidor = {};
+        lista.forEach(function (item) { if (item && item.id) servidor[String(parseInt(item.id, 10))] = true; });
+        Array.prototype.slice.call(body.querySelectorAll('tr[data-reserva-id]')).forEach(function (tr) {
+        var clave = tr.getAttribute('data-reserva-id') || '';
+        if (!clave) return;
+        if (!servidor[clave] && tr.parentNode) tr.parentNode.removeChild(tr);
+        });
+        if (!body.querySelector('tr[data-consecutivo]')) {
+        // Sin filas, se vuelve al estado vacío que ya trae el template del servidor.
+        verificarVacioFichas();
+        }
+        }
+
+        function fijarContadoresServidor(contadores) {
+        if (!contadores) return;
+        fijarContadorEstadistica('stat-total', contadores.total);
+        fijarContadorEstadistica('stat-entregados', contadores.entregados);
+        fijarContadorEstadistica('stat-pendientes', contadores.pendientes);
+        var entregadosHoy = document.getElementById('fichas-hoy-entregados');
+        if (entregadosHoy) {
+        var n = parseInt(contadores.entregados, 10);
+        if (isNaN(n) || n < 0) n = 0;
+        if (entregadosHoy.textContent !== String(n)) entregadosHoy.textContent = String(n);
+        }
+        }
+
+        function fijarContadorEstadistica(id, valor) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var numero = parseInt(valor, 10);
+        if (isNaN(numero) || numero < 0) numero = 0;
+        if (el.textContent !== String(numero)) el.textContent = String(numero);
+        }
+
+        function fijarContadorCaja(valor) {
+        var el = document.getElementById('caja-header-count');
+        var numero = parseInt(valor, 10);
+        if (isNaN(numero) || numero < 0) numero = 0;
+        if (el) el.textContent = String(numero);
+        }
+
+        // ---------------------------------------------------------------------------
+        // 'Pendientes en Caja': sincronización en vivo sin robar el foco.
+        // ---------------------------------------------------------------------------
+        function normalizarHora(valor) {
+        var texto = String(valor == null ? '' : valor);
+        if (texto.length >= 5) return texto.slice(0, 5);
+        return texto;
+        }
+
+        function crearFilaCaja(fila) {
+        var csrf = document.getElementById('pendientes-caja');
+        var token = csrf ? (csrf.getAttribute('data-csrf') || '') : '';
+        var tr = document.createElement('tr');
+        var idReserva = parseInt(fila.id, 10) || 0;
+        tr.setAttribute('data-reserva-id', String(idReserva));
+        tr.setAttribute('data-hora', normalizarHora(fila.hora_reserva));
+
+        function celda(texto, clase) {
+        var td = document.createElement('td');
+        if (clase) td.className = clase;
+        td.textContent = texto == null ? '' : String(texto);
+        return td;
+        }
+
+        tr.appendChild(celda(fila.documento, 'caja-documento'));
+        tr.appendChild(celda(fila.nombre_completo, 'caja-nombre'));
+        tr.appendChild(celda(fila.ficha_aprendiz, 'caja-ficha'));
+        tr.appendChild(celda(normalizarHora(fila.hora_reserva) || '—', null));
+
+        var tdAcciones = document.createElement('td');
+        tdAcciones.innerHTML = '<form action="admin_panel.php" method="POST" style="display:inline-block;" data-confirmar="¿Confirmar este pago?">' +
+        '<input type="hidden" name="csrf_token" value="' + escaparHtml(token) + '">' +
+        '<input type="hidden" name="id_reserva" value="' + idReserva + '">' +
+        '<button type="submit" name="accion" value="pago_caja_confirmar" class="btn-primary" style="font-size:0.75rem;">Confirmar Pago</button>' +
+        '</form> ' +
+        '<form action="admin_panel.php" method="POST" style="display:inline-block;" data-confirmar="¿Liberar cupo?">' +
+        '<input type="hidden" name="csrf_token" value="' + escaparHtml(token) + '">' +
+        '<input type="hidden" name="id_reserva" value="' + idReserva + '">' +
+        '<button type="submit" name="accion" value="pago_caja_liberar" class="btn-outline-primary" style="font-size:0.75rem;">Liberar</button>' +
+        '</form>';
+        tr.appendChild(tdAcciones);
+        return tr;
+        }
+
+        function crearTablaCaja() {
+        var body = document.getElementById('caja-body');
+        if (body) return body;
+        var zona = document.getElementById('caja-zona');
+        if (!zona) return null;
+        var vacio = document.getElementById('caja-vacio');
+        if (vacio) vacio.remove();
+        var contenedor = document.createElement('div');
+        contenedor.className = 'data-table-container';
+        contenedor.innerHTML = '<table class="data-table"><thead><tr><th>Documento</th><th>Nombre</th>' +
+        '<th>Ficha</th><th>Hora Reserva</th><th>Acción</th></tr></thead>' +
+        '<tbody></tbody></table>';
+        zona.appendChild(contenedor);
+        var tbodyNuevo = contenedor.querySelector('tbody');
+        if (tbodyNuevo) tbodyNuevo.id = 'caja-body';
+        return tbodyNuevo;
+        }
+
+        function restaurarVacioCaja() {
+        var zona = document.getElementById('caja-zona');
+        if (!zona) return;
+        var contenedor = zona.querySelector('.data-table-container');
+        if (contenedor) contenedor.remove();
+        if (document.getElementById('caja-vacio')) return;
+        var vacio = document.createElement('div');
+        vacio.className = 'empty-state empty-state--vacio';
+        vacio.id = 'caja-vacio';
+        var titulo = document.createElement('p');
+        titulo.className = 'empty-state__title';
+        titulo.textContent = 'No hay reservas pendientes de pago en caja hoy';
+        var texto = document.createElement('p');
+        texto.className = 'empty-state__text';
+        texto.textContent = 'Las reservas con estado pendiente de hoy aparecerán aquí.';
+        vacio.appendChild(titulo);
+        vacio.appendChild(texto);
+        zona.appendChild(vacio);
+        }
+
+        var firmaCaja = null;
+
+        function sincronizarCaja(filas) {
+        var zona = document.getElementById('caja-zona');
+        if (!zona) return;
+        var lista = Array.isArray(filas) ? filas : [];
+        fijarContadorCaja(lista.length);
+
+        // Nunca se repinta mientras el operador interactúa dentro de la zona.
+        if (zona.contains(document.activeElement)) return;
+
+        var firma = lista.map(function(fila) { return String(parseInt(fila.id, 10) || 0); }).join(',') + '|' + lista.length;
+        if (firma === firmaCaja && (lista.length === 0) === !zona.querySelector('.data-table-container')) return;
+        firmaCaja = firma;
+
+        if (!lista.length) {
+        restaurarVacioCaja();
+        return;
+        }
+        var body = crearTablaCaja();
+        if (!body) return;
+
+        // Se reconcilia por data-reserva-id conservando el nodo de las filas que ya
+        // están en pantalla: el formulario pulsado no se reemplaza.
+        var existentes = {};
+        Array.prototype.slice.call(body.querySelectorAll('tr[data-reserva-id]')).forEach(function(tr) {
+        existentes[tr.getAttribute('data-reserva-id')] = tr;
+        });
+        var anterior = null;
+        var vistos = {};
+        lista.forEach(function(fila) {
+        var clave = String(parseInt(fila.id, 10) || 0);
+        var tr = existentes[clave] || crearFilaCaja(fila);
+        delete existentes[clave];
+        vistos[clave] = true;
+        if (anterior === null) {
+        body.insertBefore(tr, body.firstChild);
+        } else {
+        anterior.parentNode.insertBefore(tr, anterior.nextSibling);
+        }
+        anterior = tr;
+        });
+        Object.keys(existentes).forEach(function(clave) {
+        if (!vistos[clave] && existentes[clave].parentNode) existentes[clave].parentNode.removeChild(existentes[clave]);
+        });
+        }
+
+        function ajustarContadorEstadistica(id, delta) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var actual = parseInt(el.textContent, 10);
+        if (isNaN(actual)) actual = 0;
+        fijarContadorEstadistica(id, Math.max(0, actual + delta));
+        }
+
+        function procesarEntregaEnPantalla(respuesta) {
+        var info = respuesta && respuesta.info ? respuesta.info : {};
+        var indice = respuesta && respuesta.indice ? respuesta.indice : null;
+        var consecutivo = Number(info.consecutivo || 0);
+        var reservaId = Number(info.id || info.reservaId || 0);
+        var nombre = info.nombre || info.nombre_completo || info.aprendiz || '';
+
+        var previa = buscarFilaFicha({ id: reservaId, consecutivo: consecutivo });
+        var estadoPrevio = previa ? (previa.getAttribute('data-estado') || 'pagado') : 'pagado';
+        var fila = registrarFichaValidada(reservaId, consecutivo, nombre, indice, 'entregado');
+
+        // Contadores superiores: la reserva pasa de 'pagado' a 'entregado', así que
+        // Entregados +1 y Pendientes -1 (con piso en 0). Si la ficha ya aparecía
+        // como CANJEADA (doble escaneo, anti-rebote vencido) no se mueve nada.
+        if (estadoPrevio !== 'entregado') {
+        ajustarContadorEstadistica('stat-entregados', 1);
+        ajustarContadorEstadistica('stat-pendientes', -1);
+        ajustarEntregadosDeHoy(1);
+        }
+        return fila;
+        }
+
+
+
+        // Confirmación de las acciones de caja creadas dinámicamente: el marcado
+        // lleva data-confirmar y aquí se pide confirmación antes del POST.
+        document.addEventListener('submit', function (evento) {
+        var form = evento.target;
+        if (!form || form.nodeName !== 'FORM') return;
+        var mensaje = form.getAttribute('data-confirmar');
+        if (mensaje && !window.confirm(mensaje)) evento.preventDefault();
+        }, true);
+
+        // API compartida con el polling de 4 s (script independiente).
+        window.AdminFichasHoy = {
+        registrarEntrega: procesarEntregaEnPantalla,
+        sincronizarFichas: sincronizarFichasDesdeServidor,
+        sincronizarCaja: sincronizarCaja,
+        fijarContadores: fijarContadoresServidor
+        };
+
+        if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', inicializarZonaFichas);
+        } else {
+        inicializarZonaFichas();
+        }
+})();
+</script>
+
+<script src="assets/js/html5-qrcode.min.js"></script>
   <script>
   (function() {
     var station = document.getElementById('qr-station');
@@ -1591,43 +2280,7 @@ if ($es_admin) {
       } catch(e) {}
     }
 
-    function escapeHtml(s) {
-      return String(s == null ? '' : s)
-        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-        .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-    }
 
-    function prependDeliveryRow(d) {
-      var table = document.querySelector('.history-section .data-table tbody');
-      if (!table) {
-        var container = document.querySelector('.history-section .table-container');
-        if (container) {
-          container.innerHTML = '<table class="data-table"><thead><tr><th>Estado</th><th>Código</th><th>Aprendiz</th><th>Jornada</th><th>Hora</th></tr></thead><tbody></tbody></table>';
-          table = container.querySelector('tbody');
-        }
-      }
-      if (!table) return;
-      var empty = document.querySelector('.history-section .empty-state');
-      if (empty) {
-        var c = empty.closest('.table-container') || empty.parentNode;
-        c.innerHTML = '<table class="data-table"><thead><tr><th>Estado</th><th>Código</th><th>Aprendiz</th><th>Jornada</th><th>Hora</th></tr></thead><tbody></tbody></table>';
-        table = c.querySelector('tbody');
-      }
-      var tr = document.createElement('tr');
-      tr.style.backgroundColor = '#f0fdf4';
-      function mkTd(html, style, text) {
-        var cell = document.createElement('td');
-        if (style) cell.setAttribute('style', style);
-        if (html) cell.innerHTML = html; else cell.textContent = text || '';
-        return cell;
-      }
-      tr.appendChild(mkTd('<span style="display:inline-block;padding:4px 8px;border-radius:9999px;background:rgba(57,169,0,.1);color:var(--sena-green-dark);font-size:.75rem;font-weight:700;">Entregado</span>', null, null));
-      tr.appendChild(mkTd(null, 'font-weight:700;', '#' + String(d.consecutivo || '')));
-      tr.appendChild(mkTd(null, null, d.aprendiz || ''));
-      tr.appendChild(mkTd(null, null, d.jornada || '—'));
-      tr.appendChild(mkTd(null, 'font-variant-numeric:tabular-nums;', d.hora || ''));
-      table.insertBefore(tr, table.firstChild);
-    }
 
     function canjearQr(qrValor) {
       var now = Date.now();
@@ -1655,19 +2308,33 @@ if ($es_admin) {
       }).then(function(result) {
         var json = result.json || {};
         if (result.ok && json.success) {
-          var d = json.data || {};
-          var nombre = d.aprendiz || 'Aprendiz';
+          var d = json.data || json || {};
+          var nombre = d.aprendiz || d.nombre_completo || d.nombre || 'Aprendiz';
           var documento = d.documento ? ('Doc: ' + d.documento) : '';
           var programa = d.programa ? ('Programa: ' + d.programa) : '';
           var consecutivo = d.consecutivo ? ('Consecutivo: #' + d.consecutivo) : '';
           var hora = d.hora ? ('Hora: ' + d.hora) : '';
-          var meta = [documento, programa, consecutivo, hora].filter(Boolean).map(escapeHtml).join(' · ');
+          var meta = [documento, programa, consecutivo, hora].filter(Boolean).map(function (texto) {
+          return String(texto).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          }).join(' · ');
           showFeedback('success', '✅ QR AUTÉNTICO · ALMUERZO ENTREGADO', nombre, meta);
           lastSuccessToken = qrValor;
           lastSuccessTime = Date.now();
           if (navigator.vibrate) { try { navigator.vibrate(200); } catch(e){} }
           beepSuccess();
-          prependDeliveryRow(d);
+          // 0 ms: la fila de "Fichas de Hoy" y sus contadores se pintan en el
+          // mismo tick del 200 OK, sin recargar ni volver a consultar el servidor.
+          if (window.AdminFichasHoy) {
+          window.AdminFichasHoy.registrarEntrega({
+          info: {
+          consecutivo: d.consecutivo || 0,
+          id: d.reservaId || d.id || 0,
+          reservaId: d.reservaId || d.id || 0,
+          nombre: nombre === 'Aprendiz' ? '' : nombre
+          },
+          indice: window.ADMIN_FICHAS_HOY || null
+          });
+          }
           if (inputManual && inputManual.value.trim() === qrValor.trim()) inputManual.value = '';
         } else if (!result.ok && result.status === 409) {
           // Ya entregada (ALREADY_REDEEMED): tarjeta informativa ámbar, no roja.
@@ -1923,30 +2590,41 @@ if ($es_admin) {
     function escapeAttr(s) { return escapeHtmlHtml(s); }
 
     function encuesta() {
-      if (actualizando) return;
-      actualizando = true;
-      fetch('api/v1/estado_tiempo_real.php', {
-        method: 'GET',
-        credentials: 'same-origin',
-        headers: { 'Accept': 'application/json' }
-      })
-        .then(function(res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
-        })
-        .then(function(json) {
-          if (!json || json.success !== true) return;
-          if (esRolConContadores() && json.contadores) {
-            setTexto('stat-total', json.contadores.total);
-            setTexto('stat-entregados', json.contadores.entregados);
-            setTexto('stat-pendientes', json.contadores.pendientes);
-          }
-          if (json.recargas_pendientes) {
-            renderRecargasPendientes(json.recargas_pendientes);
-          }
-        })
-        .catch(function() { /* silencio: reintento en el próximo ciclo */ })
-        .then(function() { actualizando = false; });
+    if (actualizando) return;
+    actualizando = true;
+    // Corte a los 8 s: una petición colgada no debe congelar la encuesta.
+    var control = (typeof AbortController === 'function') ? new AbortController() : null;
+    var corte = control ? setTimeout(function () { try { control.abort(); } catch (e) {} }, 8000) : null;
+    fetch('api/v1/estado_tiempo_real.php', {
+    method: 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { 'Accept': 'application/json' },
+    signal: control ? control.signal : undefined
+    })
+    .then(function(res) {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+    })
+    .then(function(json) {
+    if (!json || json.success !== true) return;
+    // 'Fichas de Hoy' y 'Pendientes en Caja' se reconcilian en sitio; ninguna
+    // de estas funciones toca document.activeElement.
+    var live = window.AdminFichasHoy || null;
+    if (live) {
+    if (esRolConContadores()) live.fijarContadores(json.contadores);
+    if (json.fichas_hoy) live.sincronizarFichas(json.fichas_hoy);
+    if (json.pendientes_caja) live.sincronizarCaja(json.pendientes_caja);
+    }
+    if (json.recargas_pendientes) {
+    renderRecargasPendientes(json.recargas_pendientes);
+    }
+    })
+    .catch(function() { /* silencio: reintento en el próximo ciclo */ })
+    .then(function() {
+    if (corte) clearTimeout(corte);
+    actualizando = false;
+    });
     }
 
     function iniciar() {
@@ -1964,6 +2642,93 @@ if ($es_admin) {
     iniciar();
   })();
   </script>
+
+    <!-- Anti doble envío: un POST en curso bloquea el resto de botones del mismo
+         formulario y rotula el pulsado como "Procesando...". El botón que envía
+         NO se desactiva (disabled omitiría su name=accion en el POST): se marca
+         con la clase .is-procesando (opacity .7 + pointer-events:none). -->
+    <script>
+    (function () {
+    'use strict';
+
+    var TIMEOUT_MS = 20000;
+
+    function restaurar(form) {
+    if (!form) return;
+    form.removeAttribute('data-procesando');
+    var marcados = form.querySelectorAll('[data-procesando-btn]');
+    Array.prototype.forEach.call(marcados, function (boton) {
+    boton.classList.remove('is-procesando');
+    boton.removeAttribute('aria-busy');
+    boton.removeAttribute('data-procesando-btn');
+    if (boton.hasAttribute('data-texto-original')) {
+    if (boton.nodeName === 'INPUT') {
+    boton.value = boton.getAttribute('data-texto-original');
+    } else {
+    boton.textContent = boton.getAttribute('data-texto-original');
+    }
+    boton.removeAttribute('data-texto-original');
+    }
+    });
+    var bloqueados = form.querySelectorAll('[data-bloqueado]');
+    Array.prototype.forEach.call(bloqueados, function (boton) {
+    boton.disabled = false;
+    boton.removeAttribute('data-bloqueado');
+    });
+    }
+
+    document.addEventListener('submit', function (evento) {
+    var form = evento.target;
+    if (!form || form.nodeName !== 'FORM') return;
+    if (String(form.getAttribute('method') || 'get').toLowerCase() !== 'post') return;
+    // Confirmaciones canceladas o handlers que abortan el envío.
+    if (evento.defaultPrevented) return;
+    if (form.getAttribute('data-procesando') === '1') {
+    evento.preventDefault();
+    return;
+    }
+    var destino = form.getAttribute('target');
+    if (destino && destino !== '_self') return;
+
+    // Se engancha un handler ligado al formulario para restaurar el estado si el
+    // usuario cancela un confirm() posterior; en ese caso el submit se aborta.
+    form.addEventListener('submit', function interno(e) {
+    form.removeEventListener('submit', interno, false);
+    if (e.defaultPrevented) restaurar(form);
+    }, false);
+    form.setAttribute('data-procesando', '1');
+    var pulsado = evento.submitter || null;
+    var botones = form.querySelectorAll('button[type="submit"], input[type="submit"]');
+    Array.prototype.forEach.call(botones, function (boton, indice) {
+    if (!pulsado && indice === 0) pulsado = boton;
+    if (boton === pulsado) {
+    boton.setAttribute('data-procesando-btn', '1');
+    boton.setAttribute('aria-busy', 'true');
+    boton.classList.add('is-procesando');
+    if (boton.nodeName === 'INPUT') {
+    boton.setAttribute('data-texto-original', boton.value);
+    boton.value = 'Procesando...';
+    } else {
+    boton.setAttribute('data-texto-original', boton.textContent);
+    boton.textContent = 'Procesando...';
+    }
+    } else if (boton !== pulsado) {
+    boton.disabled = true;
+    boton.setAttribute('data-bloqueado', '1');
+    }
+    });
+    window.setTimeout(function () { restaurar(form); }, TIMEOUT_MS);
+    }, false);
+
+    // Al volver con el botón Atrás (bfcache) el formulario puede seguir marcado:
+    // se devuelve a su estado normal para que no quede "Procesando...".
+    window.addEventListener('pageshow', function (evento) {
+    if (!evento.persisted) return;
+    var marcados = document.querySelectorAll('form[data-procesando]');
+    Array.prototype.forEach.call(marcados, restaurar);
+    });
+    })();
+    </script>
 
     <!-- Tab switching via hash and panel visibility -->
     <script>
@@ -2135,8 +2900,9 @@ if ($es_admin) {
             var horas = <?= json_encode($chart_horas_labels ?? []) ?>;
             var vals = <?= json_encode($chart_horas_valores ?? []) ?>;
             for (var i=0;i<horas.length;i++){ rows.push([horas[i], vals[i]]); }
-            var csv = rows.map(function(r){ return r.map(function(c){ var v=String(c==null?'':c); return '"'+v.replace(/"/g,'""')+'"'; }).join(','); }).join('
-');
+            // El salto de línea del CSV debe ser un escape (\n) dentro de la cadena:
+            // un salto real en el fuente rompía la sintaxis de todo el bloque <script>.
+            var csv = rows.map(function(r){ return r.map(function(c){ var v=String(c==null?'':c); return '"'+v.replace(/"/g,'""')+'"'; }).join(','); }).join('\n');
             var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
             var a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
