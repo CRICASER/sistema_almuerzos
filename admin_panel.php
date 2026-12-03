@@ -984,9 +984,9 @@ if ($es_admin) {
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel de Cafetería | SENA</title>
+ <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csrf-token" content="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
     <link rel="stylesheet" href="assets/css/estilos.css?v=<?= filemtime(__DIR__ . '/assets/css/estilos.css') ?>">
     <script type="speculationrules">
     {
@@ -1390,7 +1390,7 @@ if ($es_admin) {
                         <p class="empty-state__text">Las solicitudes de los aprendices aparecerán aquí para su aprobación.</p>
                     </div>
                 <?php else: ?>
-                    <div class="data-table-container">
+                    <div class="data-table-container table-responsive">
                         <table class="data-table">
                             <thead>
                                 <tr>
@@ -1424,7 +1424,7 @@ if ($es_admin) {
                                             $<?= number_format((int) $recarga['monto_cop'], 0, ',', '.') ?> COP
                                         </td>
                                         <td><?= ($recarga['metodo'] ?? '') === 'efectivo' ? 'Efectivo en caja' : htmlspecialchars((string) ($recarga['metodo'] ?? '—'), ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td style="max-width: 180px; word-break: break-word;">
+                                        <td class="recarga-referencia">
                                             <?= !empty($recarga['referencia']) ? htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') : '—' ?>
                                             <?php if (!empty($recarga['comprobante_ruta'])): ?>
                                                 <a class="comprobante-link" href="ver_comprobante.php?id=<?= (int) $recarga['id'] ?>"
@@ -2588,12 +2588,13 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
       if (contenedor && contenedor.dataset.pollSnap === String(total)) return;
       if (contenedor) contenedor.remove();
 
-      var csrfAttr = document.querySelector('.recarga-acciones input[type=hidden][name=csrftoken], .recarga-acciones input[type=hidden][name=codigo_csrf]');
-      var csrfValue = csrfAttr ? csrfAttr.getAttribute('value') : (window.CSRF_TOKEN || '');
-      var csrfName = csrfAttr ? (csrfAttr.getAttribute('name') || 'csrftoken') : 'csrftoken';
+ var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+ var csrfAttr = document.querySelector('.recarga-acciones input[type=hidden][name=csrf_token], .recarga-acciones input[type=hidden][name=csrftoken], .recarga-acciones input[type=hidden][name=codigo_csrf]');
+ var csrfValue = csrfAttr ? csrfAttr.getAttribute('value') : (csrfMeta ? csrfMeta.getAttribute('content') : (window.CSRF_TOKEN || ''));
+ var csrfName = csrfAttr ? (csrfAttr.getAttribute('name') || 'csrf_token') : 'csrf_token';
 
-      var html = '<div class="data-table-container"><table class="data-table"><thead><tr>' +
-        '<th>Aprendiz</th><th>Monto</th><th>Método</th><th>Referencia</th><th>Fecha</th><th>Estado</th><th>Aprobado por</th><th>Acciones</th>' +
+        var html = '<div class="data-table-container table-responsive"><table class="data-table"><thead><tr>' +
+ '<th>Aprendiz</th><th>Monto</th><th>Método</th><th>Referencia</th><th>Fecha</th><th>Estado</th><th>Aprobado por</th><th>Acciones</th>' +
         '</tr></thead><tbody>';
       lista.forEach(function(r) {
         var doc = r.documento ? 'DOC. ' + escapeHtmlHtml(r.documento) : '';
@@ -2633,7 +2634,7 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
           '<span class="celda-aprendiz__doc">' + doc + ' · Saldo: ' + saldo + '</span></td>' +
           '<td><strong>$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + '</strong></td>' +
           '<td>' + (r.metodo === 'efectivo' ? 'Efectivo en caja' : escapeHtmlHtml(r.metodo || '—')) + '</td>' +
-          '<td>' + ref + '</td>' +
+          '<td class="recarga-referencia">' + ref + '</td>' +
           '<td>' + fecha + '</td>' +
           '<td><span class="status-badge ' + estadoClass + '">' + estadoLabel + '</span></td>' +
           '<td>' + aprobador + '</td>' +

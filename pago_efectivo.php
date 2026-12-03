@@ -47,23 +47,15 @@ $codigo_ficha = htmlspecialchars($_SESSION['codigo_ficha'], ENT_QUOTES, 'UTF-8')
 
             <!-- Título Principal -->
             <div class="page-header">
-                <h1 class="page-title" style="font-size: 2.2rem; margin-bottom: 0.2rem;">Completar Pago ·<br>$2.000 COP</h1>
+                <h1 class="page-title" style="font-size: 1.5rem; margin-bottom: 16px;">Completar Pago ·<br>$2.000 COP</h1>
                 <p class="page-subtitle" style="margin-bottom: 2rem;">VENTANA DE COMPRA HABILITADA:<br>08:00 AM - 11:30 AM</p>
             </div>
 
                         <!-- Control Segmentado (Pestañas) -->
-            <div class="segmented-control mb-4">
-                <label class="segment-option">
-                    <!-- AGREGAMOS EL ONCLICK AQUÍ -->
-                    <input type="radio" name="metodo_pago" value="nequi" onclick="window.location.href='pago_nequi.php'">
-                    <span>QR NEQUI</span>
-                </label>
-                <label class="segment-option">
-                    <!-- Este está checked, no hace falta onclick -->
-                    <input type="radio" name="metodo_pago" value="efectivo" checked>
-                    <span>EFECTIVO EN CAJA</span>
-                </label>
-            </div>
+            <div class="segmented-control payment-segmented" role="tablist" aria-label="Método de pago">
+ <a href="pago_nequi.php" class="btn-segment inactive" role="tab" aria-selected="false">QR NEQUI</a>
+ <a href="pago_efectivo.php" class="btn-segment active" role="tab" aria-selected="true" aria-current="page">EFECTIVO EN CAJA</a>
+ </div>
 
             <!-- Tarjeta de Instrucciones de Pago -->
             <div class="payment-card">

@@ -561,7 +561,7 @@ p {
 }
 
 .ticket-top {
-    padding: var(--space-16) var(--space-24);
+    padding: 12px var(--space-24);
     background-color: #fafbfc;
     border-bottom: 1px solid var(--border-color);
 }
@@ -612,9 +612,9 @@ p {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 24px;
+    gap: 20px;
     flex-wrap: wrap;
-    padding: 24px 24px 32px;
+    padding: 16px 24px;
     background-color: var(--bg-surface);
 }
 
@@ -649,6 +649,7 @@ p {
 .ticket-qr-section {
     display: flex;
     flex-direction: column;
+ flex-shrink: 0;
     align-items: center;
     text-align: center;
 }
@@ -1776,6 +1777,14 @@ p {
     background-color: var(--bg-surface);
 }
 
+.table-responsive {
+ display: block;
+ width: 100%;
+ max-width: 100%;
+ overflow-x: auto;
+ -webkit-overflow-scrolling: touch;
+}
+
 .data-table {
     width: 100%;
     border-collapse: collapse;
@@ -2556,8 +2565,8 @@ p {
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 20px;
-        padding: 16px 16px 32px;
+        gap: 16px;
+        padding: 16px;
         text-align: center;
     }
 
@@ -3591,33 +3600,36 @@ input[type="submit"].is-procesando {
 
 /* Historial de recargas: el monto y la fecha nunca se pegan. */
 .wallet-history__item-main {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    flex: 1 1 auto;
-    min-width: 0;
+ display: flex;
+ flex-direction: column;
+ align-items: flex-start;
+ justify-content: center;
+ gap: 2px;
+ flex: 1 1 auto;
+ min-width: 0;
 }
 
-.wallet-history__monto {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    color: #FFFFFF;
-    font-variant-numeric: tabular-nums;
-    margin-right: 8px;
+.wallet-history__item-side {
+ display: flex;
+ align-items: center;
+ justify-content: flex-end;
+ flex-wrap: wrap;
+ gap: 8px 12px;
+ flex-shrink: 0;
+}
+
+.wallet-history__amount,
+.wallet-history__meta,
+.wallet-history__ref {
+ margin: 0;
 }
 
 .wallet-history__fecha {
-    margin-left: 8px;
-    font-size: 0.6875rem;
-    color: #FFFFFF;
-    text-align: right;
-}
-
-.wallet-history__item-main .wallet-history__amount,
-.wallet-history__item-main .wallet-history__meta {
-    margin: 0;
+ margin-left: 0;
+ font-size: 0.75rem;
+ color: #94A3B8;
+ text-align: right;
+ white-space: nowrap;
 }
 
 @media (max-width: 900px) {
@@ -3961,3 +3973,83 @@ font-size: 0.8125rem;
 
 
 
+
+/* ==========================================================================
+Recargas administrativas: referencia centrada y acciones siempre alineadas.
+========================================================================== */
+#recargas-saldo .data-table th:nth-child(4),
+#recargas-saldo .data-table td:nth-child(4) {
+ text-align: center;
+}
+
+#recargas-saldo .data-table th:last-child,
+#recargas-saldo .data-table td:last-child {
+ white-space: nowrap;
+ padding-left: 8px;
+}
+
+#recargas-saldo .recarga-acciones {
+ display: flex;
+ flex-direction: row;
+ flex-wrap: nowrap;
+ align-items: center;
+ gap: 8px;
+}
+
+#recargas-saldo .recarga-acciones__btn {
+ flex: 0 0 auto;
+ width: auto;
+}
+
+/* ==========================================================================
+Selector segmentado de pago (Nequi / Efectivo).
+========================================================================== */
+.segmented-control.payment-segmented {
+ display: flex;
+ border: 1px solid #CBD5E1;
+ border-radius: 8px;
+ overflow: hidden;
+ width: 100%;
+ margin: 0 0 24px;
+ background-color: #FFFFFF;
+}
+
+.payment-segmented .btn-segment {
+ flex: 1;
+ padding: 12px;
+ text-align: center;
+ font-size: 0.875rem;
+ font-weight: 600;
+ cursor: pointer;
+ border: none;
+ background: transparent;
+ transition: all 0.2s ease;
+ text-decoration: none;
+}
+
+.payment-segmented .btn-segment.active {
+ background-color: #0B3B1E;
+ color: #FFFFFF;
+}
+
+.payment-segmented .btn-segment.inactive {
+ background-color: #FFFFFF;
+ color: #475569;
+}
+
+/* Fila de recarga: monto a la izquierda, fecha y estado a la derecha. */
+.wallet-history__item {
+ display: flex;
+ flex-direction: row;
+ justify-content: space-between;
+ align-items: center;
+ gap: 12px;
+}
+
+.wallet-history__amount {
+ white-space: nowrap;
+}
+
+.wallet-history__item-side {
+ max-width: 55%;
+}

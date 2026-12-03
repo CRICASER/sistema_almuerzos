@@ -56,23 +56,15 @@ if (!empty($_SESSION['qr_token'])
 
             <!-- Título Principal -->
             <div class="page-header">
-                <h1 class="page-title" style="font-size: 2.2rem; margin-bottom: 0.2rem;">Completar Pago ·<br>$2.000 COP</h1>
+                <h1 class="page-title" style="font-size: 1.5rem; margin-bottom: 16px;">Completar Pago ·<br>$2.000 COP</h1>
                 <p class="page-subtitle" style="margin-bottom: 2rem;">VENTANA DE COMPRA HABILITADA:<br>08:00 AM - 09:00 AM</p>
             </div>
 
                         <!-- Control Segmentado (Pestañas) -->
-            <div class="segmented-control mb-4">
-                <label class="segment-option">
-                    <!-- Este está checked, no hace falta onclick -->
-                    <input type="radio" name="metodo_pago" value="nequi" checked>
-                    <span>QR NEQUI</span>
-                </label>
-                <label class="segment-option">
-                    <!-- AGREGAMOS EL ONCLICK AQUÍ -->
-                    <input type="radio" name="metodo_pago" value="efectivo" onclick="window.location.href='pago_efectivo.php'">
-                    <span>EFECTIVO EN CAJA</span>
-                </label>
-            </div>
+            <div class="segmented-control payment-segmented" role="tablist" aria-label="Método de pago">
+ <a href="pago_nequi.php" class="btn-segment active" role="tab" aria-selected="true" aria-current="page">QR NEQUI</a>
+ <a href="pago_efectivo.php" class="btn-segment inactive" role="tab" aria-selected="false">EFECTIVO EN CAJA</a>
+ </div>
 
             <!-- Sección del Código QR -->
             <div class="qr-payment-section">

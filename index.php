@@ -335,21 +335,21 @@ $qr_validez_texto = match ($estado_reserva) {
                                 ?>
                                 <li class="wallet-history__item">
  <div class="wallet-history__item-main">
-                                        <p class="wallet-history__amount">$<?= number_format((int) $recarga['monto_cop'], 0, ',', '.') ?> COP</p>
-                                        <p class="wallet-history__meta">
-                                            <?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?>
-                                            · <?= $recarga['metodo'] === 'efectivo' ? 'Efectivo en caja' : 'Nequi' ?>
-                                        </p>
-                                        <?php if (!empty($recarga['referencia'])): ?>
-                                            <p class="wallet-history__ref">Ref: <?= htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') ?></p>
-                                        <?php endif; ?>
-                                        <?php if (!empty($recarga['comprobante_ruta'])): ?>
-                                            <a class="wallet-history__proof" href="ver_comprobante.php?id=<?= (int) $recarga['id'] ?>"
-                                               target="_blank" rel="noopener noreferrer">Ver comprobante</a>
-                                        <?php endif; ?>
-                                    </div>
-                                    <span class="badge <?= $clase_recarga ?>"><?= $etiqueta_recarga ?></span>
-                                </li>
+ <p class="wallet-history__amount">$<?= number_format((int) $recarga['monto_cop'], 0, ',', '.') ?> COP</p>
+ <p class="wallet-history__meta"><?= $recarga['metodo'] === 'efectivo' ? 'Efectivo en caja' : 'Nequi' ?></p>
+ <?php if (!empty($recarga['referencia'])): ?>
+ <p class="wallet-history__ref">Ref: <?= htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') ?></p>
+ <?php endif; ?>
+ <?php if (!empty($recarga['comprobante_ruta'])): ?>
+ <a class="wallet-history__proof" href="ver_comprobante.php?id=<?= (int) $recarga['id'] ?>"
+ target="_blank" rel="noopener noreferrer">Ver comprobante</a>
+ <?php endif; ?>
+ </div>
+ <div class="wallet-history__item-side">
+ <span class="wallet-history__fecha"><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?></span>
+ <span class="badge <?= $clase_recarga ?>"><?= $etiqueta_recarga ?></span>
+ </div>
+ </li>
                             <?php endforeach; ?>
                         </ul>
                     <?php endif; ?>
@@ -573,30 +573,47 @@ $qr_validez_texto = match ($estado_reserva) {
         .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    function renderRecargas(lista) {
-      var body = document.getElementById('wallet-history-body');
-      var count = document.getElementById('wallet-recargas-count');
-      if (count) count.textContent = lista.length + ' reciente(s)';
-      if (!body) return;
-      if (!lista.length) {
-        body.innerHTML = '<p class="wallet-history__empty" id="wallet-history-empty">Aún no has solicitado recargas.</p>';
-        return;
-      }
-      var html = '<ul class="wallet-history__list" id="wallet-history-list">';
-      lista.forEach(function(r) {
-        var estado = String(r.estado || '').toLowerCase();
-        var etiqueta = estado === 'aprobada' ? 'Aprobada' : (estado === 'rechazada' ? 'Rechazada' : 'Pendiente');
-        html += '<li class="wallet-history__item">' +
-          '<div class="wallet-history__item-main">' +
-            '<span class="wallet-history__monto">$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + ' COP</span>' +
-            '<span class="wallet-history__fecha">' + esc(r.creado_en || '') + '</span>' +
-          '</div>' +
-          '<span class="wallet-history__estado wallet-history__estado--' + esc(estado) + '">' + etiqueta + '</span>' +
-        '</li>';
-      });
-      html += '</ul>';
-      body.innerHTML = html;
-    }
+function formatearFechaRecarga(valor) {
+ var texto = String(valor || '').trim();
+ var partes = texto.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+ if (partes) return partes[3] + '/' + partes[2] + '/' + partes[1] + ' ' + partes[4] + ':' + partes[5];
+ return esc(texto);
+ }
+
+ function renderRecargas(lista) {
+ var body = document.getElementById('wallet-history-body');
+ var count = document.getElementById('wallet-recargas-count');
+ if (count) count.textContent = lista.length + ' reciente(s)';
+ if (!body) return;
+ if (!lista.length) {
+ body.innerHTML = '<p class="wallet-history__empty" id="wallet-history-empty">Aún no has solicitado recargas.</p>';
+ return;
+ }
+ var html = '<ul class="wallet-history__list" id="wallet-history-list">';
+ lista.forEach(function(r) {
+ var estado = String(r.estado || '').toLowerCase();
+ var etiqueta = estado === 'aprobada' ? 'Aprobada' : (estado === 'rechazada' ? 'Rechazada' : 'Pendiente');
+ var badgeClass = estado === 'aprobada' ? 'badge-success' : (estado === 'rechazada' ? 'badge-danger' : 'badge-warning');
+ var metodo = r.metodo === 'efectivo' ? 'Efectivo en caja' : 'Nequi';
+ var referencia = r.referencia ? ' · Ref: ' + esc(r.referencia) : '';
+ var comprobante = r.comprobante_ruta
+ ? ' <a class="wallet-history__proof" href="ver_comprobante.php?id=' + Number(r.id || 0) + '" target="_blank" rel="noopener noreferrer">Ver comprobante</a>'
+ : '';
+ html += '<li class="wallet-history__item">' +
+ '<div class="wallet-history__item-main">' +
+ '<span class="wallet-history__amount">$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + ' COP</span>' +
+ '<span class="wallet-history__meta">' + metodo + referencia + '</span>' +
+ comprobante +
+ '</div>' +
+ '<div class="wallet-history__item-side">' +
+ '<span class="wallet-history__fecha">' + formatearFechaRecarga(r.creado_en) + '</span>' +
+ '<span class="badge ' + badgeClass + '">' + etiqueta + '</span>' +
+ '</div>' +
+ '</li>';
+ });
+ html += '</ul>';
+ body.innerHTML = html;
+ }
 
     function actualizarTicket(reservaHoy) {
       var estado = String((reservaHoy && reservaHoy.estado) ? reservaHoy.estado : 'pendiente').toLowerCase();
