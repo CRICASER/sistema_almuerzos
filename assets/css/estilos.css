@@ -4157,11 +4157,11 @@ Estado / Aprobado por · Acciones) sin scroll horizontal en escritorio. */
         word-break: normal;
     }
     #tab-recargas .data-table th:nth-child(1),
-    #tab-recargas .data-table td:nth-child(1) { width: 24%; } /* Aprendiz */
+    #tab-recargas .data-table td:nth-child(1) { width: 22%; } /* Aprendiz */
     #tab-recargas .data-table th:nth-child(2),
     #tab-recargas .data-table td:nth-child(2) { width: 17%; } /* Monto / Método */
     #tab-recargas .data-table th:nth-child(3),
-    #tab-recargas .data-table td:nth-child(3) { width: 16%; text-align: center; } /* Comprobante */
+    #tab-recargas .data-table td:nth-child(3) { width: 18%; text-align: center; white-space: nowrap; } /* Comprobante */
     #tab-recargas .data-table th:nth-child(4),
     #tab-recargas .data-table td:nth-child(4) { width: 23%; } /* Estado / Aprobado por */
     #tab-recargas .data-table th:nth-child(5),
