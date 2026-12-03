@@ -32,16 +32,19 @@ $recargas_recientes = [];
 // Expiración perezosa: libera las fichas pendientes que superaron el límite de tiempo
 liberar_reservas_vencidas($pdo);
 
-// Extraer y limpiar mensajes flash
-$flash_tipo  = $_SESSION['flash_message']['tipo'] ?? null;
-$flash_texto = $_SESSION['flash_message']['texto'] ?? null;
-unset($_SESSION['flash_message']);
+// Extraer y limpiar mensajes flash (los flujos escriben en cualquiera de las dos claves).
+$flash = $_SESSION['flash'] ?? $_SESSION['flash_message'] ?? null;
+$flash_tipo  = is_array($flash) ? ($flash['tipo'] ?? null) : null;
+$flash_texto = is_array($flash) ? ($flash['texto'] ?? null) : null;
+$flash_titulo = is_array($flash) ? ($flash['titulo'] ?? null) : null;
+unset($_SESSION['flash'], $_SESSION['flash_message']);
 
 $fecha_hoy = date('Y-m-d');
 $cupo = null;
 $cupo_maximo_bd = null;
 $cupos_totales = max(1, (int) ($config['app']['cupo_maximo_diario'] ?? (defined('CUPO_DIARIO_DEFAULT') ? CUPO_DIARIO_DEFAULT : 100)));
 $cupos_disponibles = $cupos_totales;
+$error_cupos = false;
 $tiene_ficha = false;
 $codigo_ficha = null;
 $estado_reserva = null;
@@ -66,7 +69,8 @@ try {
     }
     $cupos_disponibles = $cupos_totales;
 } catch (PDOException $e) {
-    error_log('[CUPOS INDEX ERROR] ' . $e->getMessage());
+    $error_cupos = true;
+ error_log('[CUPOS INDEX ERROR] ' . $e->getMessage());
 }
 
 try {
@@ -127,6 +131,8 @@ try {
 
 } catch (PDOException $e) {
     $cupos_disponibles = 0;
+ $error_cupos = true;
+ error_log('[DASHBOARD INDEX ERROR] ' . $e->getMessage());
 }
 
 // La billetera se consulta aparte: si la migración 007 aún no está aplicada,
@@ -226,6 +232,11 @@ $qr_validez_texto = match ($estado_reserva) {
         <?php include 'sidebar.php'; ?>
 
         <main class="app-main">
+<!-- Aviso de pérdida de conexión (aparece tras 2 fallos consecutivos del sondeo). -->
+<div id="aviso-conexion" class="alert-box alert-box-warning alert-flash" role="status" aria-live="polite" hidden>
+<p class="alert-title">Sin conexión</p>
+<p class="alert-text">Se perdió la conexión con el servidor. La información en pantalla puede estar desactualizada. Reintentando…</p>
+</div>
             <!-- Saludo: el nombre ya vive en el header institucional -->
             <div class="greeting-section">
                 <h1>Tu ficha de hoy</h1>
@@ -237,10 +248,12 @@ $qr_validez_texto = match ($estado_reserva) {
 
                         <?php if (isset($flash_texto) && $flash_texto !== ''): ?>
             <?php
-            $clase_flash = $flash_tipo === 'exito' ? 'alert-box-success' : ($flash_tipo === 'warning' ? 'alert-box-warning' : 'alert-box-danger');
-            $titulo_flash = $flash_tipo === 'exito'
-            ? 'Solicitud registrada'
-            : ($flash_tipo === 'warning' ? 'Aviso importante' : 'No se pudo completar la solicitud');
+            $clase_flash = in_array($flash_tipo, ['exito', 'success'], true) ? 'alert-box-success' : (in_array($flash_tipo, ['warning', 'info'], true) ? 'alert-box-warning' : 'alert-box-danger');
+            $titulo_flash = ($flash_titulo !== null && $flash_titulo !== '')
+ ? $flash_titulo
+ : ($flash_tipo === 'exito'
+            ? 'Operación completada'
+            : (($flash_tipo === 'warning' || $flash_tipo === 'info') ? 'Aviso importante' : 'No pudimos completar la operación'));
             ?>
             <div class="alert-box alert-flash <?= $clase_flash ?>" role="alert">
             <p class="alert-title"><?= htmlspecialchars($titulo_flash, ENT_QUOTES, 'UTF-8') ?></p>
@@ -248,7 +261,15 @@ $qr_validez_texto = match ($estado_reserva) {
             </div>
             <?php endif; ?>
 
-            <?php if ($es_aprendiz && $billetera_disponible): ?>
+            <?php if ($error_cupos): ?>
+<!-- Fallo al consultar cupos: nunca se muestra «Cupos agotados» como si fuera demanda real. -->
+<div class="alert-box alert-box-danger alert-flash" role="alert">
+<p class="alert-title">No pudimos consultar la disponibilidad</p>
+<p class="alert-text">No pudimos consultar los cupos de hoy en este momento. Intenta de nuevo en unos minutos.</p>
+</div>
+<?php endif; ?>
+
+<?php if ($es_aprendiz && $billetera_disponible): ?>
             <!-- Billetera interna: saldo a favor y solicitudes de recarga -->
             <section class="wallet-card" id="billetera" aria-labelledby="wallet-title">
                 <div class="wallet-card__head">
@@ -372,15 +393,21 @@ $qr_validez_texto = match ($estado_reserva) {
                     <span class="quota-price">$2.000 COP</span>
                 </div>
                 <div class="quota-number">
-                    <span class="quota-value"><?= $cupos_disponibles ?></span>
-                    <span class="quota-total">/ <?= (int) $cupos_totales ?></span>
+                    <span class="quota-value"><?= $error_cupos ? '—' : (int) $cupos_disponibles ?></span>
+                    <?php if ($error_cupos): ?>
+<span class="quota-total">/ —</span>
+<?php else: ?>
+<span class="quota-total">/ <?= (int) $cupos_totales ?></span>
+<?php endif; ?>
                     <span class="quota-text">CUPOS</span>
                 </div>
-                <p class="quota-desc">DISPONIBLES · EN TIEMPO REAL</p>
+                <p class="quota-desc"><?= $error_cupos ? 'DISPONIBILIDAD SIN CONFIRMAR' : 'DISPONIBLES · EN TIEMPO REAL' ?></p>
             </div>
 
             <?php if (!$tiene_ficha): ?>
-                <?php if ($cupos_disponibles > 0): ?>
+                <?php if ($error_cupos): ?>
+<button type="button" class="btn-primary btn-full" disabled>No pudimos consultar la disponibilidad</button>
+<?php elseif ($cupos_disponibles > 0): ?>
                     <?php if ($puede_pagar_saldo): ?>
                         <form action="reservar.php" method="POST" style="margin-bottom: 0.75rem;">
                             <?= csrf_field() ?>
@@ -402,7 +429,7 @@ $qr_validez_texto = match ($estado_reserva) {
                         </form>
                     <?php endif; ?>
                 <?php else: ?>
-                    <button class="btn-primary btn-full" disabled style="opacity: 0.6; cursor: not-allowed;">Cupos agotados</button>
+                    <button type="button" class="btn-primary btn-full" disabled>Cupos agotados</button>
                 <?php endif; ?>
             <?php elseif ($tiene_ficha && $estado_reserva === 'pendiente'): ?>
                 <!-- Tiene reserva pendiente pero aún no pagada: opciones de pago -->
@@ -573,6 +600,20 @@ $qr_validez_texto = match ($estado_reserva) {
     var POLL_MS = 4000;
     var lastSaldo = null;
     var lastReservaEstado = null;
+ var fallosPoll = 0;
+
+ function marcarFalloConexion() {
+ fallosPoll++;
+ if (fallosPoll < 2) return;
+ var aviso = document.getElementById('aviso-conexion');
+ if (aviso) aviso.hidden = false;
+ }
+
+ function marcarConexionOk() {
+ fallosPoll = 0;
+ var aviso = document.getElementById('aviso-conexion');
+ if (aviso) aviso.hidden = true;
+ }
 
     function esc(s) {
       return String(s == null ? '' : s)
@@ -627,6 +668,21 @@ function formatearFechaRecarga(valor) {
       var ticket = document.getElementById('ticket-card');
       var badge = document.getElementById('ticket-estado');
       var qrSec = document.getElementById('ticket-qr-section');
+
+ if (estado === 'liberado') {
+ if (badge) {
+ badge.className = 'ticket-warning ticket-warning--liberada';
+ badge.textContent = 'LIBERADA';
+ }
+ if (qrSec) {
+ qrSec.innerHTML = '<div class="qr-contingencia qr-contingencia--liberada" role="status" aria-live="polite">' +
+ '<p class="qr-contingencia__label">FICHA LIBERADA</p>' +
+ '<p class="qr-contingencia__note">Tu ficha fue liberada por límite de tiempo. Selecciona una opción de pago para reservar de nuevo.</p>' +
+ '</div>';
+ }
+ lastReservaEstado = estado;
+ return;
+ }
 
       if (!ticket) {
         if (reservaHoy && reservaHoy.consecutivo) window.location.reload();
@@ -699,14 +755,15 @@ function formatearFechaRecarga(valor) {
       fetch('api/v1/estado_tiempo_real.php', { method: 'GET', credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
         .then(function(r) { return r.ok ? r.json() : null; })
         .then(function(json) {
-          if (!json || json.success !== true) return;
+          if (!json || json.success !== true) { marcarFalloConexion(); return; }
+ marcarConexionOk();
           if (typeof json.saldo_cop !== 'undefined') actualizarSaldo(Number(json.saldo_cop));
           if (json.reserva_hoy) actualizarTicket(json.reserva_hoy);
           // Actualizar visibilidad del botón de pago con saldo
           actualizarBotonPagoSaldo(json);
           if (Array.isArray(json.recargas)) renderRecargas(json.recargas);
         })
-        .catch(function() { /* silencio */ });
+        .catch(function() { marcarFalloConexion(); });
     }
 
     poll();

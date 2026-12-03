@@ -53,7 +53,7 @@ try {
     if (!$reserva) {
         $_SESSION['flash_message'] = [
             'tipo'  => 'error',
-            'texto' => 'No se encontró una reserva válida associated a tu cuenta.'
+            'texto' => 'No encontramos una reserva activa asociada a tu cuenta. Vuelve a la pantalla principal y reserva tu almuerzo.'
         ];
         header('Location: index.php');
         exit;
@@ -137,7 +137,8 @@ try {
 
         $_SESSION['flash_message'] = [
             'tipo'  => 'exito',
-            'texto' => '¡Pago confirmado con éxito! Tu almuerzo ha sido reservado.'
+            'titulo' => 'Pago confirmado',
+ 'texto' => '¡Pago confirmado con éxito! Tu almuerzo ha sido reservado.'
         ];
         $_SESSION['tiene_ficha'] = true;
     } else {

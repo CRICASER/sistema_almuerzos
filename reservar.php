@@ -86,6 +86,30 @@ try {
     ];
     header('Location: index.php');
     exit;
+} catch (InvalidArgumentException $e) {
+$mensaje = $e->getMessage();
+
+if ($es_modo_test) {
+while (ob_get_level()) {
+ob_end_clean();
+}
+header('Content-Type: application/json; charset=utf-8');
+http_response_code(400);
+echo json_encode([
+'success' => false,
+'error' => $mensaje,
+'code' => 400,
+], JSON_UNESCAPED_UNICODE);
+exit;
+}
+
+$_SESSION['flash_message'] = [
+'tipo' => 'error',
+'titulo' => 'No pudimos completar la reserva',
+'texto' => $mensaje,
+];
+header('Location: index.php#billetera');
+exit;
 } catch (Throwable $e) {
     $code = (int) $e->getCode();
     $mensaje = $e->getMessage();

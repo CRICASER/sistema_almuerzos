@@ -126,9 +126,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
 
     } catch (PDOException $e) {
+ $es_documento_duplicado = ((string) $e->getCode() === '23000') || ((int) ($e->errorInfo[1] ?? 0) === 1062);
         $_SESSION['flash_message'] = [
             'tipo'  => 'error',
-            'texto' => 'Error al procesar el registro. Intente nuevamente más tarde.'
+            'titulo' => 'No pudimos completar el registro',
+ 'texto' => $es_documento_duplicado
+ ? 'Ese documento ya tiene una cuenta. Inicia sesión o recupera tu contraseña.'
+ : 'Error al procesar el registro. Intente nuevamente más tarde.'
         ];
         header('Location: registro.php');
         exit;

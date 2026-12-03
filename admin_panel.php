@@ -640,6 +640,8 @@ $offset_aud        = 0;
 $historial   = [];
 $movimientos = [];
 
+$error_indicadores = false;
+
 // Filtros dinámicos. Cada columna usa un placeholder propio (:buscar1..3)
 // porque con ATTR_EMULATE_PREPARES desactivado no se puede repetir el mismo
 // parámetro nombrado en una consulta: MySQL respondería SQLSTATE[HY093].
@@ -782,7 +784,9 @@ $stmt_aud->bindValue(':offset', $offset_aud, PDO::PARAM_INT);
 $stmt_aud->execute();
 $movimientos = $stmt_aud->fetchAll();
 } catch (PDOException $e) {
-    // La vista debe seguir renderizando aunque falle el listado: se dejan
+    $error_indicadores = true;
+ error_log('[DASHBOARD ADMIN ERROR] ' . $e->getMessage());
+ // La vista debe seguir renderizando aunque falle el listado: se dejan
     // los valores neutros para que la paginación muestre "Página 1 de 1".
     $total_reservas = 0;
     $total_entregados = 0;
@@ -1112,6 +1116,11 @@ if ($es_admin) {
 
         <!-- Contenido Principal -->
         <main class="app-main admin-main">
+<!-- Aviso de pérdida de conexión durante el sondeo de la cola de fichas. -->
+<div id="aviso-conexion" class="alert-box alert-box-warning alert-flash alert-box--tight" role="status" aria-live="polite" hidden>
+<p class="alert-title">Sin conexión</p>
+<p class="alert-text">No se pudo actualizar la cola de fichas. Verifica la conexión.</p>
+</div>
 
             <div class="greeting-section" id="encabezado-modulo">
                 <p class="date-text" id="encabezado-kicker">MÓDULO DE ATENCIÓN</p>
@@ -1130,7 +1139,7 @@ if ($es_admin) {
                         default           => 'alert-box-warning'
                     };
                 ?>
-                <div class="<?= $alert_class ?>" style="margin-bottom: var(--space-20);">
+                <div class="alert-box alert-flash <?= $alert_class ?>" role="alert">
                     <p class="alert-title">
                         <?php if ($tipo === 'danger' || $tipo === 'error'): ?>
                             ALERTA DE VALIDACIÓN
@@ -1144,7 +1153,15 @@ if ($es_admin) {
                 </div>
             <?php endif; ?>
 
-            <div id="tab-escaner" class="admin-tab-panel is-active" role="tabpanel">
+           <?php if ($error_indicadores): ?>
+<!-- Fallo al cargar métricas: los valores se muestran en cero y no son reales. -->
+<div class="alert-box alert-box-danger alert-flash" role="alert">
+<p class="alert-title">No pudimos cargar los indicadores</p>
+<p class="alert-text">No se pudieron cargar los indicadores del día. Los valores mostrados no son reales. Recarga la página; si el problema continúa, reporta el caso a soporte.</p>
+</div>
+<?php endif; ?>
+
+ <div id="tab-escaner" class="admin-tab-panel is-active" role="tabpanel">
             <!-- Estación de Validación QR para Cocina -->
             <section id="qr-station" class="qr-station-section" aria-labelledby="qr-station-title">
                 <div class="qr-station-card">
@@ -1156,7 +1173,7 @@ if ($es_admin) {
                         </div>
                         <div class="qr-station-controls">
                             <button type="button" id="btn-activar-camara" class="btn-primary qr-btn">Activar Cámara</button>
-                            <button type="button" id="btn-detener-camara" class="btn-outline-primary qr-btn" style="display:none;">Detener Cámara</button>
+                            <button type="button" id="btn-detener-camara" class="btn-outline-primary qr-btn" hidden>Detener Cámara</button>
                         </div>
                     </div>
 
@@ -2398,8 +2415,9 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
         } else {
           // Rojo reservado para firma HMAC inválida (422), reserva no pagada o
           // token manipulado; cualquier otro error de validación.
-          var motivo = json.error || json.code || ('Error HTTP ' + result.status);
-          showFeedback('error', '❌ QR RECHAZADO', String(motivo), '');
+          console.warn('[QR] Validación rechazada:', { code: json.code, error: json.error, status: result.status });
+ var mensajeQr = 'No se pudo validar el QR. Verifica tu conexión e intenta de nuevo; si persiste, registra el canje manualmente con el código de la ficha.';
+          showFeedback('error', '❌ QR RECHAZADO', mensajeQr, '');
           if (navigator.vibrate) { try { navigator.vibrate([150, 80, 150]); } catch(e){} }
           beepError();
         }
@@ -2417,7 +2435,8 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     function startCamera() {
       if (cameraActive) return;
       if (typeof Html5Qrcode === 'undefined') {
-        showFeedback('error', 'No se pudo cargar el lector QR.', 'Verifica que assets/js/html5-qrcode.min.js esté disponible.');
+        console.warn('[QR] Lector no disponible: assets/js/html5-qrcode.min.js');
+ showFeedback('error', 'No se pudo cargar el lector QR.', 'No se pudo cargar el lector de QR. Recarga la página; si el problema continúa, registra el canje con el código de la ficha.');
         return;
       }
 
@@ -2454,8 +2473,8 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
         return html5QrCode.start(cameraConfig, scanConfig, onScanSuccess, onScanFailure)
           .then(function() {
             cameraActive = true;
-            btnActivar.style.display = 'none';
-            btnDetener.style.display = '';
+            btnActivar.hidden = true;
+            btnDetener.hidden = false;
             showFeedback('info', 'Cámara activa.', 'Apunta al código QR del comprobante.');
           })
           .catch(function(err) {
@@ -2473,9 +2492,17 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
               if (allowFallback) {
                 return startWithConfig(fallbackCameraConfig, false);
               }
-              btnActivar.style.display = '';
-              btnDetener.style.display = 'none';
-              var detail = (err && err.name) ? (err.name + (err.message ? ': ' + err.message : '')) : 'Verifica permisos del navegador.';
+              btnActivar.hidden = false;
+              btnDetener.hidden = true;
+              var detail;
+ if (err && err.name === 'NotAllowedError') {
+ detail = 'Permiso de cámara bloqueado en el navegador. Habilítalo o registra el canje manualmente con el código de la ficha.';
+ } else if (err && err.name === 'NotFoundError') {
+ detail = 'No se detectó ninguna cámara. Registra el canje manualmente con el código de la ficha.';
+ } else {
+ detail = 'No se pudo activar la cámara.';
+ }
+ console.warn('[QR] Error de cámara:', err);
               showFeedback('error', 'No se pudo activar la cámara.', detail);
             });
           });
@@ -2487,15 +2514,15 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     function stopCamera() {
       if (!html5QrCode || !cameraActive) {
         cameraActive = false;
-        btnActivar.style.display = '';
-        btnDetener.style.display = 'none';
+        btnActivar.hidden = false;
+        btnDetener.hidden = true;
         return;
       }
       html5QrCode.stop().then(function() { return html5QrCode.clear(); }).catch(function(){}).then(function() {
         cameraActive = false;
         html5QrCode = null;
-        btnActivar.style.display = '';
-        btnDetener.style.display = 'none';
+        btnActivar.hidden = false;
+        btnDetener.hidden = true;
         showFeedback('info', 'Cámara detenida.', 'Puedes activarla nuevamente cuando lo necesites.');
       });
     }
@@ -2527,6 +2554,20 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     var POLL_MS = 4000;
     var timer = null;
     var actualizando = false;
+ var fallosPoll = 0;
+
+ function marcarFalloConexion() {
+ fallosPoll++;
+ if (fallosPoll < 2) return;
+ var aviso = document.getElementById('aviso-conexion');
+ if (aviso) aviso.hidden = false;
+ }
+
+ function marcarConexionOk() {
+ fallosPoll = 0;
+ var aviso = document.getElementById('aviso-conexion');
+ if (aviso) aviso.hidden = true;
+ }
 
     function esRolConContadores() {
       var el = document.getElementById('stat-total');
@@ -2674,7 +2715,8 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     return res.json();
     })
     .then(function(json) {
-    if (!json || json.success !== true) return;
+    if (!json || json.success !== true) { marcarFalloConexion(); return; }
+ marcarConexionOk();
     // 'Fichas de Hoy' y 'Pendientes en Caja' se reconcilian en sitio; ninguna
     // de estas funciones toca document.activeElement.
     var live = window.AdminFichasHoy || null;
@@ -2688,7 +2730,7 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     renderRecargasPendientes(json.recargas_pendientes);
     }
     })
-    .catch(function() { /* silencio: reintento en el próximo ciclo */ })
+    .catch(function() { marcarFalloConexion(); })
     .then(function() {
     if (corte) clearTimeout(corte);
     actualizando = false;

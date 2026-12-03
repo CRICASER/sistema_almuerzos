@@ -54,7 +54,7 @@ try {
     volver_recargas('danger', $e->getMessage());
 } catch (RuntimeException $e) {
     $codigo = (int) $e->getCode();
-    if (in_array($codigo, [404, 409], true)) {
+    if (in_array($codigo, [400, 402, 404, 409], true)) {
         volver_recargas('warning', $e->getMessage());
     }
     error_log('[PROCESAR RECARGA ERROR] ' . $e->getMessage());

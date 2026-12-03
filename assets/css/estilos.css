@@ -214,6 +214,29 @@ p {
     box-shadow: var(--shadow-card);
 }
 
+/* Botón deshabilitado: superficie neutra, texto legible y sin hover (F32). */
+.btn-primary:disabled,
+.btn-primary[aria-disabled="true"] {
+background-color: var(--bg-canvas);
+color: var(--text-secondary);
+border-color: var(--border-strong);
+box-shadow: none;
+cursor: not-allowed;
+transform: none;
+white-space: normal;
+overflow-wrap: anywhere;
+}
+
+.btn-primary:disabled:hover,
+.btn-primary:disabled:focus-visible,
+.btn-primary[aria-disabled="true"]:hover,
+.btn-primary[aria-disabled="true"]:focus-visible {
+background-color: var(--bg-canvas);
+border-color: var(--border-strong);
+box-shadow: none;
+transform: none;
+}
+
 .btn-full {
     width: 100%;
 }
@@ -807,6 +830,14 @@ p {
  margin-bottom: var(--space-16);
  min-width: 0;
  text-align: left;
+}
+
+.alert-box[hidden] {
+display: none !important;
+}
+
+.alert-box--tight {
+margin-bottom: var(--space-16);
 }
 
 .alert-box .alert-title {
@@ -2021,6 +2052,13 @@ p {
     border-color: #bbf7d0;
 }
 
+/* Ficha liberada por vencimiento: nunca se presenta como pendiente. */
+.ticket-warning--liberada {
+color: var(--danger-strong);
+background-color: #fef2f2;
+border-color: #fecaca;
+}
+
 .ticket-warning--entregado {
     color: #334155;
     background-color: #e2e8f0;
@@ -2529,6 +2567,20 @@ p {
     letter-spacing: -0.01em;
     color: #0F172A;
     font-variant-numeric: tabular-nums;
+}
+
+/* Variante de contingencia cuando la ficha fue liberada (sin QR). */
+.qr-contingencia--liberada {
+background-color: #fef2f2;
+border-color: #fecaca;
+}
+
+.qr-contingencia--liberada .qr-contingencia__label {
+color: var(--danger-strong);
+}
+
+.qr-contingencia--liberada .qr-contingencia__note {
+color: #7f1d1d;
 }
 
 .qr-contingencia__nota {

@@ -64,7 +64,7 @@ try {
 
     // 1. Bloqueo pesimista: reserva de hoy del usuario autenticado
     $stmt = $pdo->prepare(
-        'SELECT id, estado FROM reservas WHERE id = ? AND id_usuario = ? AND fecha = CURRENT_DATE() FOR UPDATE'
+        'SELECT id, estado, consecutivo FROM reservas WHERE id = ? AND id_usuario = ? AND fecha = CURRENT_DATE() FOR UPDATE'
     );
     $stmt->execute([$reserva_id, $id_usuario]);
     $reserva = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -86,7 +86,7 @@ try {
     }
 
     // 3. Descontar saldo (atómico dentro de la transacción; lanza excepción en saldo insuficiente)
-    BilleteraModel::descontarSaldoAlmuerzo($pdo, $id_usuario, BilleteraModel::COSTO_ALMUERZO);
+    $nuevo_saldo = BilleteraModel::descontarSaldoAlmuerzo($pdo, $id_usuario, BilleteraModel::COSTO_ALMUERZO);
 
     // 4. Actualizar reserva: pagada y marcada como pagada con saldo
     $stmtUp = $pdo->prepare("UPDATE reservas SET estado = 'pagado', usar_saldo = 1 WHERE id = ?");
@@ -101,7 +101,12 @@ try {
 
     $pdo->commit();
 
-    $_SESSION['flash'] = ['tipo' => 'success', 'texto' => '¡Reserva pagada con tu saldo disponible! Ya puedes presentar tu código QR en el comedor.'];
+    $codigo_confirmado = '#' . str_pad((string) ($reserva['consecutivo'] ?? 0), 3, '0', STR_PAD_LEFT);
+$_SESSION['flash'] = [
+'tipo' => 'success',
+'titulo' => 'Pago confirmado',
+'texto' => 'Reserva pagada con tu saldo. Tu ficha es ' . $codigo_confirmado . ' y tu saldo restante es $' . number_format((int) $nuevo_saldo, 0, ',', '.') . ' COP. Ya puedes presentar tu código QR en el comedor.'
+];
     header('Location: index.php');
     exit;
 
