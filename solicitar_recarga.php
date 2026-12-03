@@ -41,7 +41,7 @@ function guardar_comprobante_recarga(PDO $pdo): array
 
     $error = (int) $archivo['error'];
     if ($error === UPLOAD_ERR_NO_FILE) {
-        return [null, null];
+        return [null, null, null];
     }
     if ($error !== UPLOAD_ERR_OK) {
         $mensaje = match ($error) {
@@ -179,16 +179,20 @@ try {
         'Solicitud #' . $recarga_id . ' registrada por $' . number_format((int) $monto_crudo, 0, ',', '.') .
         ' COP. Queda pendiente de revisión por el administrador.'
     );
-} catch (InvalidArgumentException $e) {
-    limpiar_comprobante_recarga($comprobante_absoluto);
-    volver_billetera('error', $e->getMessage());
-} catch (RuntimeException $e) {
-    limpiar_comprobante_recarga($comprobante_absoluto);
-    if ((int) $e->getCode() === 429) {
-        volver_billetera('warning', $e->getMessage());
-    }
-    error_log('[SOLICITAR RECARGA ERROR] ' . $e->getMessage());
-    volver_billetera('error', 'No se pudo registrar la solicitud. Intenta nuevamente.');
+} catch (PDOException $e) {
+ limpiar_comprobante_recarga($comprobante_absoluto);
+ error_log('[SOLICITAR RECARGA ERROR] ' . $e->getMessage());
+ volver_billetera('error', 'No se pudo registrar la solicitud. Intenta nuevamente.');
+} catch (InvalidArgumentException | RuntimeException $e) {
+ limpiar_comprobante_recarga($comprobante_absoluto);
+ $codigo = (int) $e->getCode();
+ $es_error_negocio = $e instanceof InvalidArgumentException
+ || in_array($codigo, [400, 402, 404, 409, 422, 429], true);
+ if (!$es_error_negocio) {
+ error_log('[SOLICITAR RECARGA ERROR] ' . $e->getMessage());
+ volver_billetera('error', 'No se pudo registrar la solicitud. Intenta nuevamente.');
+ }
+ volver_billetera($codigo === 429 ? 'warning' : 'error', $e->getMessage());
 } catch (Throwable $e) {
     limpiar_comprobante_recarga($comprobante_absoluto);
     error_log('[SOLICITAR RECARGA ERROR] ' . $e->getMessage());

@@ -73,6 +73,7 @@
     --warning-accent: #d97706;
     --warning-bg: #fffbeb;
     --danger-accent: #dc2626;
+ --danger-strong: #991b1b;
     --danger-bg: #fef2f2;
 
     /* Cuadrícula Base de 8px */
@@ -83,6 +84,8 @@
     --space-24: 24px;
     --space-32: 32px;
     --space-48: 48px;
+ /* Desplazamiento de anclas cuando hay banner flash visible */
+ --anchor-flash-offset: 152px;
 
     /* Radios Suavizados y Humanizados */
     --radius-none: 0px;
@@ -794,6 +797,47 @@ p {
     margin-bottom: var(--space-24);
     text-align: left;
     box-shadow: var(--shadow-card);
+}
+/* Banner flash: título + texto con contraste por tipo y envoltura segura. */
+.alert-box {
+ display: flex;
+ flex-direction: column;
+ gap: var(--space-4);
+ padding: var(--space-16);
+ margin-bottom: var(--space-16);
+ min-width: 0;
+ text-align: left;
+}
+
+.alert-box .alert-title {
+ margin-bottom: 0;
+}
+
+.alert-box .alert-text {
+ overflow-wrap: break-word;
+ word-break: normal;
+ min-width: 0;
+}
+
+.alert-box-danger .alert-title,
+.alert-box-danger .alert-text {
+ color: var(--danger-strong);
+}
+
+.alert-box-success .alert-title,
+.alert-box-success .alert-text {
+ color: var(--sena-green-dark);
+}
+
+/* Al volver con un flash, el ancla #billetera deja el banner a la vista. */
+#billetera {
+ scroll-margin-top: var(--anchor-flash-offset);
+}
+
+@media (min-width: 769px) {
+ :root {
+ --anchor-flash-offset: 108px;
+ }
 }
 
 .danger-title {

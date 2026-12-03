@@ -235,10 +235,17 @@ $qr_validez_texto = match ($estado_reserva) {
 
             <button id="btn-instalar-pwa" class="hidden" style="display:none; margin-bottom:16px; padding:10px 16px; background:#0B3B1E; color:#fff; border:2px solid #0F172A; font-weight:700; cursor:pointer; width:100%; max-width:320px;">📱 Instalar App en tu celular</button>
 
-            <?php if (isset($flash_texto)): ?>
-                <div class="alert-box-<?= $flash_tipo === 'exito' ? 'success' : ($flash_tipo === 'warning' ? 'warning' : 'danger') ?>" style="margin-bottom: 16px;">
-                    <p style="margin: 0; font-size: 0.875rem; font-weight: 600;"><?= htmlspecialchars($flash_texto, ENT_QUOTES, 'UTF-8'); ?></p>
-                </div>
+                        <?php if (isset($flash_texto) && $flash_texto !== ''): ?>
+            <?php
+            $clase_flash = $flash_tipo === 'exito' ? 'alert-box-success' : ($flash_tipo === 'warning' ? 'alert-box-warning' : 'alert-box-danger');
+            $titulo_flash = $flash_tipo === 'exito'
+            ? 'Solicitud registrada'
+            : ($flash_tipo === 'warning' ? 'Aviso importante' : 'No se pudo completar la solicitud');
+            ?>
+            <div class="alert-box alert-flash <?= $clase_flash ?>" role="alert">
+            <p class="alert-title"><?= htmlspecialchars($titulo_flash, ENT_QUOTES, 'UTF-8') ?></p>
+            <p class="alert-text"><?= htmlspecialchars((string) $flash_texto, ENT_QUOTES, 'UTF-8') ?></p>
+            </div>
             <?php endif; ?>
 
             <?php if ($es_aprendiz && $billetera_disponible): ?>
