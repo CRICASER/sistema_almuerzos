@@ -3480,13 +3480,6 @@ input[type="submit"].is-procesando {
     border-bottom: 0;
 }
 
-/* Ocho columnas no caben legibles en la tarjeta: la tabla conserva un ancho
-   mínimo cómodo y el contenedor aporta el scroll horizontal. Ningún valor se
-   parte en dos líneas y los chips nunca se cortan. */
-#recargas-saldo .data-table {
-    min-width: 880px;
-}
-
 #recargas-saldo .data-table th,
 #recargas-saldo .data-table td {
     white-space: nowrap;
@@ -4004,37 +3997,39 @@ Recargas administrativas: referencia centrada y acciones siempre alineadas.
 /* ==========================================================================
 Selector segmentado de pago (Nequi / Efectivo).
 ========================================================================== */
-.segmented-control.payment-segmented {
- display: flex;
- border: 1px solid #CBD5E1;
- border-radius: 8px;
- overflow: hidden;
- width: 100%;
- margin: 0 0 24px;
- background-color: #FFFFFF;
+.segmented-control {
+ display: flex !important;
+ border: 1px solid #CBD5E1 !important;
+ border-radius: 8px !important;
+ overflow: hidden !important;
+ width: 100% !important;
+ margin-bottom: 24px !important;
+ box-sizing: border-box !important;
 }
 
-.payment-segmented .btn-segment {
- flex: 1;
- padding: 12px;
- text-align: center;
- font-size: 0.875rem;
- font-weight: 600;
- cursor: pointer;
- border: none;
- background: transparent;
- transition: all 0.2s ease;
- text-decoration: none;
+.btn-segment {
+ flex: 1 !important;
+ padding: 14px 12px !important;
+ text-align: center !important;
+ text-decoration: none !important;
+ font-size: 0.875rem !important;
+ font-weight: 600 !important;
+ cursor: pointer !important;
+ transition: all 0.2s ease !important;
 }
 
-.payment-segmented .btn-segment.active {
- background-color: #0B3B1E;
- color: #FFFFFF;
+.btn-segment.active {
+ background-color: #0B3B1E !important;
+ color: #FFFFFF !important;
 }
 
-.payment-segmented .btn-segment.inactive {
- background-color: #FFFFFF;
- color: #475569;
+.btn-segment.inactive {
+ background-color: #FFFFFF !important;
+ color: #475569 !important;
+}
+
+.btn-segment + .btn-segment {
+ border-left: 1px solid #CBD5E1 !important;
 }
 
 /* Fila de recarga: monto a la izquierda, fecha y estado a la derecha. */
@@ -4052,4 +4047,118 @@ Selector segmentado de pago (Nequi / Efectivo).
 
 .wallet-history__item-side {
  max-width: 55%;
+}
+
+/* Recargas: ocho columnas repartidas al 100% en escritorio, sin scroll. */
+@media (min-width: 901px) {
+#tab-recargas .data-table {
+width: 100%;
+min-width: 0;
+table-layout: fixed;
+}
+
+#tab-recargas .data-table th,
+#tab-recargas .data-table td {
+ box-sizing: border-box;
+ padding-left: 4px;
+ padding-right: 4px;
+}
+
+#tab-recargas .data-table th {
+ font-size: 0.65rem;
+ letter-spacing: 0;
+}
+
+#tab-recargas .data-table th:nth-child(1),
+#tab-recargas .data-table td:nth-child(1) {
+width: 18%;
+overflow-wrap: break-word;
+white-space: normal;
+}
+
+#tab-recargas .data-table th:nth-child(2),
+#tab-recargas .data-table td:nth-child(2) {
+width: 10%;
+white-space: nowrap;
+}
+
+#tab-recargas .data-table th:nth-child(3),
+#tab-recargas .data-table td:nth-child(3) {
+width: 9%;
+text-align: center;
+white-space: normal;
+}
+
+#tab-recargas .data-table th:nth-child(4),
+#tab-recargas .data-table td:nth-child(4) {
+width: 12%;
+text-align: center;
+overflow-wrap: break-word;
+white-space: normal;
+}
+
+#tab-recargas .data-table th:nth-child(5),
+#tab-recargas .data-table td:nth-child(5) {
+width: 11%;
+font-size: 0.78rem;
+line-height: 1.3;
+white-space: normal;
+}
+
+#tab-recargas .data-table th:nth-child(6),
+#tab-recargas .data-table td:nth-child(6) {
+width: 10%;
+text-align: center;
+white-space: normal;
+}
+
+#tab-recargas .data-table th:nth-child(7),
+#tab-recargas .data-table td:nth-child(7) {
+width: 12%;
+font-size: 0.8rem;
+overflow-wrap: break-word;
+white-space: normal;
+}
+
+#tab-recargas .data-table th:nth-child(8),
+#tab-recargas .data-table td:nth-child(8) {
+width: 18%;
+text-align: right;
+white-space: nowrap;
+}
+
+#tab-recargas .data-table td.celda-aprendiz {
+min-width: 0;
+max-width: none;
+}
+
+#tab-recargas .data-table .celda-aprendiz__nombre,
+#tab-recargas .data-table .celda-aprendiz__doc {
+max-width: 100%;
+white-space: normal;
+overflow: visible;
+text-overflow: clip;
+}
+
+#tab-recargas .data-table td:nth-child(8) .recarga-acciones {
+justify-content: flex-end;
+gap: 4px;
+}
+
+#tab-recargas .data-table td:nth-child(8) .recarga-acciones__btn {
+ min-height: 32px;
+ padding: 4px;
+ font-size: 0.625rem;
+}
+}
+
+/* Recargas en móvil: la tabla conserva scroll y las acciones siguen visibles. */
+@media (max-width: 900px) {
+#tab-recargas .data-table-container,
+#tab-recargas .table-responsive {
+width: 100%;
+max-width: 100%;
+overflow-x: auto;
+-webkit-overflow-scrolling: touch;
+}
 }

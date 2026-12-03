@@ -34,7 +34,7 @@ if (!empty($_SESSION['qr_token'])
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pagar con Nequi | SENA</title>
-    <link rel="stylesheet" href="assets/css/estilos.css">
+    <link rel="stylesheet" href="assets/css/estilos.css?v=<?= filemtime(__DIR__ . '/assets/css/estilos.css') ?>">
 </head>
 <body>
 
@@ -61,9 +61,9 @@ if (!empty($_SESSION['qr_token'])
             </div>
 
                         <!-- Control Segmentado (Pestañas) -->
-            <div class="segmented-control payment-segmented" role="tablist" aria-label="Método de pago">
- <a href="pago_nequi.php" class="btn-segment active" role="tab" aria-selected="true" aria-current="page">QR NEQUI</a>
- <a href="pago_efectivo.php" class="btn-segment inactive" role="tab" aria-selected="false">EFECTIVO EN CAJA</a>
+            <div class="segmented-control">
+ <a href="pago_nequi.php" class="btn-segment active">QR NEQUI</a>
+ <a href="pago_efectivo.php" class="btn-segment inactive">EFECTIVO EN CAJA</a>
  </div>
 
             <!-- Sección del Código QR -->

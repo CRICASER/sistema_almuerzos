@@ -20,7 +20,7 @@ $codigo_ficha = htmlspecialchars($_SESSION['codigo_ficha'], ENT_QUOTES, 'UTF-8')
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Completar Pago | SENA</title>
-    <link rel="stylesheet" href="assets/css/estilos.css">
+    <link rel="stylesheet" href="assets/css/estilos.css?v=<?= filemtime(__DIR__ . '/assets/css/estilos.css') ?>">
 </head>
 <body>
 
@@ -52,9 +52,9 @@ $codigo_ficha = htmlspecialchars($_SESSION['codigo_ficha'], ENT_QUOTES, 'UTF-8')
             </div>
 
                         <!-- Control Segmentado (Pestañas) -->
-            <div class="segmented-control payment-segmented" role="tablist" aria-label="Método de pago">
- <a href="pago_nequi.php" class="btn-segment inactive" role="tab" aria-selected="false">QR NEQUI</a>
- <a href="pago_efectivo.php" class="btn-segment active" role="tab" aria-selected="true" aria-current="page">EFECTIVO EN CAJA</a>
+            <div class="segmented-control">
+ <a href="pago_nequi.php" class="btn-segment inactive">QR NEQUI</a>
+ <a href="pago_efectivo.php" class="btn-segment active">EFECTIVO EN CAJA</a>
  </div>
 
             <!-- Tarjeta de Instrucciones de Pago -->
