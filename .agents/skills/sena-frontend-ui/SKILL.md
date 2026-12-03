@@ -196,3 +196,9 @@ Cuando modifiques CSS o vistas:
 - Rojo para contadores informativos (usa ámbar).
 - Texto de interfaz en inglés o mezcla de idiomas.
 - Duplicar una clase existente con otro nombre.
+
+### Reglas Anti-Clichés de IA (Estética Operativa Institucional SENA)
+- **Cero adornos SaaS genéricos:** Prohibido usar degradados llamativos, sombras difusas exageradas, efectos *glassmorphism* (`backdrop-filter: blur`) o formas decorativas flotantes. Usa superficies planas (`--c-surface`) con bordes nítidos de `1px solid var(--c-border)`.
+- **Cero emojis en cabeceras o botones operativos:** En el panel administrativo, usa texto institucional limpio o iconos SVG minimalistas de `16–18px` en un solo trazo, nunca emojis (`🚀`, `✨`, `🔥`, `📊`) en títulos ni botones.
+- **Números tabulares (`font-variant-numeric: tabular-nums`):** Obligatorio en montos (`$2.000 COP`, `$20.000 COP`), consecutivos (`#001`), documentos y fechas para que las columnas numéricas queden alineadas verticalmente.
+- **Densidad operativa, no relleno vacío:** No añadas banners de bienvenida, ilustraciones decorativas ni espacios blancos excesivos en el panel de administración; prioriza que el operador vea los datos y acciones clave sin hacer scroll innecesario.
