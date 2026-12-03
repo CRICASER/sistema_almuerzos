@@ -4187,8 +4187,459 @@ Estado / Aprobado por · Acciones) sin scroll horizontal en escritorio. */
 
 #tab-recargas .data-table .celda-aprendiz__nombre,
 #tab-recargas .data-table .celda-aprendiz__doc {
-    max-width: 100%;
-    white-space: normal;
-    overflow: hidden;
-    text-overflow: ellipsis;
+ max-width: 100%;
+ white-space: normal;
+ overflow: hidden;
+ text-overflow: ellipsis;
+}
+
+/* ============================================================================
+23. ACABADO ADMINISTRATIVO INSTITUCIONAL (SENA)
+Superficies planas, cifras tabulares y cabeceras homogéneas en las 5 pestañas.
+No altera anchos ni paddings de las tablas ya validadas.
+============================================================================ */
+
+/* 23.1 KPIs del día: acento institucional, etiquetas legibles y cifras nítidas */
+.admin-sidebar .stat-box {
+ border-top: 3px solid #0B3B1E;
+ background-color: #FFFFFF;
+}
+
+.admin-sidebar .stat-box .stat-label {
+ text-transform: uppercase;
+ letter-spacing: 0.04em;
+ font-size: 0.75rem;
+ font-weight: 700;
+ color: #475569;
+}
+
+.admin-sidebar .stat-box .stat-number {
+ color: #0F172A;
+ font-variant-numeric: tabular-nums;
+}
+
+/* 23.2 Cabeceras homogéneas: mismo peso visual en todas las tablas del panel */
+.admin-main .data-table th {
+ background-color: #F8FAFC;
+ color: #475569;
+ font-size: 0.75rem;
+ font-weight: 700;
+ letter-spacing: 0.04em;
+ border-bottom: 1px solid #E2E8F0;
+}
+
+/* 23.3 Cifras operativas: ancho fijo por dígito para evitar saltos de columna */
+.stat-number,
+#fichas-hoy-entregados,
+#fichas-hoy-body td:first-child,
+#caja-zona .data-table td:nth-child(4),
+#tab-recargas .recarga-monto,
+#tab-auditoria .data-table td:first-child,
+#tab-auditoria .data-table td.td-ip {
+ font-variant-numeric: tabular-nums;
+}
+
+/* 23.5 Acceso: 16px mínimo en los campos para evitar el zoom automático iOS */
+.login-body .input-group input,
+.login-body .input-group select,
+.login-body .input-group textarea {
+ font-size: 16px;
+}
+
+/* 23.4 Estado vacío: caja punteada suave, fondo neutro y aire equilibrado */
+.empty-state--vacio {
+ border: 1px dashed #CBD5E1;
+ background-color: #F8FAFC;
+ padding: var(--space-32) var(--space-24);
+}
+
+
+/* ============================================================================
+24. TABLAS OPERATIVAS: CERO DESBORDES Y TARJETAS EN MÓVIL
+Cierra el scroll horizontal residual de Fichas de Hoy, Caja y Recargas,
+mantiene las 5 columnas de escritorio y convierte Caja/Recargas en tarjetas
+apiladas por debajo de 768px. No altera los porcentajes de Recargas ni la
+tabla de Auditoría.
+============================================================================ */
+
+/* 24.1 Fichas de Hoy: 3 columnas fijas, el nombre largo parte dentro de su celda */
+#fichas-hoy-zona .data-table {
+ table-layout: fixed;
+ width: 100%;
+}
+
+#fichas-hoy-zona .data-table th,
+#fichas-hoy-zona .data-table td {
+ box-sizing: border-box;
+ vertical-align: middle;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(1),
+#fichas-hoy-zona .data-table td:nth-child(1) {
+ width: 18%;
+ padding: 12px 8px;
+ white-space: nowrap;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(2),
+#fichas-hoy-zona .data-table td:nth-child(2) {
+ width: 52%;
+ white-space: normal;
+ overflow-wrap: anywhere;
+ word-break: break-word;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(3),
+#fichas-hoy-zona .data-table td:nth-child(3) {
+ width: 30%;
+ padding: 12px 8px;
+ white-space: normal;
+}
+
+#fichas-hoy-zona .data-table .status-badge {
+ max-width: 100%;
+}
+
+/* 24.2 Caja: 5 columnas de escritorio sin empujar el contenedor */
+@media (min-width: 769px) {
+#caja-zona .data-table {
+ table-layout: fixed;
+ width: 100%;
+}
+
+#caja-zona .data-table th,
+#caja-zona .data-table td {
+ box-sizing: border-box;
+ padding: 12px 8px;
+ overflow-wrap: anywhere;
+ vertical-align: middle;
+}
+
+#caja-zona .data-table th:nth-child(1),
+#caja-zona .data-table td:nth-child(1) { width: 15%; }
+#caja-zona .data-table th:nth-child(2),
+#caja-zona .data-table td:nth-child(2) { width: 23%; }
+#caja-zona .data-table th:nth-child(3),
+#caja-zona .data-table td:nth-child(3) { width: 12%; }
+#caja-zona .data-table th:nth-child(4),
+#caja-zona .data-table td:nth-child(4) { width: 10%; white-space: nowrap; }
+#caja-zona .data-table th:nth-child(5),
+#caja-zona .data-table td:nth-child(5) { width: 40%; }
+}
+
+#caja-zona .data-table td {
+ white-space: normal;
+}
+
+#caja-zona .data-table td:last-child .btn-primary,
+#caja-zona .data-table td:last-child .btn-outline-primary {
+ min-height: 44px;
+ padding: 8px 12px;
+ white-space: nowrap;
+}
+
+/* 24.3 Recargas: las celdas parten el texto y los botones caben en el 20% */
+#tab-recargas .data-table td {
+ white-space: normal;
+ overflow-wrap: anywhere;
+}
+
+#tab-recargas .data-table td:last-child .recarga-acciones {
+ display: flex;
+ flex-direction: column;
+ align-items: stretch;
+ justify-content: flex-start;
+ gap: 6px;
+ width: 100%;
+}
+
+#tab-recargas .data-table td:last-child .recarga-acciones__btn {
+ width: 100%;
+ min-height: 44px;
+ justify-content: center;
+ padding: 6px 8px;
+}
+
+@media (min-width: 769px) {
+#recargas-saldo .data-table .celda-aprendiz__nombre {
+ display: -webkit-box;
+ -webkit-box-orient: vertical;
+ -webkit-line-clamp: 2;
+ overflow: hidden;
+ white-space: normal;
+ overflow-wrap: anywhere;
+}
+}
+
+/* 24.4 Auditoría: la IP larga (IPv6) parte dentro de su columna */
+@media (min-width: 769px) {
+#tab-auditoria .data-table td.td-ip {
+ white-space: normal;
+ overflow-wrap: anywhere;
+ word-break: break-all;
+}
+}
+
+/* 24.5 Caja y Recargas en móvil: tarjetas apiladas con etiqueta por celda */
+@media (max-width: 768px) {
+#caja-zona > .data-table-container,
+#recargas-saldo > .data-table-container {
+ border: 0;
+ background: transparent;
+ overflow: visible;
+}
+
+#caja-zona .data-table,
+#caja-zona .data-table thead,
+#caja-zona .data-table tbody,
+#caja-zona .data-table tr,
+#caja-zona .data-table th,
+#caja-zona .data-table td,
+#recargas-saldo .data-table,
+#recargas-saldo .data-table thead,
+#recargas-saldo .data-table tbody,
+#recargas-saldo .data-table tr,
+#recargas-saldo .data-table th,
+#recargas-saldo .data-table td {
+ display: block;
+ width: 100%;
+ box-sizing: border-box;
+}
+
+#caja-zona .data-table thead,
+#recargas-saldo .data-table thead {
+ display: none;
+}
+
+#caja-zona .data-table tr,
+#recargas-saldo .data-table tr {
+ margin: 0 0 12px;
+ padding: 12px;
+ border: 1px solid #E2E8F0;
+ border-radius: 8px;
+ background: #FFFFFF;
+}
+
+#caja-zona .data-table tr:last-child,
+#recargas-saldo .data-table tr:last-child {
+ margin-bottom: 0;
+}
+
+#caja-zona .data-table td,
+#recargas-saldo .data-table td {
+ padding: 3px 0;
+ border: 0;
+ text-align: left;
+ white-space: normal;
+ overflow-wrap: anywhere;
+}
+
+#caja-zona .data-table td::before,
+#recargas-saldo .data-table td::before {
+ content: attr(data-label);
+ display: block;
+ margin-bottom: 2px;
+ color: #64748B;
+ font-size: 0.75rem;
+ font-weight: 700;
+ letter-spacing: 0.04em;
+ text-transform: uppercase;
+}
+
+#caja-zona .data-table td:last-child,
+#recargas-saldo .data-table td:last-child {
+ margin-top: 8px;
+ padding-top: 10px;
+ border-top: 1px dashed #E2E8F0;
+}
+
+#caja-zona .data-table td:last-child::before {
+ content: "Acción";
+}
+
+#caja-zona .data-table td:last-child form {
+ margin: 0 6px 0 0;
+}
+
+#recargas-saldo .data-table td:last-child .recarga-acciones {
+ flex-direction: row;
+ flex-wrap: wrap;
+ gap: 8px;
+}
+
+#recargas-saldo .data-table td:last-child .recarga-acciones__btn {
+ flex: 1 1 120px;
+ width: auto;
+ min-height: 44px;
+}
+
+#recargas-saldo .data-table .celda-aprendiz__nombre,
+#recargas-saldo .data-table .celda-aprendiz__doc {
+ max-width: 100%;
+ overflow-wrap: anywhere;
+}
+
+#caja-zona .data-table td.caja-nombre {
+ overflow-wrap: anywhere;
+}
+}
+
+/* 24.6 Accesibilidad táctil: objetivos de 44px en el panel */
+.admin-mobile-tabs .admin-tab-link {
+ min-height: 44px;
+}
+
+.audit-cat {
+ min-height: 44px;
+ padding: 10px 14px;
+}
+
+.app-header .btn-salir {
+ min-height: 44px;
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+}
+
+/* 24.7 Ajustes finos tras medición: cabeceras de Caja, monto y badges móviles */
+#caja-zona .data-table th {
+ white-space: normal;
+}
+
+#tab-recargas .data-table .recarga-monto {
+ font-size: 0.8125rem;
+}
+
+@media (max-width: 768px) {
+#fichas-hoy-zona .data-table th:nth-child(1),
+#fichas-hoy-zona .data-table td:nth-child(1) {
+ width: 22%;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(2),
+#fichas-hoy-zona .data-table td:nth-child(2) {
+ width: 42%;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(3),
+#fichas-hoy-zona .data-table td:nth-child(3) {
+ width: 36%;
+}
+
+#fichas-hoy-zona .data-table .status-badge {
+ padding: 4px 8px;
+ font-size: 0.7rem;
+ letter-spacing: 0;
+}
+}
+
+/* 24.8 Ajuste final de anchos medidos (Caja y Fichas de Hoy móvil) */
+@media (min-width: 769px) {
+#caja-zona .data-table th:nth-child(1),
+#caja-zona .data-table td:nth-child(1) { width: 14%; }
+#caja-zona .data-table th:nth-child(2),
+#caja-zona .data-table td:nth-child(2) { width: 22%; }
+#caja-zona .data-table th:nth-child(3),
+#caja-zona .data-table td:nth-child(3) { width: 11%; }
+#caja-zona .data-table th:nth-child(4),
+#caja-zona .data-table td:nth-child(4) { width: 13%; }
+#caja-zona .data-table th:nth-child(5),
+#caja-zona .data-table td:nth-child(5) { width: 40%; }
+}
+
+@media (max-width: 768px) {
+#fichas-hoy-zona .data-table th:nth-child(2),
+#fichas-hoy-zona .data-table td:nth-child(2) {
+ width: 40%;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(3),
+#fichas-hoy-zona .data-table td:nth-child(3) {
+ width: 38%;
+}
+
+#fichas-hoy-zona .data-table .status-badge {
+ padding: 4px 6px;
+ font-size: 0.6875rem;
+}
+}
+
+/* 24.9 Cabecera de Caja: permitir salto de línea real en HORA RESERVA */
+#caja-zona .data-table th:nth-child(4) {
+ white-space: normal;
+}
+
+/* 24.10 Fichas de Hoy en móvil: badge compacto que cabe en su columna */
+@media (max-width: 768px) {
+#fichas-hoy-zona .data-table th:nth-child(3),
+#fichas-hoy-zona .data-table td:nth-child(3) {
+ padding-right: 4px;
+ padding-left: 4px;
+}
+
+#fichas-hoy-zona .data-table .badge {
+ padding: 4px 8px;
+ font-size: 0.6875rem;
+ letter-spacing: 0;
+ white-space: nowrap;
+}
+}
+
+/* 24.11 Botón «Cerrar Sesión» del panel con altura táctil de 44px */
+.app-header .back-link {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ min-height: 44px;
+}
+
+/* 24.12 Caja: «DOCUMENTO» cabe en su columna sin partirse */
+@media (min-width: 769px) {
+#caja-zona .data-table th:nth-child(1),
+#caja-zona .data-table td:nth-child(1) { width: 16%; }
+#caja-zona .data-table th:nth-child(2),
+#caja-zona .data-table td:nth-child(2) { width: 22%; }
+#caja-zona .data-table th:nth-child(3),
+#caja-zona .data-table td:nth-child(3) { width: 10%; }
+#caja-zona .data-table th:nth-child(4),
+#caja-zona .data-table td:nth-child(4) { width: 13%; }
+#caja-zona .data-table th:nth-child(5),
+#caja-zona .data-table td:nth-child(5) { width: 39%; }
+
+#caja-zona .data-table th:nth-child(1) {
+ padding-left: 8px;
+ padding-right: 4px;
+}
+}
+
+/* 24.13 Recargas en móvil: celdas alineadas a la izquierda dentro de la tarjeta */
+@media (max-width: 768px) {
+#recargas-saldo .data-table td,
+#caja-zona .data-table td {
+ text-align: left;
+}
+}
+
+/* 24.14 Recargas en móvil: tarjeta con jerarquía izquierda */
+@media (max-width: 768px) {
+#recargas-saldo .data-table td {
+ text-align: left;
+}
+
+#recargas-saldo .data-table td.recarga-estado {
+ padding: 6px 0;
+ border-top: 1px dashed #E2E8F0;
+}
+
+#recargas-saldo .data-table td.recarga-celda-acciones {
+ text-align: left;
+}
+}
+
+/* 24.15 Recargas en móvil: estado y badges alineados a la izquierda de la tarjeta */
+@media (max-width: 768px) {
+#recargas-saldo .data-table td.recarga-estado,
+#recargas-saldo .data-table td:nth-child(4) {
+ text-align: left;
+}
 }

@@ -1347,10 +1347,10 @@ if ($es_admin) {
                             $hora_reserva_txt = substr($hora_reserva_txt, 0, 5);
                             ?>
                             <tr data-reserva-id="<?= (int) ($r['id'] ?? 0) ?>" data-hora="<?= htmlspecialchars($hora_reserva_txt, ENT_QUOTES, 'UTF-8') ?>">
-                            <td class="caja-documento"><?= htmlspecialchars((string) ($r['documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td class="caja-nombre"><?= htmlspecialchars((string) ($r['nombre_completo'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td class="caja-ficha"><?= htmlspecialchars((string) ($r['ficha_aprendiz'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><?= htmlspecialchars($hora_reserva_txt, ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="caja-documento" data-label="Documento"><?= htmlspecialchars((string) ($r['documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="caja-nombre" data-label="Nombre"><?= htmlspecialchars((string) ($r['nombre_completo'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="caja-ficha" data-label="Ficha"><?= htmlspecialchars((string) ($r['ficha_aprendiz'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td data-label="Hora reserva"><?= htmlspecialchars($hora_reserva_txt, ENT_QUOTES, 'UTF-8') ?></td>
                                         <td>
                                             <form action="admin_panel.php" method="POST" style="display:inline-block;" onsubmit="return confirm('¿Confirmar este pago?')">
                                                 <?= csrf_field() ?>
@@ -1413,25 +1413,25 @@ if ($es_admin) {
                                         $metodo_r_label = $metodo_r === 'efectivo' ? 'Efectivo en caja' : ($metodo_r === 'nequi' ? 'Nequi' : ($metodo_r !== '' ? $metodo_r : '—'));
                                     ?>
                                         <tr>
-                                            <td class="celda-aprendiz">
+                                            <td class="celda-aprendiz" data-label="Aprendiz">
                                                 <strong class="celda-aprendiz__nombre" title="<?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?></strong><br>
                                                 <span class="celda-aprendiz__doc">
                                                     DOC. <?= htmlspecialchars((string) $recarga['documento'], ENT_QUOTES, 'UTF-8') ?>
                                                     · Saldo: $<?= number_format((int) $recarga['saldo_cop'], 0, ',', '.') ?>
                                                 </span>
                                             </td>
-                                            <td class="recarga-monto-metodo">
+                                            <td class="recarga-monto-metodo" data-label="Monto / Método">
                                                 <strong class="recarga-monto">$<?= number_format((int) $recarga['monto_cop'], 0, ',', '.') ?> COP</strong>
                                                 <span class="recarga-metodo"><?= htmlspecialchars($metodo_r_label, ENT_QUOTES, 'UTF-8') ?></span>
                                             </td>
-                                            <td class="recarga-comprobante">
+                                            <td class="recarga-comprobante" data-label="Comprobante">
                                                 <?php if (!empty($recarga['comprobante_ruta'])): ?>
                                                     <a class="comprobante-link" href="ver_comprobante.php?id=<?= (int) $recarga['id'] ?>" target="_blank" rel="noopener noreferrer" title="<?= !empty($recarga['referencia']) ? 'Referencia: ' . htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') : 'Ver comprobante' ?>">Ver pantallazo</a>
                                                 <?php else: ?>
                                                     <span class="recarga-vacio">—</span>
                                                 <?php endif; ?>
                                             </td>
-                                            <td class="recarga-estado">
+                                            <td class="recarga-estado" data-label="Estado / Aprobado por">
                                                 <span class="status-badge <?= $estado_r_class ?>"><?= $estado_r_label ?></span>
                                                 <?php if (!empty($recarga['creado_en'])): ?>
                                                     <span class="recarga-fecha"><?= htmlspecialchars(date('d/m/Y h:i A', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?></span>
@@ -1443,7 +1443,7 @@ if ($es_admin) {
                                                     <?php endif; ?>
                                                 <?php endif; ?>
                                             </td>
-                                            <td class="recarga-celda-acciones">
+                                            <td class="recarga-celda-acciones" data-label="Acciones">
                                                 <?php if ($es_pendiente_r): ?>
                                                     <form method="POST" action="procesar_recarga.php" class="recarga-acciones">
                                                         <?= csrf_field() ?>
@@ -2620,15 +2620,15 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
  accion = '<span class="status-badge status-badge--danger">✗ Rechazada</span>';
  }
  html += '<tr>' +
- '<td class="celda-aprendiz"><strong class="celda-aprendiz__nombre" title="' + escapeAttr(r.nombre_completo || '') + '">' + escapeHtmlHtml(r.nombre_completo || '') + '</strong><br>' +
+ '<td class="celda-aprendiz" data-label="Aprendiz"><strong class="celda-aprendiz__nombre" title="' + escapeAttr(r.nombre_completo || '') + '">' + escapeHtmlHtml(r.nombre_completo || '') + '</strong><br>' +
  '<span class="celda-aprendiz__doc">' + doc + ' · Saldo: ' + saldo + '</span></td>' +
- '<td class="recarga-monto-metodo"><strong class="recarga-monto">$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + ' COP</strong>' +
+ '<td class="recarga-monto-metodo" data-label="Monto / Método"><strong class="recarga-monto">$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + ' COP</strong>' +
  '<span class="recarga-metodo">' + metodo + '</span></td>' +
- '<td class="recarga-comprobante">' + comprobante + '</td>' +
- '<td class="recarga-estado"><span class="status-badge ' + estadoClass + '">' + estadoLabel + '</span>' +
+ '<td class="recarga-comprobante" data-label="Comprobante">' + comprobante + '</td>' +
+ '<td class="recarga-estado" data-label="Estado / Aprobado por"><span class="status-badge ' + estadoClass + '">' + estadoLabel + '</span>' +
  (fecha ? '<span class="recarga-fecha">' + fecha + '</span>' : '') +
  aprobador + '</td>' +
- '<td class="recarga-celda-acciones">' + accion + '</td>' +
+ '<td class="recarga-celda-acciones" data-label="Acciones">' + accion + '</td>' +
  '</tr>';
  });
       var nuevo = document.createElement('div');
