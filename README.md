@@ -395,3 +395,5 @@ El build se sirve en `http://localhost/sistema_almuerzos/frontend/dist/`; `vite.
 - El panel administrativo solo abre con rol `cocina` o `administrador`.
 - La ficha pagada muestra el QR y el código; el canje desde el panel cambia el estado a `entregado` una sola vez.
 - `php tests/qr_token.php`, `php tests/expiracion.php` y `php tests/test_api_v1.php` terminan sin fallos contra `sena_almuerzos_test`.
+
+> **Nota de Arquitectura Vigente (Producción):** La interfaz activa en producción (https://ccm-code.me) opera mediante **PHP 8.1+ SSR + CSS3 Nativo (ssets/css/estilos.css) + Vanilla JS (IIFE)** bajo CSP 'self'. La carpeta rontend/ (React/Vite) corresponde a un prototipo experimental inactivo y **no** debe utilizarse ni mezclarse con clases Tailwind en las vistas .php. Ver AGENTS.md y .agents/skills/sena-frontend-ui/SKILL.md.

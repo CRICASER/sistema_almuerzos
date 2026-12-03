@@ -5,17 +5,32 @@ description: Estándares de diseño institucional SENA, tablas sin solapamiento,
 
 # Skill: Ingeniería Frontend & UI/UX Institucional SENA
 
-## 1. Identidad Visual y Paleta Oficial
+## 1. Identidad Visual, Stack CSS y Paleta Oficial
+- **Stack CSS estricto:** Las vistas `.php` de producción usan **exclusivamente CSS3 nativo en `assets/css/estilos.css`** y Vanilla JS (IIFE). **PROHIBIDO usar clases utilitarias de Tailwind CSS** (`w-1/5`, `bg-[#...]`, `px-4`, `truncate`) en las vistas PHP; todos los estilos deben escribirse directamente en `assets/css/estilos.css`.
+- **Versionado obligatorio (Cache-Busting):** Toda inclusión de CSS o JS en vistas PHP debe llevar timestamp dinámico:
+  `<link rel="stylesheet" href="assets/css/estilos.css?v=<?= filemtime(__DIR__ . '/assets/css/estilos.css') ?>">`
+  `<script src="assets/js/archivo.js?v=<?= filemtime(__DIR__ . '/assets/js/archivo.js') ?>"></script>`
 - **Verde Institucional Primario:** `#0B3B1E` (botones principales, pestaña activa, cabecera superior, canal Saldo).
 - **Verde Secundario:** `#2E7D32` (hover, canal Nequi, estados aprobados).
 - **Ámbar Informativo:** `#FEF3C7` fondo / `#92400E` texto / `#F59E0B` borde (badges de pendientes en caja/recargas, canal Efectivo). **No uses rojo `#D32F2F` para contadores informativos.**
 - **Superficies y Bordes:** `#FFFFFF` tarjetas, `#F8FAFC` cabeceras de tabla, `#E2E8F0` bordes suaves, `#475569` texto secundario.
 
 ## 2. Reglas de Oro para Tablas (Cero Solapamiento y Cero Scroll en Escritorio)
-- En escritorio (`@media (min-width: 769px)`), el contenedor central mide ~`620px–760px`. **Nunca diseñes tablas de más de 5 columnas** en ese espacio; consolida datos relacionados en columnas verticales (ej. `Monto / Método`, `Estado / Aprobado por`).
+- En escritorio (`@media (min-width: 769px)`), el contenedor central mide ~`620px–760px`. **Nunca diseñes tablas de más de 5 columnas** en ese espacio; consolida datos relacionados en columnas verticales.
 - Usa `table-layout: fixed; width: 100%; border-collapse: collapse;` con `box-sizing: border-box;` en `th` y `td`, y anchos porcentuales que sumen **exactamente `100%`**.
 - **Prohibido partir palabras de cabecera a la mitad** (ej. `COMPROBA / NTE`): toda cabecera corta (`FECHA`, `MONTO`, `COMPROBANTE`, `ACCIONES`, `IP`) debe tener ancho suficiente y `white-space: nowrap`.
 - Toda celda de texto variable (`Detalle`, `Aprendiz`) debe llevar `overflow-wrap: break-word; word-break: normal;` y relleno lateral (`padding: 12px 10px`) para dejar al menos `16px` de aire respecto a badges adyacentes.
+
+### Estructura Canónica de la Tabla de Recargas (`#tab-recargas`, suma = 100%)
+- **Col 1 (22%):** Aprendiz (Nombre completo + sublínea `DOC. … · Saldo: …`)
+- **Col 2 (17%):** Monto / Método (`$20.000 COP` arriba, método abajo)
+- **Col 3 (18%):** Comprobante (`white-space: nowrap; text-align: center;`, botón compacto `Ver pantallazo` o `—`)
+- **Col 4 (23%):** Estado / Aprobado por (Badge arriba, fecha y aprobador abajo)
+- **Col 5 (20%):** Acciones (Formularios `POST` con `csrf_field()` para Aprobar/Rechazar o badges finalizados)
+
+### Estructura Canónica de la Tabla de Auditoría (`#tab-auditoria`, suma = 100%)
+- Sub-pestañas AJAX (`Sesiones`, `Recargas`, `Canjes`) vía `api/v1/auditoria_listar.php` (`LIMIT 10`, sin scroll vertical interno en escritorio).
+- **Col 1 (14%):** Fecha · **Col 2 (15%):** Usuario · **Col 3 (24%):** Resultado (badge sin truncar) · **Col 4 (31%):** Detalle · **Col 5 (16%):** IP (`white-space: nowrap; text-align: right; padding-right: 16px;`).
 
 ## 3. Reglas Mobile-First (`@media (max-width: 768px)`)
 - `body { overflow-x: hidden; }` y contenedores principales con `min-width: 0; max-width: 100%;`.
