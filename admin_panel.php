@@ -1444,15 +1444,15 @@ if ($es_admin) {
                                             </span>
                                         </td>
                                         <td>
-                                            <?php if (!empty($recarga['aprobador_nombre'])): ?>
-                                                <?= htmlspecialchars((string) $recarga['aprobador_nombre'], ENT_QUOTES, 'UTF-8') ?>
-                                                <?php if (!empty($recarga['procesado_en'])): ?>
-                                                    <br><span style="font-size:0.75rem;color:var(--text-secondary);"><?= htmlspecialchars(date('d/m/Y h:i A', strtotime((string) $recarga['procesado_en'])), ENT_QUOTES, 'UTF-8') ?></span>
-                                                <?php endif; ?>
-                                            <?php else: ?>
-                                                <span style="color: var(--text-secondary);">—</span>
-                                            <?php endif; ?>
-                                        </td>
+<?php if (!empty($recarga['aprobador_nombre'])): ?>
+<span class="recarga-aprobador__nombre"><?= htmlspecialchars((string) $recarga['aprobador_nombre'], ENT_QUOTES, 'UTF-8') ?></span>
+<?php if (!empty($recarga['procesado_en'])): ?>
+<span class="recarga-aprobador__fecha"><?= htmlspecialchars(date('d/m/Y h:i A', strtotime((string) $recarga['procesado_en'])), ENT_QUOTES, 'UTF-8') ?></span>
+<?php endif; ?>
+<?php else: ?>
+<span class="recarga-aprobador__vacio" style="color: var(--text-secondary);">—</span>
+<?php endif; ?>
+</td>
                                         <td>
                                             <?php if ($es_pendiente_r): ?>
                                                 <form method="POST" action="procesar_recarga.php" class="recarga-acciones">
@@ -2609,9 +2609,9 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
         var estadoLabel = estado === 'aprobada' ? 'Aprobada' : (estado === 'rechazada' ? 'Rechazada' : 'Pendiente');
         var aprobador = '';
         if (r.aprobador_nombre) {
-          aprobador = escapeHtmlHtml(r.aprobador_nombre);
+          aprobador = '<span class="recarga-aprobador__nombre">' + escapeHtmlHtml(r.aprobador_nombre) + '</span>';
           if (r.procesado_en) {
-            aprobador += '<br><span style="font-size:0.75rem;color:var(--text-secondary);">' + escapeHtmlHtml(r.procesado_en) + '</span>';
+            aprobador += '<span class="recarga-aprobador__fecha">' + escapeHtmlHtml(r.procesado_en) + '</span>';
           }
         } else {
           aprobador = '<span style="color: var(--text-secondary);">—</span>';
