@@ -1,0 +1,89 @@
+# ============================================================================
+# SEGURIDAD Y RUTEO DEL SITIO (ÚNICO WEB ROOT: public/)
+# Proyecto: Sistema de Almuerzos Subsidiados SENA
+#
+# La raíz del proyecto queda FUERA del document root: config/, app/, views/,
+# models/ (legado), storage/ y tests/ son inaccesibles por HTTP.
+# ============================================================================
+
+# 1. Impedir el listado de directorios y fijar el front controller.
+Options -Indexes
+DirectoryIndex index.php
+
+# 2. Bloquear la descarga directa de archivos sensibles o de respaldo.
+<FilesMatch "\.(env|ini|log|sql|bak|old|sh|lock|yml|yaml|md)$">
+    Require all denied
+</FilesMatch>
+
+# 3. Bloquear por HTTP las rutas internas del proyecto (defensa en profundidad).
+#    Funciona tanto en la raíz del dominio como en un subdirectorio.
+RedirectMatch 403 ^/(?:.*/)?(config|app|views|storage|migrations|models|tests|backups|scripts|\.git)(?:/|$)
+
+# 4. Forzar HTTPS en producción, sin romper el entorno local.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteCond %{HTTP_HOST} !^localhost(:[0-9]+)?$ [NC]
+    RewriteCond %{HTTP_HOST} !^127\.0\.0\.1(:[0-9]+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+# 5. Cabeceras de seguridad para todas las respuestas.
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+    Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data: https://images.unsplash.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; worker-src 'self'"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+</IfModule>
+
+# 6. MIME type para manifiesto PWA.
+AddType application/manifest+json .webmanifest
+AddType application/manifest+json .json
+
+# 7. Service Worker: nunca cachear el propio sw.js (garantiza actualizaciones).
+<Files "sw.js">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires "0"
+    </IfModule>
+</Files>
+
+# 8. Configuración de caché estático para assets PWA.
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresDefault "access plus 1 month"
+
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType application/json "access plus 1 day"
+    ExpiresByType application/manifest+json "access plus 1 hour"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType image/x-icon "access plus 1 year"
+</IfModule>
+
+<IfModule mod_headers.c>
+    # offline.html y manifest: cacheables pero sin almacenamiento a largo plazo.
+    <FilesMatch "(offline\.html|manifest\.json)$">
+        Header set Cache-Control "max-age=3600, public"
+    </FilesMatch>
+
+    # CSS e íconos: cacheo largo.
+    <FilesMatch "(estilos\.css|icon\-.*)" >
+        Header set Cache-Control "max-age=31536000, public"
+    </FilesMatch>
+</IfModule>
+
+# 9. Front Controller: toda petición que no sea un archivo/directorio real
+#    se enruta a public/index.php (conserva las URLs históricas).
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>

@@ -1,0 +1,1934 @@
+/* ==========================================================================
+   MODULO 05 - Panel de administracion (pestanas, escaner, caja, recargas, auditoria)
+   Origen: assets/css/estilos.css - Orden de carga: 01 a 05
+   Edita este modulo y ejecuta: php scripts/build_css.php
+   ========================================================================== */
+
+/* --- 15. ESTILOS PANEL DE ADMINISTRADOR / CAFETERÍA --- */
+.user-badge {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.15);
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.admin-sidebar {
+    background-color: #fafbfc;
+}
+
+/* Ajuste de Espaciado en el Título (Aislamiento de CSS) */
+.admin-main .greeting-section {
+    margin-bottom: 32px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+/* Input de Ficha estilizado */
+.input-ficha {
+    flex: 1 1 auto;
+    min-width: 150px;
+    min-height: 46px;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    padding: 0 16px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #0F172A;
+    background-color: #FFFFFF;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    width: auto;
+}
+
+.input-ficha:focus {
+    outline: none;
+    border-color: #2e7d32; /* Verde institucional SENA */
+    box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.18);
+}
+
+/* Por defecto (móvil): fila flexible que envuelve cuando el ancho no alcanza. */
+.stats-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.stat-box {
+    display: flex;
+    flex: 1 1 calc(var(--tap) * 2 + var(--sp-2));
+    flex-direction: column;
+    min-width: 0;
+    padding: 14px 16px;
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.stat-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5em;
+    line-height: 1.25;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #64748B;
+    text-transform: none;
+    letter-spacing: normal;
+    margin-bottom: 4px;
+}
+
+.stat-number {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #0F172A;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* En Móvil (< 1024px): Mostrar el admin-sidebar */
+@media (max-width: 1023px) {
+    .sidebar.admin-sidebar {
+        display: block !important;
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+        padding: var(--space-16);
+    }
+
+    .admin-sidebar .sidebar-header {
+        margin-bottom: var(--space-12);
+        padding-bottom: var(--space-8);
+    }
+}
+
+/* En móvil (<= 900px): ocultar nav lateral; se usa .admin-mobile-tabs */
+@media (max-width: 900px) {
+    .admin-sidebar .sidebar-header,
+    .admin-sidebar .nav-sidebar {
+        display: none;
+    }
+}
+
+/* --- TABS DEL PANEL ADMIN (sidebar + barra móvil) --- */
+.admin-tab-panel {
+    display: none;
+}
+
+.admin-tab-panel.is-active {
+    display: block;
+}
+
+.admin-sidebar .admin-tab-link.is-active,
+.admin-sidebar .admin-tab-link[aria-selected="true"] {
+    background-color: #ECFDF5;
+    color: #0B3B1E;
+    border-left-color: #0B3B1E;
+    font-weight: 700;
+}
+
+/* Forma base del contador. El color lo deciden las clases semánticas
+   .is-alerta / .is-cero de la sección 19.2 (pendientes vs. cero). */
+.admin-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    height: 1.25rem;
+    padding: 0 0.4rem;
+    margin-left: 0.35rem;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Barra móvil de tabs: oculta en escritorio, visible en <= 900px */
+.admin-mobile-tabs {
+    display: none;
+}
+
+@media (max-width: 900px) {
+    .admin-mobile-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        margin: 0;
+        background: #FFFFFF;
+        border-bottom: 1px solid #E2E8F0;
+    }
+
+    .admin-mobile-tabs .admin-tab-link {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        white-space: nowrap;
+        padding: 0.55rem 0.9rem;
+        border-radius: 999px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        text-decoration: none;
+        border: 1px solid #CBD5E1;
+        background: #FFFFFF;
+        color: #334155;
+        line-height: 1.2;
+    }
+
+    .admin-mobile-tabs .admin-tab-link:hover {
+        background: #F1F5F9;
+        color: #0B3B1E;
+    }
+
+    .admin-mobile-tabs .admin-tab-link.is-active,
+    .admin-mobile-tabs .admin-tab-link[aria-selected="true"] {
+        background: #0B3B1E;
+        color: #FFFFFF;
+        border-color: #0B3B1E;
+        font-weight: 700;
+    }
+
+
+    .admin-mobile-tabs .admin-tab-link:focus-visible {
+        outline: 2px solid #0B3B1E;
+        outline-offset: 2px;
+    }
+}
+
+/* Escritorio (>= 1024px): Apilado vertical */
+@media (min-width: 1024px) {
+    .stats-container {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .stat-box {
+        flex: 0 0 auto;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        text-align: left;
+        padding: 16px;
+    }
+
+    .stat-box .stat-label {
+        display: block;
+        min-height: 0;
+        margin-bottom: 0;
+    }
+}
+
+/* Data Table & Empty State */
+.data-table-container {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    background-color: var(--bg-surface);
+}
+
+.table-responsive {
+ display: block;
+ width: 100%;
+ max-width: 100%;
+ overflow-x: auto;
+ -webkit-overflow-scrolling: touch;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    text-align: left;
+}
+
+.data-table th {
+    background-color: var(--bg-canvas);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: var(--space-12) var(--space-16);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.data-table td {
+    padding: var(--space-12) var(--space-16);
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-primary);
+}
+
+.data-table tr:last-child td {
+    border-bottom: none;
+}
+
+.data-table tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+.data-table tbody tr:hover {
+    background-color: #F8FAFC;
+}
+
+.empty-state {
+    background-color: var(--bg-surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: var(--space-32) var(--space-16);
+    text-align: center;
+}
+
+/* ============================================================================
+   16. VALIDACIÓN QR CRIPTOGRÁFICO (PANEL DE CAFETERÍA)
+   Estilo suizo: tipografía clara, rejilla estricta, alto contraste.
+   ============================================================================ */
+
+.scan-form {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--sena-green-btn);
+    border-radius: var(--radius-sm);
+    padding: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+.scan-label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+    color: #64748B;
+    margin-bottom: var(--space-8);
+}
+
+.scan-label--secondary {
+    color: var(--text-muted);
+}
+
+.scan-row {
+    display: flex;
+    gap: var(--space-8);
+    align-items: stretch;
+}
+
+/* Campo principal de escaneo: grande, legible y con foco evidente */
+.input-qr {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 46px;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    padding: 0 var(--space-16);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--text-primary);
+    background-color: #ffffff;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input-qr::placeholder {
+    color: var(--text-muted);
+    font-weight: 500;
+    font-family: inherit;
+    letter-spacing: normal;
+}
+
+.input-qr:focus {
+    outline: none;
+    border-color: var(--sena-green-btn);
+    box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.18);
+}
+
+.btn-scan {
+    flex: 0 0 auto;
+    flex-shrink: 0;
+    width: auto;
+    min-width: 150px;
+    padding: 0 var(--space-24);
+    min-height: 46px;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.scan-row .input-ficha {
+    min-height: 46px;
+    font-size: 1.125rem;
+}
+
+.scan-divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 16px 0;
+    color: #64748B;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+    white-space: nowrap;
+}
+
+.scan-divider::before,
+.scan-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #E2E8F0;
+}
+
+.btn-canjear {
+    width: 100%;
+    min-height: 52px;
+    font-size: 1.0625rem;
+    font-weight: 700;
+}
+
+/* Marcador cuando no hay QR disponible en la sesión */
+.qr-placeholder {
+    width: 132px;
+    height: 132px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: 2px dashed var(--border-strong);
+    border-radius: var(--radius-xs);
+    color: var(--text-secondary);
+    font-weight: 800;
+    font-size: 2rem;
+    line-height: 1;
+    background-color: #fafbfc;
+}
+
+.qr-placeholder span {
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.qr-placeholder--lg {
+    width: 200px;
+    height: 200px;
+    font-size: 2.75rem;
+}
+
+/* ============================================================================
+   17. BUSCADOR, PAGINACIÓN Y ESTADOS DE BÚSQUEDA
+   Reutiliza los tokens del sistema (rejilla de 8px, radios y verde SENA).
+   ============================================================================ */
+
+.search-bar {
+    margin-top: var(--space-32);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--sena-green-btn);
+    border-radius: var(--radius-sm);
+    padding: var(--space-16);
+    box-shadow: var(--shadow-card);
+}
+
+.search-bar__label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+    color: #64748B;
+    margin-bottom: var(--space-8);
+}
+
+.search-bar__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--space-8);
+}
+
+/* Campo de búsqueda: misma altura y foco que .input-ficha del panel QR */
+.form-control {
+    flex: 1 1 240px;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0 var(--space-12);
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-control::placeholder {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: var(--sena-green-btn);
+    box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.18);
+}
+
+/* Los botones del buscador no deben ocupar el 100% del ancho que impone
+   .btn-outline-primary. */
+.search-bar__submit,
+.search-bar__clear {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 120px;
+    min-height: 46px;
+    padding: 0 var(--space-16);
+    white-space: nowrap;
+}
+
+.search-bar__clear {
+    border-style: dashed;
+}
+
+.search-bar__hint {
+    margin-top: var(--space-8);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+/* Paginación: misma rejilla y tipografía que .data-table */
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8);
+    margin-top: var(--space-12);
+}
+
+.pagination__link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 var(--space-16);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.pagination__link:hover,
+.pagination__link:focus-visible {
+    border-color: var(--sena-green-btn);
+    color: var(--sena-green-btn);
+    background-color: var(--sena-green-surface);
+    outline: none;
+}
+
+.pagination__link--disabled {
+    color: var(--text-muted);
+    background-color: var(--bg-canvas);
+    box-shadow: none;
+    pointer-events: none;
+}
+
+.pagination__info {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+    .search-bar {
+        padding: var(--space-12);
+    }
+
+    .form-control,
+    .search-bar__submit,
+    .search-bar__clear {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    .pagination {
+        justify-content: center;
+    }
+
+    .pagination__link {
+        flex: 1 1 auto;
+    }
+
+    .pagination__info {
+        flex: 1 1 100%;
+        text-align: center;
+        order: -1;
+    }
+}
+
+/* ============================================================================
+   18. REFINAMIENTO UI/UX DEL PANEL ADMINISTRATIVO
+   Capas, jerarquía tipográfica y aire. Ámbito: admin_panel.php.
+   ============================================================================ */
+
+/* Lienzo del panel: gris muy suave para que las tarjetas blancas floten */
+.admin-panel {
+    background-color: #F8FAFC;
+}
+
+.admin-panel .admin-sidebar {
+    background-color: #FFFFFF;
+}
+
+/* --- Tarjetas base: validación QR, buscador, fichas y movimientos --- */
+.admin-main .scan-form,
+.admin-main .search-bar,
+.admin-main .history-section {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.admin-main .scan-form {
+    padding: 24px;
+    margin-bottom: 24px;
+}
+
+.admin-main .search-bar {
+    margin-top: 0;
+    margin-bottom: 28px;
+    padding: 20px 24px;
+}
+
+.admin-main .history-section {
+    margin-top: 0;
+    margin-bottom: 28px;
+    padding: 24px;
+}
+
+.admin-main .history-section:last-of-type {
+    margin-bottom: 0;
+}
+
+/* La tabla ya vive dentro de la tarjeta: sin borde ni sombra duplicados */
+.admin-main .data-table-container {
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+/* El encabezado gris respeta el radio del contenedor de la tabla */
+.admin-main .data-table th:first-child {
+    border-top-left-radius: 7px;
+}
+
+.admin-main .data-table th:last-child {
+    border-top-right-radius: 7px;
+}
+
+/* --- Jerarquía tipográfica --- */
+.admin-main .greeting-section {
+    margin-bottom: 28px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #E2E8F0;
+}
+
+.admin-main .greeting-section h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #0F172A;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+
+.admin-main .history-section h3 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #1E293B;
+    letter-spacing: -0.01em;
+}
+
+/* --- Estado vacío limpio (sin recuadro punteado) --- */
+.empty-state--vacio {
+    border: 0;
+    background-color: transparent;
+    border-radius: 12px;
+    padding: 48px 24px;
+    text-align: center;
+}
+
+.empty-state__title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #475569;
+    margin: 0 0 4px;
+}
+
+.empty-state__text {
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: #94A3B8;
+    margin: 0;
+}
+
+/* --- Móvil: tarjetas al 100 % y campos sin aplastarse --- */
+@media (max-width: 768px) {
+    .admin-main {
+        padding: 16px;
+    }
+
+    .admin-main .scan-form,
+    .admin-main .search-bar,
+    .admin-main .history-section {
+        width: 100%;
+        padding: 16px;
+        margin-bottom: 20px;
+        border-radius: 10px;
+    }
+
+    .admin-main .scan-row {
+        flex-direction: column;
+    }
+
+    .admin-main .input-qr,
+    .admin-main .input-ficha,
+    .admin-main .form-control,
+    .admin-main .btn-scan,
+    .admin-main .search-bar__submit,
+    .admin-main .search-bar__clear {
+        flex: 1 1 100%;
+        width: 100%;
+        min-width: 0;
+        min-height: 48px;
+    }
+
+    .admin-main .stats-container {
+        gap: 8px;
+    }
+
+    .admin-main .scan-divider {
+        white-space: normal;
+    }
+
+    .admin-main .greeting-section h1 {
+        font-size: 1.5rem;
+    }
+}
+
+/* ==========================================================================
+   18. ESTADO EN VIVO DEL PANEL ("FICHAS DE HOY" / "PENDIENTES EN CAJA")
+   Animación de fila recién canjeada y bloqueo visual de botones en proceso.
+   ========================================================================== */
+
+@keyframes flashGreen {
+    0% {
+        background-color: #DCFCE7;
+    }
+    100% {
+        background-color: transparent;
+    }
+}
+
+.flash-inserted {
+    animation: flashGreen 1.5s ease-out;
+}
+
+/* El botón pulsado conserva su name/valor (imprescindible para el POST), por
+   eso se bloquea con pointer-events y no con disabled. */
+.is-procesando,
+button.is-procesando,
+input[type="submit"].is-procesando {
+    opacity: 0.7;
+    pointer-events: none;
+    cursor: progress;
+}
+
+#fichas-hoy-zona > .data-table-container,
+#caja-zona > .data-table-container {
+    /* Evita saltos de layout cuando la tabla se materializa en vivo. */
+    min-height: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+ .flash-inserted {
+ /* Sin animación, pero la fila recién canjeada sigue distinguiéndose. */
+ animation: none;
+ outline: 2px solid #86EFAC;
+ outline-offset: -2px;
+ }
+}
+
+/* --- 19.2 Badges del menú: ámbar con pendientes, neutro en cero ---------- */
+.admin-tab-badge.is-alerta {
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #F59E0B;
+}
+
+.admin-tab-badge.is-cero {
+    background: #F1F5F9;
+    color: #475569;
+    border: 1px solid transparent;
+}
+
+/* En la barra móvil el enlace activo es sólido verde: el contador se adapta.
+   Con pendientes conserva el ámbar para no perder la señal de urgencia. */
+.admin-mobile-tabs .admin-tab-link.is-active .admin-tab-badge.is-cero,
+.admin-mobile-tabs .admin-tab-link[aria-selected="true"] .admin-tab-badge.is-cero {
+    background: #FFFFFF;
+    color: #0B3B1E;
+    border-color: #FFFFFF;
+}
+
+.admin-mobile-tabs .admin-tab-link.is-active .admin-tab-badge.is-alerta,
+.admin-mobile-tabs .admin-tab-link[aria-selected="true"] .admin-tab-badge.is-alerta {
+    background: #FEF3C7;
+    color: #92400E;
+    border-color: #F59E0B;
+}
+
+/* --- 19.3 Tablas del panel: celdas centradas, badges sin recortes --------- */
+.admin-main .data-table td {
+    vertical-align: middle;
+    overflow-wrap: break-word;
+}
+
+.admin-main .data-table th {
+    white-space: nowrap;
+}
+
+.status-badge {
+    display: inline-block;
+    white-space: nowrap;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.35;
+    vertical-align: middle;
+}
+
+.status-badge--success {
+    background: #DCFCE7;
+    color: #166534;
+    border: 1px solid #86EFAC;
+}
+
+.status-badge--warning {
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #F59E0B;
+}
+
+.status-badge--danger {
+    background: #FEE2E2;
+    color: #991B1B;
+    border: 1px solid #FCA5A5;
+}
+
+/* --- 19.4 Recargas: scroll limpio, nombres acotados y pie sin líneas ----- */
+#tab-recargas .history-section,
+#recargas-saldo {
+    /* Ningún borde o sombra huérfano al pie de la tarjeta. */
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+#recargas-saldo > .data-table-container {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    scrollbar-width: thin;
+}
+
+#recargas-saldo .data-table tr:last-child td {
+    /* Última fila apoyada en el radio del contenedor, sin borde suelto. */
+    border-bottom: 0;
+}
+
+#recargas-saldo .data-table th,
+#recargas-saldo .data-table td {
+    white-space: nowrap;
+}
+
+#recargas-saldo .data-table td.celda-aprendiz {
+    width: 220px;
+    min-width: 220px;
+    max-width: 220px;
+    white-space: normal;
+}
+
+/* Nombre largo en una sola línea con puntos suspensivos; el texto íntegro
+   viaja en el atributo title de la celda. */
+#recargas-saldo .celda-aprendiz__nombre {
+    display: block;
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#recargas-saldo .celda-aprendiz__doc {
+    display: block;
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+#recargas-saldo .status-badge,
+#recargas-saldo .recarga-acciones__btn {
+    white-space: nowrap;
+}
+
+/* --- 19.4b Tabla de auditoría: la columna de detalle puede ser larga ------- */
+#tab-auditoria .data-table td {
+    vertical-align: middle;
+    word-break: break-word;
+}
+
+/* --- 19.5 Estado vacío de Caja centrado y botón CSV secundario ----------- */
+#caja-zona {
+    display: flex;
+    flex-direction: column;
+    min-height: 220px;
+}
+
+#caja-zona > .empty-state--vacio {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 220px;
+}
+
+#caja-zona > .data-table-container {
+    flex: 1 1 auto;
+}
+
+#btn-export-analytics-csv {
+    width: auto;
+    max-width: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #0F172A;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+#btn-export-analytics-csv:hover {
+    background: #F8FAFC;
+    border-color: #94A3B8;
+}
+
+#btn-export-analytics-csv:focus-visible {
+    outline: 2px solid #0B3B1E;
+    outline-offset: 2px;
+}
+
+#btn-export-analytics-csv svg {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+}
+
+/* --- 19.6 Encabezado dinámico por pestaña -------------------------------- */
+#encabezado-titulo {
+    transition: opacity 0.15s ease;
+}
+
+/* ==========================================================================
+   20. CORRECCIÓN RESPONSIVE DEL PANEL ADMIN Y BILLETERA
+   Contenedores sin desbordes, pestañas móviles estables y tarjetas
+   apiladas para la auditoría. Ninguna regla oculta acciones en móvil.
+   ========================================================================== */
+
+@media (max-width: 900px) {
+    body {
+        overflow-x: hidden;
+    }
+
+    /* Blindaje de contenedores: ninguna tabla ancha empuja el viewport ni
+       desborda la barra de pestañas. min-width:0 permite que los hijos
+       flexibles se encojan en lugar de imponer su ancho intrínseco. */
+    .app-container,
+    .admin-panel,
+    main,
+    .admin-main,
+    .admin-layout,
+    .admin-content,
+    .admin-main .card,
+    .card {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .admin-main .history-section,
+    .admin-main .data-table-container {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .admin-mobile-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        max-width: 100%;
+    }
+
+    .admin-mobile-tabs .admin-tab-link {
+        flex: 0 0 auto;
+    }
+}
+
+@media (max-width: 768px) {
+    /* Las tablas conservan su scroll interno; nunca ensanchan la página. */
+    .admin-main .data-table-container {
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Auditoría / Últimos Movimientos: tarjeta apilada solo en esta tabla. */
+    #tab-auditoria .data-table,
+    #tab-auditoria .data-table thead,
+    #tab-auditoria .data-table tbody,
+    #tab-auditoria .data-table th,
+    #tab-auditoria .data-table td,
+    #tab-auditoria .data-table tr {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    #tab-auditoria .data-table thead {
+        display: none;
+    }
+
+    #tab-auditoria .data-table tr {
+        margin-bottom: 12px;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 12px;
+        background: #FFFFFF;
+    }
+
+#tab-auditoria .data-table td {
+ padding: 2px 0;
+        text-align: left;
+    }
+
+#tab-auditoria .data-table td::before {
+content: attr(data-label);
+font-weight: 700;
+display: block;
+color: #64748B;
+font-size: 0.75rem;
+text-transform: uppercase;
+margin-bottom: 2px;
+}
+    /* Recargas: Aprobar y Rechazar siempre visibles y accesibles. Si la
+       tabla no cabe, el contenedor aporta scroll horizontal. */
+    #tab-recargas .data-table-container {
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #tab-recargas .recarga-acciones,
+    .recarga-acciones,
+    .btn-accion {
+        display: flex !important;
+    }
+
+    #tab-recargas .recarga-acciones__btn {
+        display: inline-flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+}
+
+/* ==========================================================================
+   21. TABLA DE AUDITORÍA: SCROLL INTERNO, CABECERA FIJA Y COLUMNA IP
+   ========================================================================== */
+
+.td-ip {
+    white-space: nowrap;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.8125rem;
+    color: #475569;
+    text-align: right;
+}
+
+@media (min-width: 769px) {
+#tab-auditoria .data-table-container,
+#tab-auditoria .table-responsive {
+/* Sin max-height ni overflow-y: la tabla fluye con la página. */
+border: 1px solid #E2E8F0;
+border-radius: 8px;
+}
+
+#tab-auditoria .data-table {
+width: 100%;
+table-layout: fixed;
+border-collapse: collapse;
+}
+
+#tab-auditoria .data-table th,
+#tab-auditoria .data-table td {
+box-sizing: border-box;
+vertical-align: middle;
+}
+
+#tab-auditoria .data-table th:nth-child(1),
+#tab-auditoria .data-table td:nth-child(1) {
+width: 14%;
+padding: 12px 8px;
+/* La fecha se renderiza con nowrap inline; se fuerza el ajuste para no invadir Usuario. */
+white-space: normal !important;
+line-height: 1.35;
+word-break: normal;
+overflow-wrap: normal;
+vertical-align: middle;
+}
+
+#tab-auditoria .data-table th:nth-child(2),
+#tab-auditoria .data-table td:nth-child(2) {
+width: 15%;
+padding: 12px 10px;
+overflow-wrap: break-word;
+word-break: normal;
+vertical-align: middle;
+}
+
+#tab-auditoria .data-table th:nth-child(3),
+#tab-auditoria .data-table td:nth-child(3) {
+width: 24%;
+padding: 12px 12px 12px 8px;
+vertical-align: middle;
+overflow: hidden;
+}
+
+#tab-auditoria .data-table td:nth-child(3) span,
+#tab-auditoria .data-table td:nth-child(3) .badge {
+display: inline-block;
+max-width: 100%;
+padding: 4px 8px;
+border-radius: 4px;
+font-size: 0.72rem;
+line-height: 1.2;
+text-align: center;
+white-space: normal;
+word-break: break-word;
+vertical-align: middle;
+}
+
+#tab-auditoria .data-table th:nth-child(4),
+#tab-auditoria .data-table td:nth-child(4) {
+width: 31%;
+padding: 12px 10px 12px 12px;
+max-width: none;
+overflow-wrap: break-word;
+word-break: normal;
+line-height: 1.4;
+vertical-align: middle;
+}
+
+#tab-auditoria .data-table th:nth-child(5),
+#tab-auditoria .data-table td.td-ip {
+width: 16%;
+padding: 12px 8px;
+padding-right: 16px;
+white-space: nowrap;
+text-align: right;
+font-size: 0.78rem;
+overflow: visible;
+vertical-align: middle;
+}
+
+#tab-auditoria .data-table thead th {
+position: sticky;
+top: 0;
+background-color: #F8FAFC;
+z-index: 100;
+box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+}
+
+@media (max-width: 768px) {
+/* La IP es un dato técnico: se omite en la tarjeta apilada. */
+#tab-auditoria .data-table td.td-ip {
+display: none !important;
+}
+
+#tab-auditoria .data-table td.td-ip::before {
+display: none !important;
+}
+
+#tab-auditoria .data-table td:nth-child(3) {
+margin-bottom: 8px;
+}
+
+#tab-auditoria .data-table tr {
+padding: 8px 12px;
+margin-bottom: 8px;
+}
+}
+/* ==========================================================================
+22. AUDITORÍA: SUB-PESTAÑAS DE CATEGORÍA Y ESTADO VACÍO
+========================================================================== */
+
+.audit-cats {
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+margin: 0 0 var(--space-16, 16px);
+}
+
+.audit-cat {
+display: inline-flex;
+align-items: center;
+gap: 8px;
+padding: 8px 14px;
+border: 1px solid #CBD5E1;
+border-radius: 999px;
+background: #FFFFFF;
+color: #334155;
+font: inherit;
+font-size: 0.875rem;
+font-weight: 600;
+line-height: 1;
+cursor: pointer;
+transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.audit-cat:hover {
+background: #F0FDF4;
+border-color: #0B3B1E;
+color: #0B3B1E;
+}
+
+.audit-cat.is-active,
+.audit-cat[aria-selected="true"] {
+background: #0B3B1E;
+border-color: #0B3B1E;
+color: #FFFFFF;
+}
+
+.audit-cat__count {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+min-width: 22px;
+height: 22px;
+padding: 0 6px;
+border-radius: 999px;
+background: #E2E8F0;
+color: #334155;
+font-size: 0.75rem;
+font-weight: 700;
+font-variant-numeric: tabular-nums;
+}
+
+.audit-cat.is-active .audit-cat__count,
+.audit-cat[aria-selected="true"] .audit-cat__count {
+background: rgba(255, 255, 255, 0.92);
+color: #0B3B1E;
+}
+
+.audit-cat:focus-visible {
+outline: 3px solid rgba(11, 59, 30, 0.3);
+outline-offset: 2px;
+}
+
+#tab-auditoria .data-table-container[aria-busy="true"] {
+opacity: 0.6;
+transition: opacity 0.15s ease;
+}
+
+.audit-empty-cell {
+padding: 28px 12px !important;
+text-align: center !important;
+color: #64748B;
+font-size: 0.9375rem;
+font-weight: 600;
+}
+
+@media (max-width: 768px) {
+.audit-cats {
+gap: 6px;
+margin-bottom: 12px;
+}
+
+.audit-cat {
+padding: 7px 11px;
+font-size: 0.8125rem;
+}
+}
+
+
+
+
+/* ==========================================================================
+Recargas administrativas: referencia centrada y acciones siempre alineadas.
+========================================================================== */
+#recargas-saldo .data-table th:nth-child(4),
+#recargas-saldo .data-table td:nth-child(4) {
+ text-align: center;
+}
+
+#recargas-saldo .data-table th:last-child,
+#recargas-saldo .data-table td:last-child {
+ white-space: nowrap;
+ padding-left: 8px;
+}
+
+#recargas-saldo .recarga-acciones {
+ display: flex;
+ flex-direction: row;
+ flex-wrap: nowrap;
+ align-items: center;
+ gap: 8px;
+}
+
+#recargas-saldo .recarga-acciones__btn {
+ flex: 0 0 auto;
+ width: auto;
+}
+
+/* Recargas: enlace de comprobante y aprobador en bloques limpios. */
+#tab-recargas .recarga-referencia .comprobante-link {
+    display: inline-block;
+    padding: 4px 10px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    white-space: nowrap !important;
+}
+
+#tab-recargas .recarga-aprobador__nombre,
+#tab-recargas .recarga-aprobador__fecha {
+    display: block;
+}
+
+#tab-recargas .recarga-aprobador__fecha {
+    font-size: 0.75rem;
+    color: #64748B;
+}
+
+/* Recargas: 5 columnas compactas (Aprendiz · Monto / Método · Comprobante ·
+Estado / Aprobado por · Acciones) sin scroll horizontal en escritorio. */
+#tab-recargas .table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+#tab-recargas .data-table {
+    width: 100%;
+    table-layout: auto;
+    border-collapse: collapse;
+}
+
+#tab-recargas .data-table th,
+#tab-recargas .data-table td {
+    padding: 12px 8px;
+    vertical-align: middle;
+    box-sizing: border-box;
+}
+
+/* Monto / Método y Estado / Aprobado por: bloques apilados y legibles. */
+#tab-recargas .data-table .recarga-monto,
+#tab-recargas .data-table .recarga-metodo,
+#tab-recargas .data-table .recarga-fecha,
+#tab-recargas .data-table .recarga-aprobador,
+#tab-recargas .data-table .recarga-aprobador__fecha,
+#tab-recargas .data-table .recarga-aprobador__nombre,
+#tab-recargas .data-table .recarga-vacio {
+    display: block;
+}
+
+#tab-recargas .data-table .recarga-monto {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#tab-recargas .data-table .recarga-metodo,
+#tab-recargas .data-table .recarga-fecha,
+#tab-recargas .data-table .recarga-aprobador,
+#tab-recargas .data-table .recarga-aprobador__fecha {
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: var(--text-secondary);
+}
+
+#tab-recargas .data-table .recarga-vacio {
+    color: var(--text-secondary);
+}
+
+/* Botón compacto del comprobante en una sola línea. */
+#tab-recargas .data-table .comprobante-link {
+    display: inline-block;
+    padding: 4px 10px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+/* Aprobar / Rechazar alineados a la derecha en la última columna. */
+#tab-recargas .data-table td:last-child .recarga-acciones {
+    display: inline-flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+@media (min-width: 769px) {
+    #tab-recargas .table-responsive {
+        overflow-x: visible;
+    }
+    #tab-recargas .data-table {
+        width: 100%;
+        min-width: 0;
+        table-layout: fixed;
+        border-collapse: collapse;
+    }
+    #tab-recargas .data-table th,
+    #tab-recargas .data-table td {
+        padding: 12px 8px;
+        vertical-align: middle;
+        box-sizing: border-box;
+        overflow-wrap: break-word;
+        word-break: normal;
+    }
+    #tab-recargas .data-table th:nth-child(1),
+    #tab-recargas .data-table td:nth-child(1) { width: 22%; } /* Aprendiz */
+    #tab-recargas .data-table th:nth-child(2),
+    #tab-recargas .data-table td:nth-child(2) { width: 17%; } /* Monto / Método */
+    #tab-recargas .data-table th:nth-child(3),
+    #tab-recargas .data-table td:nth-child(3) { width: 18%; text-align: center; white-space: nowrap; } /* Comprobante */
+    #tab-recargas .data-table th:nth-child(4),
+    #tab-recargas .data-table td:nth-child(4) { width: 23%; } /* Estado / Aprobado por */
+    #tab-recargas .data-table th:nth-child(5),
+    #tab-recargas .data-table td:nth-child(5) { width: 20%; text-align: right; } /* Acciones */
+
+    /* Los anchos fijos heredados dejan mandar a los porcentajes. */
+    #tab-recargas .data-table td.celda-aprendiz {
+        width: auto;
+        min-width: 0;
+        max-width: none;
+    }
+    #tab-recargas .data-table th {
+        white-space: normal;
+    }
+    #tab-recargas .data-table td:nth-child(4) {
+        white-space: normal;
+    }
+    /* Botones compactos para que Aprobar y Rechazar quepan en el 20% final. */
+    #tab-recargas .data-table td:nth-child(5) .recarga-acciones__btn {
+        padding: 4px 8px;
+    }
+}
+
+#tab-recargas .data-table .celda-aprendiz__nombre,
+#tab-recargas .data-table .celda-aprendiz__doc {
+ max-width: 100%;
+ white-space: normal;
+ overflow: hidden;
+ text-overflow: ellipsis;
+}
+
+/* ============================================================================
+23. ACABADO ADMINISTRATIVO INSTITUCIONAL (SENA)
+Superficies planas, cifras tabulares y cabeceras homogéneas en las 5 pestañas.
+No altera anchos ni paddings de las tablas ya validadas.
+============================================================================ */
+
+/* 23.1 KPIs del día: acento institucional, etiquetas legibles y cifras nítidas */
+.admin-sidebar .stat-box {
+ border-top: 3px solid #0B3B1E;
+ background-color: #FFFFFF;
+}
+
+.admin-sidebar .stat-box .stat-label {
+ text-transform: uppercase;
+ letter-spacing: 0.04em;
+ font-size: 0.75rem;
+ font-weight: 700;
+ color: #475569;
+}
+
+.admin-sidebar .stat-box .stat-number {
+ color: #0F172A;
+ font-variant-numeric: tabular-nums;
+}
+
+/* 23.2 Cabeceras homogéneas: mismo peso visual en todas las tablas del panel */
+.admin-main .data-table th {
+ background-color: #F8FAFC;
+ color: #475569;
+ font-size: 0.75rem;
+ font-weight: 700;
+ letter-spacing: 0.04em;
+ border-bottom: 1px solid #E2E8F0;
+}
+
+/* 23.3 Cifras operativas: ancho fijo por dígito para evitar saltos de columna */
+.stat-number,
+#fichas-hoy-entregados,
+#fichas-hoy-body td:first-child,
+#caja-zona .data-table td:nth-child(4),
+#tab-recargas .recarga-monto,
+#tab-auditoria .data-table td:first-child,
+#tab-auditoria .data-table td.td-ip {
+ font-variant-numeric: tabular-nums;
+}
+
+/* 23.5 Acceso: 16px mínimo en los campos para evitar el zoom automático iOS */
+.login-body .input-group input,
+.login-body .input-group select,
+.login-body .input-group textarea {
+ font-size: 16px;
+}
+
+/* 23.4 Estado vacío: caja punteada suave, fondo neutro y aire equilibrado */
+.empty-state--vacio {
+ border: 1px dashed #CBD5E1;
+ background-color: #F8FAFC;
+ padding: var(--space-32) var(--space-24);
+}
+
+
+/* ============================================================================
+24. TABLAS OPERATIVAS: CERO DESBORDES Y TARJETAS EN MÓVIL
+Cierra el scroll horizontal residual de Fichas de Hoy, Caja y Recargas,
+mantiene las 5 columnas de escritorio y convierte Caja/Recargas en tarjetas
+apiladas por debajo de 768px. No altera los porcentajes de Recargas ni la
+tabla de Auditoría.
+============================================================================ */
+
+/* 24.1 Fichas de Hoy: 3 columnas fijas, el nombre largo parte dentro de su celda */
+#fichas-hoy-zona .data-table {
+ table-layout: fixed;
+ width: 100%;
+}
+
+#fichas-hoy-zona .data-table th,
+#fichas-hoy-zona .data-table td {
+ box-sizing: border-box;
+ vertical-align: middle;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(1),
+#fichas-hoy-zona .data-table td:nth-child(1) {
+ width: 18%;
+ padding: 12px 8px;
+ white-space: nowrap;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(2),
+#fichas-hoy-zona .data-table td:nth-child(2) {
+ width: 52%;
+ white-space: normal;
+ overflow-wrap: anywhere;
+ word-break: break-word;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(3),
+#fichas-hoy-zona .data-table td:nth-child(3) {
+ width: 30%;
+ padding: 12px 8px;
+ white-space: normal;
+}
+
+#fichas-hoy-zona .data-table .status-badge {
+ max-width: 100%;
+}
+
+/* 24.2 Caja: 5 columnas de escritorio sin empujar el contenedor */
+@media (min-width: 769px) {
+#caja-zona .data-table {
+ table-layout: fixed;
+ width: 100%;
+}
+
+#caja-zona .data-table th,
+#caja-zona .data-table td {
+ box-sizing: border-box;
+ padding: 12px 8px;
+ overflow-wrap: anywhere;
+ vertical-align: middle;
+}
+
+#caja-zona .data-table th:nth-child(1),
+#caja-zona .data-table td:nth-child(1) { width: 15%; }
+#caja-zona .data-table th:nth-child(2),
+#caja-zona .data-table td:nth-child(2) { width: 23%; }
+#caja-zona .data-table th:nth-child(3),
+#caja-zona .data-table td:nth-child(3) { width: 12%; }
+#caja-zona .data-table th:nth-child(4),
+#caja-zona .data-table td:nth-child(4) { width: 10%; white-space: nowrap; }
+#caja-zona .data-table th:nth-child(5),
+#caja-zona .data-table td:nth-child(5) { width: 40%; }
+}
+
+#caja-zona .data-table td {
+ white-space: normal;
+}
+
+#caja-zona .data-table td:last-child .btn-primary,
+#caja-zona .data-table td:last-child .btn-outline-primary {
+ min-height: 44px;
+ padding: 8px 12px;
+ white-space: nowrap;
+}
+
+/* 24.3 Recargas: las celdas parten el texto y los botones caben en el 20% */
+#tab-recargas .data-table td {
+ white-space: normal;
+ overflow-wrap: anywhere;
+}
+
+#tab-recargas .data-table td:last-child .recarga-acciones {
+ display: flex;
+ flex-direction: column;
+ align-items: stretch;
+ justify-content: flex-start;
+ gap: 6px;
+ width: 100%;
+}
+
+#tab-recargas .data-table td:last-child .recarga-acciones__btn {
+ width: 100%;
+ min-height: 44px;
+ justify-content: center;
+ padding: 6px 8px;
+}
+
+@media (min-width: 769px) {
+#recargas-saldo .data-table .celda-aprendiz__nombre {
+ display: -webkit-box;
+ -webkit-box-orient: vertical;
+ -webkit-line-clamp: 2;
+ overflow: hidden;
+ white-space: normal;
+ overflow-wrap: anywhere;
+}
+}
+
+/* 24.4 Auditoría: la IP larga (IPv6) parte dentro de su columna */
+@media (min-width: 769px) {
+#tab-auditoria .data-table td.td-ip {
+ white-space: normal;
+ overflow-wrap: anywhere;
+ word-break: break-all;
+}
+}
+
+/* 24.5 Caja y Recargas en móvil: tarjetas apiladas con etiqueta por celda */
+@media (max-width: 768px) {
+#caja-zona > .data-table-container,
+#recargas-saldo > .data-table-container {
+ border: 0;
+ background: transparent;
+ overflow: visible;
+}
+
+#caja-zona .data-table,
+#caja-zona .data-table thead,
+#caja-zona .data-table tbody,
+#caja-zona .data-table tr,
+#caja-zona .data-table th,
+#caja-zona .data-table td,
+#recargas-saldo .data-table,
+#recargas-saldo .data-table thead,
+#recargas-saldo .data-table tbody,
+#recargas-saldo .data-table tr,
+#recargas-saldo .data-table th,
+#recargas-saldo .data-table td {
+ display: block;
+ width: 100%;
+ box-sizing: border-box;
+}
+
+#caja-zona .data-table thead,
+#recargas-saldo .data-table thead {
+ display: none;
+}
+
+#caja-zona .data-table tr,
+#recargas-saldo .data-table tr {
+ margin: 0 0 12px;
+ padding: 12px;
+ border: 1px solid #E2E8F0;
+ border-radius: 8px;
+ background: #FFFFFF;
+}
+
+#caja-zona .data-table tr:last-child,
+#recargas-saldo .data-table tr:last-child {
+ margin-bottom: 0;
+}
+
+#caja-zona .data-table td,
+#recargas-saldo .data-table td {
+ padding: 3px 0;
+ border: 0;
+ text-align: left;
+ white-space: normal;
+ overflow-wrap: anywhere;
+}
+
+#caja-zona .data-table td::before,
+#recargas-saldo .data-table td::before {
+ content: attr(data-label);
+ display: block;
+ margin-bottom: 2px;
+ color: #64748B;
+ font-size: 0.75rem;
+ font-weight: 700;
+ letter-spacing: 0.04em;
+ text-transform: uppercase;
+}
+
+#caja-zona .data-table td:last-child,
+#recargas-saldo .data-table td:last-child {
+ margin-top: 8px;
+ padding-top: 10px;
+ border-top: 1px dashed #E2E8F0;
+}
+
+#caja-zona .data-table td:last-child::before {
+ content: "Acción";
+}
+
+#caja-zona .data-table td:last-child form {
+ margin: 0 6px 0 0;
+}
+
+#recargas-saldo .data-table td:last-child .recarga-acciones {
+ flex-direction: row;
+ flex-wrap: wrap;
+ gap: 8px;
+}
+
+#recargas-saldo .data-table td:last-child .recarga-acciones__btn {
+ flex: 1 1 120px;
+ width: auto;
+ min-height: 44px;
+}
+
+#recargas-saldo .data-table .celda-aprendiz__nombre,
+#recargas-saldo .data-table .celda-aprendiz__doc {
+ max-width: 100%;
+ overflow-wrap: anywhere;
+}
+
+#caja-zona .data-table td.caja-nombre {
+ overflow-wrap: anywhere;
+}
+}
+
+/* 24.6 Accesibilidad táctil: objetivos de 44px en el panel */
+.admin-mobile-tabs .admin-tab-link {
+ min-height: 44px;
+}
+
+.audit-cat {
+ min-height: 44px;
+ padding: 10px 14px;
+}
+
+.app-header .btn-salir {
+ min-height: 44px;
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+}
+
+/* 24.7 Ajustes finos tras medición: cabeceras de Caja, monto y badges móviles */
+#caja-zona .data-table th {
+ white-space: normal;
+}
+
+#tab-recargas .data-table .recarga-monto {
+ font-size: 0.8125rem;
+}
+
+@media (max-width: 768px) {
+#fichas-hoy-zona .data-table th:nth-child(1),
+#fichas-hoy-zona .data-table td:nth-child(1) {
+ width: 22%;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(2),
+#fichas-hoy-zona .data-table td:nth-child(2) {
+ width: 42%;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(3),
+#fichas-hoy-zona .data-table td:nth-child(3) {
+ width: 36%;
+}
+
+#fichas-hoy-zona .data-table .status-badge {
+ padding: 4px 8px;
+ font-size: 0.7rem;
+ letter-spacing: 0;
+}
+}
+
+/* 24.8 Ajuste final de anchos medidos (Caja y Fichas de Hoy móvil) */
+@media (min-width: 769px) {
+#caja-zona .data-table th:nth-child(1),
+#caja-zona .data-table td:nth-child(1) { width: 14%; }
+#caja-zona .data-table th:nth-child(2),
+#caja-zona .data-table td:nth-child(2) { width: 22%; }
+#caja-zona .data-table th:nth-child(3),
+#caja-zona .data-table td:nth-child(3) { width: 11%; }
+#caja-zona .data-table th:nth-child(4),
+#caja-zona .data-table td:nth-child(4) { width: 13%; }
+#caja-zona .data-table th:nth-child(5),
+#caja-zona .data-table td:nth-child(5) { width: 40%; }
+}
+
+@media (max-width: 768px) {
+#fichas-hoy-zona .data-table th:nth-child(2),
+#fichas-hoy-zona .data-table td:nth-child(2) {
+ width: 40%;
+}
+
+#fichas-hoy-zona .data-table th:nth-child(3),
+#fichas-hoy-zona .data-table td:nth-child(3) {
+ width: 38%;
+}
+
+#fichas-hoy-zona .data-table .status-badge {
+ padding: 4px 6px;
+ font-size: 0.6875rem;
+}
+}
+
+/* 24.9 Cabecera de Caja: permitir salto de línea real en HORA RESERVA */
+#caja-zona .data-table th:nth-child(4) {
+ white-space: normal;
+}
+
+/* 24.10 Fichas de Hoy en móvil: badge compacto que cabe en su columna */
+@media (max-width: 768px) {
+#fichas-hoy-zona .data-table th:nth-child(3),
+#fichas-hoy-zona .data-table td:nth-child(3) {
+ padding-right: 4px;
+ padding-left: 4px;
+}
+
+#fichas-hoy-zona .data-table .badge {
+ padding: 4px 8px;
+ font-size: 0.6875rem;
+ letter-spacing: 0;
+ white-space: nowrap;
+}
+}
+
+/* 24.11 Botón «Cerrar Sesión» del panel con altura táctil de 44px */
+.app-header .back-link {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ min-height: 44px;
+}
+
+/* 24.12 Caja: «DOCUMENTO» cabe en su columna sin partirse */
+@media (min-width: 769px) {
+#caja-zona .data-table th:nth-child(1),
+#caja-zona .data-table td:nth-child(1) { width: 16%; }
+#caja-zona .data-table th:nth-child(2),
+#caja-zona .data-table td:nth-child(2) { width: 22%; }
+#caja-zona .data-table th:nth-child(3),
+#caja-zona .data-table td:nth-child(3) { width: 10%; }
+#caja-zona .data-table th:nth-child(4),
+#caja-zona .data-table td:nth-child(4) { width: 13%; }
+#caja-zona .data-table th:nth-child(5),
+#caja-zona .data-table td:nth-child(5) { width: 39%; }
+
+#caja-zona .data-table th:nth-child(1) {
+ padding-left: 8px;
+ padding-right: 4px;
+}
+}
+
+/* 24.13 Recargas en móvil: celdas alineadas a la izquierda dentro de la tarjeta */
+@media (max-width: 768px) {
+#recargas-saldo .data-table td,
+#caja-zona .data-table td {
+ text-align: left;
+}
+}
+
+/* 24.14 Recargas en móvil: tarjeta con jerarquía izquierda */
+@media (max-width: 768px) {
+#recargas-saldo .data-table td {
+ text-align: left;
+}
+
+#recargas-saldo .data-table td.recarga-estado {
+ padding: 6px 0;
+ border-top: 1px dashed #E2E8F0;
+}
+
+#recargas-saldo .data-table td.recarga-celda-acciones {
+ text-align: left;
+}
+}
+
+/* 24.15 Recargas en móvil: estado y badges alineados a la izquierda de la tarjeta */
+@media (max-width: 768px) {
+#recargas-saldo .data-table td.recarga-estado,
+#recargas-saldo .data-table td:nth-child(4) {
+ text-align: left;
+}
+}

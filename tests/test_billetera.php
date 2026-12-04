@@ -12,8 +12,8 @@ if (PHP_SAPI !== 'cli') {
 }
 
 define('ROOT', dirname(__DIR__));
-require_once ROOT . '/models/BilleteraModel.php';
-require_once ROOT . '/models/ReservaModel.php';
+require_once ROOT . '/app/Models/BilleteraModel.php';
+require_once ROOT . '/app/Models/ReservaModel.php';
 
 $pruebas = 0;
 $fallos = 0;
@@ -64,6 +64,11 @@ function fuente(string $archivo): string
     $contenido = file_get_contents(ROOT . '/' . $archivo);
     check($contenido !== false, 'No se pudo leer ' . $archivo);
     return (string) $contenido;
+}
+
+function fuenteVista(string $controlador, string $vista): string
+{
+    return fuente($controlador) . "\n" . fuente($vista);
 }
 
 function fuenteMetodo(string $clase, string $metodo): string
@@ -216,7 +221,7 @@ probar('Firmas públicas exigidas por la misión', function (): void {
     check($p[4]->isDefaultValueAvailable() && $p[4]->getDefaultValue() === false, 'usarSaldo debe ser opcional');
 });
 probar('Atomicidad, bloqueos y consultas preparadas', function (): void {
-    $fuente = fuente('models/BilleteraModel.php');
+    $fuente = fuente('app/Models/BilleteraModel.php');
     foreach (['beginTransaction', 'FOR UPDATE', 'prepare(', 'commit(', 'rollBack', 'RECARGA_APROBADA', 'RECARGA_RECHAZADA'] as $patron) {
         check(str_contains($fuente, $patron), 'Falta el patrón ' . $patron);
     }
@@ -254,13 +259,13 @@ probar('Atomicidad, bloqueos y consultas preparadas', function (): void {
 });
 
 probar('Integración atómica con el flujo de reservas', function (): void {
-    $reserva = fuente('models/ReservaModel.php');
+    $reserva = fuente('app/Models/ReservaModel.php');
     check(str_contains($reserva, 'descontarSaldoAlmuerzo'), 'ReservaModel descuenta saldo');
     check(str_contains($reserva, 'PAGO_CON_SALDO'), 'ReservaModel audita el pago con saldo');
     check(str_contains($reserva, '$usarSaldo'), 'ReservaModel recibe usarSaldo');
     check(str_contains($reserva, 'in_array($code, [400, 402, 409, 422], true)'), 'ReservaModel conserva el código 402');
 
-    $reservar = fuente('reservar.php');
+    $reservar = fuente('app/Controllers/ReservarController.php');
     check(str_contains($reservar, 'usar_saldo'), 'reservar.php lee usar_saldo');
     check(str_contains($reservar, "!== 'aprendiz'"), 'reservar.php exige rol aprendiz');
     check(str_contains($reservar, 'ReservaModel::crearReservaTransaccional'), 'reservar.php delega la transacción y el cobro a ReservaModel::crearReservaTransaccional');
@@ -270,14 +275,14 @@ probar('Integración atómica con el flujo de reservas', function (): void {
     check(str_contains($reservar, 'rollBack') || str_contains($reserva, 'rollBack'), 'ReservaModel revierte si falla el cobro');
     check(str_contains($reservar, "index.php#billetera"), 'Redirige a la billetera tras pagar');
 
-    $api = fuente('api/v1/reservar.php');
+    $api = fuente('app/Controllers/Api/ReservarApiController.php');
     check(str_contains($api, 'usarSaldoRaw'), 'La API lee usar_saldo');
     check(str_contains($api, 'INSUFFICIENT_BALANCE'), 'La API devuelve 402 por saldo insuficiente');
     check(str_contains($api, 'pagoConSaldo'), 'La API informa el pago con saldo');
 });
 
 probar('Endpoints con CSRF y control de rol', function (): void {
-    $solicitar = fuente('solicitar_recarga.php');
+    $solicitar = fuente('app/Controllers/SolicitarRecargaController.php');
     check(str_contains($solicitar, 'csrf_verificar()'), 'solicitar_recarga exige CSRF');
     check(str_contains($solicitar, "'aprendiz'"), 'solicitar_recarga exige aprendiz');
     check(str_contains($solicitar, 'BilleteraModel::solicitarRecarga'), 'Llama al modelo');
@@ -296,10 +301,10 @@ probar('Endpoints con CSRF y control de rol', function (): void {
     check(str_contains($solicitar, 'bin2hex(random_bytes(16))'), 'Nombre aleatorio criptográfico');
     check(str_contains($solicitar, 'move_uploaded_file'), 'Mueve la subida validada');
     check(str_contains($solicitar, 'comprobantes/'), 'Guarda la ruta relativa segura');
-    check(str_contains($solicitar, "__DIR__ . '/uploads/comprobantes'"), 'Guarda dentro de uploads/comprobantes');
+    check(str_contains($solicitar, "BASE_PATH . '/storage/uploads/comprobantes'"), 'Guarda dentro de storage/uploads/comprobantes');
     check(str_contains($solicitar, 'unlink'), 'Borra el archivo si falla la inserción');
 
-    $procesar = fuente('procesar_recarga.php');
+    $procesar = fuente('app/Controllers/ProcesarRecargaController.php');
     check(str_contains($procesar, 'csrf_verificar()'), 'procesar_recarga exige CSRF');
     check(str_contains($procesar, "'administrador'"), 'procesar_recarga exige administrador');
     check(str_contains($procesar, 'BilleteraModel::procesarRecarga'), 'Llama al modelo');
@@ -308,7 +313,7 @@ probar('Endpoints con CSRF y control de rol', function (): void {
 });
 
 probar('Visor privado: anti-IDOR y path traversal', function (): void {
-    $ver = fuente('ver_comprobante.php');
+    $ver = fuente('app/Controllers/VerComprobanteController.php');
     check(str_contains($ver, 'http_response_code(403)'), 'Deniega con HTTP 403');
     check(str_contains($ver, "rol !== 'administrador'"), 'Permite al administrador');
     check(str_contains($ver, "(int) \$recarga['usuario_id']"), 'Permite solo al propietario');
@@ -318,7 +323,7 @@ probar('Visor privado: anti-IDOR y path traversal', function (): void {
     check(!str_contains($ver, '$_GET'), 'No lee $_GET directamente');
     check(str_contains($ver, 'basename('), 'Elimina componentes de ruta');
     check(str_contains($ver, 'realpath('), 'Resuelve la ruta real');
-    check(str_contains($ver, "__DIR__ . '/uploads/comprobantes'"), 'Limita la base a uploads/comprobantes');
+    check(str_contains($ver, "BASE_PATH . '/storage/uploads/comprobantes'"), 'Limita la base a storage/uploads/comprobantes');
     check(str_contains($ver, 'dirname($archivo) !== $directorio_base'), 'Impide symlinks externos');
     check(str_contains($ver, 'readfile('), 'Sirve el archivo con readfile');
     check(str_contains($ver, 'X-Content-Type-Options: nosniff'), 'Evita MIME sniffing');
@@ -328,11 +333,11 @@ probar('Visor privado: anti-IDOR y path traversal', function (): void {
 });
 
 probar('Interfaz de aprendiz y de administrador', function (): void {
-    $index = fuente('index.php');
+    $index = fuenteVista('app/Controllers/DashboardController.php', 'views/aprendiz/dashboard.php');
     check(str_contains($index, 'id="billetera"'), 'Tarjeta de billetera visible');
-    check(str_contains($index, 'estilos.css?v='), 'CSS con cache busting');
-    check(str_contains($index, 'filemtime(__DIR__'), 'Versión del CSS por filemtime');
-    check(!str_contains($index, 'href="assets/css/estilos.css">'), 'Sin enlace de CSS estático');
+    check(str_contains($index, "e(asset('css/estilos.css'))"), 'CSS versionado con el helper asset()');
+    check(!str_contains($index, 'filemtime('), 'Sin filemtime manual en la vista');
+    check(!str_contains($index, 'href="assets/css/estilos.css'), 'Sin enlace de CSS estático');
     check(str_contains($index, 'Reservar y pagar con saldo ($2.000)'), 'Botón de pago con saldo en Sentence Case');
     check(str_contains($index, 'Pagar en efectivo / Nequi'), 'Botón alternativo en Sentence Case');
     check(str_contains($index, 'Selecciona una opción de pago arriba para generar tu código QR.'), 'Texto de estado vacío actualizado');
@@ -362,7 +367,7 @@ probar('Interfaz de aprendiz y de administrador', function (): void {
     check(str_contains($index, 'ver_comprobante.php?id='), 'Enlace al comprobante');
     check(str_contains($index, 'rel="noopener noreferrer"'), 'Enlace sin opener');
 
-    $admin = fuente('admin_panel.php');
+    $admin = fuenteVista('app/Controllers/AdminPanelController.php', 'views/admin/panel.php');
     check(str_contains($admin, 'id="recargas-saldo"'), 'Sección de recargas');
     check(str_contains($admin, 'procesar_recarga.php'), 'Acciones conectadas al endpoint');
     check(str_contains($admin, 'value="aprobar"'), 'Botón Aprobar');
@@ -397,7 +402,7 @@ probar('Migración, esquema base y estilos', function (): void {
     check(str_contains($base, 'comprobante_hash'), 'database.sql incluye comprobante_hash');
     check(str_contains($base, 'uq_recargas_comprobante_hash'), 'database.sql incluye índice único de hash');
 
-    $htaccess = fuente('uploads/.htaccess');
+    $htaccess = fuente('storage/uploads/.htaccess');
     check(str_contains($htaccess, 'Require all denied'), 'uploads/.htaccess niega acceso directo');
     check(str_contains($htaccess, 'php_flag engine off'), 'Desactiva el motor PHP');
     check(str_contains($htaccess, '<IfModule mod_php.c>'), 'Regla dentro de mod_php.c');
@@ -407,15 +412,15 @@ probar('Migración, esquema base y estilos', function (): void {
 
     $gitignore = fuente('.gitignore');
     check(str_contains($gitignore, 'uploads/comprobantes/*'), 'Ignora comprobantes reales');
-    check(str_contains($gitignore, '!uploads/comprobantes/.gitkeep'), 'Conserva .gitkeep');
-    check(is_file(ROOT . '/uploads/comprobantes/.gitkeep'), 'Existe uploads/comprobantes/.gitkeep');
+    check(str_contains($gitignore, '!storage/uploads/comprobantes/.gitkeep'), 'Conserva .gitkeep');
+    check(is_file(ROOT . '/storage/uploads/comprobantes/.gitkeep'), 'Existe storage/uploads/comprobantes/.gitkeep');
 
     $base = fuente('database.sql');
     check(str_contains($base, 'saldo_cop'), 'Instalación nueva incluye saldo_cop');
     check(str_contains($base, 'recargas_saldo'), 'Instalación nueva incluye recargas_saldo');
     check(str_contains($base, 'comprobante_ruta'), 'Instalación nueva incluye comprobante_ruta');
 
-    $css = fuente('assets/css/estilos.css');
+    $css = fuente('public/assets/css/estilos.css');
     foreach (['.wallet-card', '.wallet-form', '.wallet-history', '.recarga-acciones', '.wallet-upload__input', '.wallet-history__proof', '.comprobante-link'] as $clase) {
         check(str_contains($css, $clase), 'Falta el estilo ' . $clase);
     }
@@ -538,7 +543,7 @@ probar('Deduplicación de comprobante por hash en BD de prueba', function (): vo
 });
 
 probar('Regresión: tabla admin de recargas muestra estado, aprobador y acciones condicionales', function (): void {
-    $admin = fuente('admin_panel.php');
+    $admin = fuenteVista('app/Controllers/AdminPanelController.php', 'views/admin/panel.php');
     check(str_contains($admin, '<th>Estado</th>'), 'admin_panel.php tiene columna Estado en recargas');
     check(str_contains($admin, '<th>Aprobado por</th>'), 'admin_panel.php tiene columna Aprobado por en recargas');
     check(str_contains($admin, "status-badge--warning"), 'admin_panel.php mapea estado pendiente a badge warning');
@@ -558,11 +563,44 @@ probar('Regresión: tabla admin de recargas muestra estado, aprobador y acciones
 probar('Sintaxis PHP de los archivos modificados', function (): void {
     check(function_exists('exec'), 'La prueba requiere exec() para php -l');
     $archivos = [
-        'models/BilleteraModel.php',
-        'solicitar_recarga.php',
-        'ver_comprobante.php',
-        'index.php',
-        'admin_panel.php',
+        'public/index.php',
+        'app/Router.php',
+        'app/Models/BilleteraModel.php',
+        'app/Models/ReservaModel.php',
+        'app/Controllers/DashboardController.php',
+        'app/Controllers/AdminPanelController.php',
+        'app/Controllers/LoginController.php',
+        'app/Controllers/RegistroController.php',
+        'app/Controllers/RestablecerController.php',
+        'app/Controllers/MenuController.php',
+        'app/Controllers/PagoNequiController.php',
+        'app/Controllers/PagoEfectivoController.php',
+        'app/Controllers/FichaLiberadaController.php',
+        'app/Controllers/ReservarController.php',
+        'app/Controllers/PagarReservaSaldoController.php',
+        'app/Controllers/SolicitarRecargaController.php',
+        'app/Controllers/ProcesarRecargaController.php',
+        'app/Controllers/ProcesarPagoController.php',
+        'app/Controllers/VerComprobanteController.php',
+        'app/Controllers/LogoutController.php',
+        'app/Controllers/Api/CsrfController.php',
+        'app/Controllers/Api/SesionController.php',
+        'app/Controllers/Api/ReservarApiController.php',
+        'app/Controllers/Api/CanjearController.php',
+        'app/Controllers/Api/EstadoTiempoRealController.php',
+        'app/Controllers/Api/AuditoriaListarController.php',
+        'app/Controllers/Api/ExportarReporteController.php',
+        'views/auth/login.php',
+        'views/auth/registro.php',
+        'views/auth/restablecer.php',
+        'views/aprendiz/dashboard.php',
+        'views/aprendiz/menu.php',
+        'views/aprendiz/pago_nequi.php',
+        'views/aprendiz/pago_efectivo.php',
+        'views/aprendiz/ficha_liberada.php',
+        'views/admin/panel.php',
+        'views/partials/flash.php',
+        'views/partials/sidebar.php',
         'tests/test_billetera.php',
     ];
     foreach ($archivos as $archivo) {

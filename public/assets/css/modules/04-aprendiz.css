@@ -1,0 +1,1191 @@
+/* ==========================================================================
+   MODULO 04 - Vistas del aprendiz (ficha, QR, billetera, menu y pagos)
+   Origen: assets/css/estilos.css - Orden de carga: 01 a 05
+   Edita este modulo y ejecuta: php scripts/build_css.php
+   ========================================================================== */
+
+/* Encabezados de Sección */
+.greeting-section {
+    margin-bottom: var(--space-24);
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: var(--space-16);
+}
+
+.greeting-section h1 {
+    font-size: 1.875rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: var(--space-4);
+}
+
+.date-text {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--sena-green-dark);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.subtitle {
+    font-size: 0.9375rem;
+    color: var(--text-secondary);
+    margin-top: var(--space-4);
+}
+/* --- 7. BARRA DE CUPOS (HUMANIZADA CON TABULAR NUMS) --- */
+.quota-section {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: var(--space-24);
+    margin-bottom: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+.quota-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-8);
+}
+
+.quota-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.quota-price {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--sena-green-btn);
+}
+
+.quota-number {
+    font-size: 3rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-primary);
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-8);
+    font-variant-numeric: tabular-nums;
+}
+
+.quota-total {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.quota-text {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--sena-green-btn);
+    letter-spacing: 0.02em;
+}
+
+.quota-desc {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: normal;
+    text-transform: none;
+    margin-top: var(--space-8);
+}
+
+.section-title-row {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin: var(--space-24) 0 var(--space-12);
+}
+
+/* --- 8. TARJETA DE IDENTIFICACIÓN DIGITAL (TICKET HUMANO / SIN EFECTO RECIBO) --- */
+.ticket-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    margin-bottom: 32px;
+    box-shadow: var(--shadow-card);
+}
+
+.ticket-top {
+    padding: 12px var(--space-24);
+    background-color: #fafbfc;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.ticket-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-8);
+}
+
+.ticket-brand {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.ticket-warning {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--warning-accent);
+    background-color: #fef3c7;
+    border: 1px solid #fde68a;
+    padding: 2px 8px;
+    border-radius: var(--radius-xs);
+}
+
+.ticket-title {
+    font-size: 1.625rem;
+    font-weight: 700;
+    color: var(--sena-green-dark);
+    letter-spacing: -0.015em;
+    margin-bottom: var(--space-4);
+}
+
+.ticket-info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: normal;
+}
+
+.ticket-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 16px 24px;
+    background-color: var(--bg-surface);
+}
+
+.ticket-user {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 200px;
+    overflow-wrap: anywhere;
+}
+
+.ticket-user .small-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.ticket-user .user-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: var(--space-4) 0;
+}
+
+.ticket-user .user-doc {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.ticket-qr-section {
+    display: flex;
+    flex-direction: column;
+ flex-shrink: 0;
+    align-items: center;
+    text-align: center;
+}
+
+.qr-container {
+    padding: 12px;
+    background-color: #FFFFFF;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: var(--shadow-card);
+    line-height: 0;
+    max-width: 100%;
+    flex-shrink: 0;
+    margin-left: auto;
+    margin-right: 0;
+}
+
+/* Legibilidad 1:1: 228 px para 57 módulos = 4 px por módulo, sin reescalado. */
+.qr-container img {
+    width: 228px;
+    height: 228px;
+    max-width: 100%;
+    display: block;
+    margin: 0 auto;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.qr-instructions p {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: normal;
+    line-height: 1.35;
+    margin-top: var(--space-8);
+    text-transform: none;
+}
+
+.qr-validity {
+    color: var(--danger-accent) !important;
+}
+
+.ticket-disclaimer {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-align: center;
+    letter-spacing: normal;
+    text-transform: none;
+    margin-bottom: var(--space-24);
+}
+
+.empty-ticket-state {
+    background-color: var(--bg-surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: var(--space-32) var(--space-16);
+    text-align: center;
+    margin-bottom: var(--space-24);
+}
+
+.empty-ticket-state h3 {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: normal;
+    text-transform: none;
+    margin-bottom: var(--space-8);
+}
+
+.empty-ticket-state p {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.help-link {
+    display: block;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    text-decoration: underline;
+    margin-top: auto;
+    padding: var(--space-16) 0;
+}
+
+
+/* Al volver con un flash, el ancla #billetera deja el banner a la vista. */
+#billetera {
+ scroll-margin-top: var(--anchor-flash-offset);
+}
+
+/* Tarjeta de Pago (Identificación Clara y Limpia) */
+.payment-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: var(--space-24);
+    margin-bottom: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+.payment-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.payment-code {
+    font-size: 2.75rem;
+    font-weight: 800;
+    color: var(--sena-green-dark);
+    margin: var(--space-4) 0 var(--space-12);
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+.payment-amount {
+    font-size: 2.25rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: var(--space-4) 0 var(--space-12);
+    font-variant-numeric: tabular-nums;
+}
+
+.payment-instructions {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.qr-payment-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: var(--space-12) 0;
+}
+
+.qr-box {
+    padding: 16px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-card);
+    margin-bottom: var(--space-16);
+}
+
+.qr-box img {
+    width: 200px;
+    height: 200px;
+    display: block;
+    image-rendering: pixelated;
+}
+
+.qr-phone {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: var(--space-4);
+}
+
+.qr-disclaimer {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.helper-text {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin: var(--space-16) 0 var(--space-24);
+    text-align: left;
+}
+
+.details-container {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    margin-bottom: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-12) var(--space-16);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.detail-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.detail-value {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-align: right;
+}
+
+.detail-value small {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.detail-value-large {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--sena-green-dark);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- 10. VISTA DE MENÚ DEL DÍA --- */
+.menu-image-container {
+    position: relative;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    margin-bottom: var(--space-8);
+    background-color: #f1f5f9;
+}
+
+.badge-foto {
+    position: absolute;
+    top: var(--space-8);
+    right: var(--space-8);
+    background-color: var(--text-primary);
+    color: var(--text-inverted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 3px 8px;
+    border-radius: var(--radius-xs);
+    text-transform: uppercase;
+}
+
+.menu-image {
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+    display: block;
+}
+
+.image-disclaimer {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: normal;
+    margin-bottom: var(--space-24);
+    text-transform: none;
+}
+
+.menu-list {
+    list-style: none;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-24);
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+}
+
+.menu-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-12) var(--space-16);
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.875rem;
+}
+
+.menu-list li:last-child {
+    border-bottom: none;
+}
+
+.menu-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.menu-value {
+    font-weight: 500;
+    color: var(--text-primary);
+    text-align: right;
+}
+
+/* Variantes del aviso de estado del ticket */
+.ticket-warning--pagado {
+    color: #15803d;
+    background-color: #dcfce7;
+    border-color: #bbf7d0;
+}
+
+/* Ficha liberada por vencimiento: nunca se presenta como pendiente. */
+.ticket-warning--liberada {
+color: var(--danger-strong);
+background-color: #fef2f2;
+border-color: #fecaca;
+}
+
+.ticket-warning--entregado {
+    color: #334155;
+    background-color: #e2e8f0;
+    border-color: #cbd5e1;
+}
+
+/* --- Cupos: "99" y "/ 100 CUPOS" sobre la misma línea base --- */
+.quota-value {
+    font-size: 3rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Menú del día: fecha y precio bajo el título --- */
+.menu-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px var(--space-12);
+    margin-top: var(--space-12);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.menu-meta__price {
+    color: var(--sena-green-btn);
+}
+
+/* --- Ticket: instrucciones con aire suficiente bajo el QR --- */
+.ticket-qr-section {
+    gap: var(--space-4);
+}
+
+/* --- Sin QR en sesión: código de contingencia legible (nunca un QR falso) --- */
+.qr-contingencia {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 228px;
+    padding: var(--space-16);
+    background-color: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-radius: var(--radius-sm);
+    text-align: center;
+}
+
+.qr-contingencia__label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #B45309;
+}
+
+.qr-contingencia__codigo {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: #0F172A;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Variante de contingencia cuando la ficha fue liberada (sin QR). */
+.qr-contingencia--liberada {
+background-color: #fef2f2;
+border-color: #fecaca;
+}
+
+.qr-contingencia--liberada .qr-contingencia__label {
+color: var(--danger-strong);
+}
+
+.qr-contingencia--liberada .qr-contingencia__note {
+color: #7f1d1d;
+}
+
+.qr-contingencia__nota {
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #92400E;
+}
+
+@media (max-width: 640px) {
+    .ticket-bottom {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 16px;
+        text-align: center;
+    }
+
+    .ticket-user {
+        flex: 0 1 auto;
+        width: 100%;
+        text-align: center;
+    }
+
+    .ticket-qr-section {
+        width: 100%;
+        align-items: center;
+    }
+
+    .qr-container {
+        margin: 0 auto;
+    }
+
+    .qr-container img {
+        width: 100%;
+        height: auto;
+        max-width: 228px;
+        aspect-ratio: 1 / 1;
+        margin: 0 auto;
+    }
+
+    .qr-instructions p {
+        font-size: 0.75rem;
+    }
+}
+
+/* ==========================================================================
+   BILLETERA INTERNA (SALDO A FAVOR)
+   Tarjeta de saldo, formulario compacto de recarga e historial reciente.
+   ========================================================================== */
+
+.wallet-card {
+    position: relative;
+    overflow: hidden;
+    margin-bottom: var(--space-24);
+    padding: var(--space-24);
+    color: #FFFFFF;
+    background-color: #0B3B1E;
+    background-image: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius-lg);
+    box-shadow: none;
+}
+
+.wallet-card__head {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-16);
+}
+
+.wallet-card__eyebrow {
+    margin-bottom: var(--space-4);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #FFFFFF;
+}
+
+.wallet-card__title {
+    color: #FFFFFF;
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.wallet-card__amount {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-8);
+    color: #FFFFFF;
+    font-size: clamp(2rem, 6vw, 2.75rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1;
+}
+
+.wallet-card__amount span {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #FFFFFF;
+}
+
+.wallet-card__hint {
+    position: relative;
+    z-index: 1;
+    margin-top: var(--space-12);
+    max-width: 46ch;
+    font-size: 0.8125rem;
+    color: #FFFFFF;
+}
+
+.wallet-recharge {
+    position: relative;
+    z-index: 1;
+    margin-top: var(--space-16);
+    padding-top: var(--space-16);
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.wallet-recharge__toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: var(--space-8) var(--space-16);
+    color: #FFFFFF;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.wallet-recharge__toggle::-webkit-details-marker {
+    display: none;
+}
+
+.wallet-recharge__toggle:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.wallet-recharge__toggle:focus-visible {
+    outline: 3px solid #86efac;
+    outline-offset: 3px;
+}
+
+.wallet-form {
+    margin-top: var(--space-16);
+    padding: var(--space-16);
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+}
+.wallet-form__amounts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-8);
+    margin: 0 0 var(--space-16);
+    padding: 0;
+    border: 0;
+}
+
+.wallet-form__amounts legend {
+    grid-column: 1 / -1;
+    margin-bottom: var(--space-4);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.wallet-amount-option {
+    position: relative;
+    cursor: pointer;
+}
+
+.wallet-amount-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.wallet-amount-option span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: var(--space-8);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    background: var(--bg-canvas);
+    border: 1.5px solid var(--border-color);
+    border-radius: var(--radius-sm);
+}
+
+.wallet-amount-option input:checked + span {
+    color: var(--sena-green-dark);
+    background: var(--sena-green-surface);
+    border-color: var(--sena-green-btn);
+    box-shadow: inset 0 0 0 1px var(--sena-green-btn);
+}
+
+.wallet-amount-option input:focus-visible + span {
+    outline: 3px solid #86efac;
+    outline-offset: 2px;
+}
+
+.wallet-form__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-12);
+}
+
+.wallet-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.wallet-field--full {
+    grid-column: 1 / -1;
+}
+
+.wallet-field label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.wallet-field input,
+.wallet-field select {
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-8) var(--space-12);
+    font-size: 0.875rem;
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border: 1.5px solid var(--border-color);
+    border-radius: var(--radius-sm);
+}
+
+.wallet-field input:focus,
+.wallet-field select:focus {
+    border-color: var(--sena-green-btn);
+    outline: 3px solid rgba(46, 125, 50, 0.2);
+    outline-offset: 1px;
+}
+
+.wallet-field input:disabled {
+    background: var(--bg-canvas);
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+/* El campo de monto personalizado queda limpio, sin íconos de candado. */
+#wallet-monto {
+    background-image: none;
+}
+
+.wallet-form__hint {
+    margin: var(--space-12) 0;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.wallet-history {
+    position: relative;
+    z-index: 1;
+    margin-top: var(--space-16);
+    padding-top: var(--space-16);
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.wallet-history__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-8);
+    margin-bottom: var(--space-8);
+}
+
+.wallet-history__head h3 {
+    color: #FFFFFF;
+    font-size: 0.875rem;
+}
+
+.wallet-history__head span {
+    font-size: 0.6875rem;
+    color: #FFFFFF;
+}
+
+.wallet-history__empty {
+    font-size: 0.8125rem;
+    color: #FFFFFF;
+}
+
+.wallet-history__list {
+    display: grid;
+    gap: var(--space-8);
+    list-style: none;
+}
+
+.wallet-history__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-12);
+    padding: var(--space-8) var(--space-12);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius-sm);
+}
+
+.wallet-history__amount {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #FFFFFF;
+    font-variant-numeric: tabular-nums;
+}
+
+.wallet-history__meta,
+.wallet-history__ref {
+    font-size: 0.6875rem;
+    color: #FFFFFF;
+}
+
+.wallet-history__ref {
+    overflow-wrap: anywhere;
+}
+
+.recarga-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+}
+
+.recarga-acciones__btn {
+    min-height: 36px;
+    padding: var(--space-4) var(--space-12);
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.recarga-acciones__btn--rechazar {
+    color: var(--danger-accent);
+    border-color: var(--danger-accent);
+}
+
+.wallet-field input.wallet-upload__input {
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-8);
+    font-size: 0;
+    color: var(--text-secondary);
+    background: var(--bg-canvas);
+    border: 1.5px dashed var(--border-color);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+input[type="file"].wallet-upload__input::file-selector-button {
+    margin-right: 16px;
+    padding: 8px 16px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #2e7d32;
+    background: #FFFFFF;
+    border: 1.5px solid #2e7d32;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.wallet-field input.wallet-upload__input:focus-visible {
+    border-color: var(--sena-green-btn);
+    outline: 3px solid rgba(46, 125, 50, 0.2);
+    outline-offset: 1px;
+}
+
+.wallet-upload__filename {
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.wallet-history__proof {
+    display: inline-block;
+    margin-top: var(--space-4);
+    color: #FFFFFF;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.wallet-history__proof:hover {
+    color: #FFFFFF;
+    opacity: 0.8;
+}
+
+.comprobante-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    margin-top: var(--space-4);
+    padding: var(--space-4) var(--space-8);
+    color: var(--sena-green-dark);
+    background: var(--sena-green-surface);
+    border: 1px solid var(--sena-green-btn);
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.comprobante-link:hover {
+    background: var(--sena-green-btn);
+    color: var(--text-inverted);
+}
+
+.comprobante-link:focus-visible {
+    outline: 3px solid rgba(46, 125, 50, 0.25);
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+    .wallet-card {
+        padding: var(--space-16);
+    }
+
+    .wallet-card__head {
+        flex-direction: column;
+    }
+
+    .wallet-card__amount {
+        font-size: 2.25rem;
+    }
+
+    .wallet-form__grid {
+        grid-template-columns: 1fr;
+    }
+
+    .wallet-form__amounts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .wallet-history__item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .recarga-acciones {
+        flex-direction: column;
+    }
+}
+
+/* ==========================================================================
+   AJUSTES FINALES DE ALTA PRIORIDAD
+   Tarjeta plana, input de archivo legible y campo numérico limpio.
+   ========================================================================== */
+
+.wallet-card {
+    background: #0B3B1E !important;
+    background-color: #0B3B1E !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    padding: 24px !important;
+    color: #FFFFFF !important;
+}
+
+input[type="file"],
+.wallet-file-input {
+    font-size: 16px !important;
+    color: transparent !important;
+    width: 100%;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+}
+
+input[type="file"]::file-selector-button,
+.wallet-file-input::file-selector-button {
+    font-size: 0.875rem !important;
+    background-color: #FFFFFF !important;
+    border: 1.5px solid #2e7d32 !important;
+    color: #2e7d32 !important;
+    padding: 10px 16px !important;
+    border-radius: 8px !important;
+    cursor: pointer !important;
+    font-weight: 600 !important;
+    margin-right: 12px !important;
+    transition: background-color 0.2s ease !important;
+}
+
+input[type="file"]::file-selector-button:hover,
+.wallet-file-input::file-selector-button:hover {
+    background-color: #F0FDF4 !important;
+}
+
+#wallet-monto {
+    background-image: none !important;
+    -moz-appearance: textfield !important;
+    appearance: textfield !important;
+}
+
+#wallet-monto::-webkit-outer-spin-button,
+#wallet-monto::-webkit-inner-spin-button {
+    -webkit-appearance: none !important;
+    margin: 0 !important;
+}
+
+
+
+/* Historial de recargas: el monto y la fecha nunca se pegan. */
+.wallet-history__item-main {
+ display: flex;
+ flex-direction: column;
+ align-items: flex-start;
+ justify-content: center;
+ gap: 2px;
+ flex: 1 1 auto;
+ min-width: 0;
+}
+
+.wallet-history__item-side {
+ display: flex;
+ align-items: center;
+ justify-content: flex-end;
+ flex-wrap: wrap;
+ gap: 8px 12px;
+ flex-shrink: 0;
+}
+
+.wallet-history__amount,
+.wallet-history__meta,
+.wallet-history__ref {
+ margin: 0;
+}
+
+.wallet-history__fecha {
+ margin-left: 0;
+ font-size: 0.75rem;
+ color: #94A3B8;
+ text-align: right;
+ white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .wallet-history__item-main {
+        width: 100%;
+    }
+}
+/* Fila de recarga: monto a la izquierda, fecha y estado a la derecha. */
+.wallet-history__item {
+ display: flex;
+ flex-direction: row;
+ justify-content: space-between;
+ align-items: center;
+ gap: 12px;
+}
+
+.wallet-history__amount {
+ white-space: nowrap;
+}
+
+.wallet-history__item-side {
+ max-width: 55%;
+}
+
+/* Campos de texto a 16px en movil: iOS no hace zoom al enfocar. */
+@media (max-width: 640px) {
+    .wallet-field input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+    .wallet-field select {
+        font-size: 1rem;
+    }
+}

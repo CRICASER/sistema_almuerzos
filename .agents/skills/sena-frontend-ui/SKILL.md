@@ -1,6 +1,6 @@
 ---
 name: sena-frontend-ui
-description: Úsala SIEMPRE que crees o modifiques vistas .php, assets/css/estilos.css o JS de interfaz del sistema de almuerzos SENA (tablas, formularios, pestañas, paginación, responsive, accesibilidad, estados de UI). Define tokens de diseño, reglas de tablas, mobile-first, accesibilidad WCAG AA y el bucle de verificación geométrica con Playwright.
+description: Úsala SIEMPRE que crees o modifiques vistas .php, public/assets/css/estilos.css o JS de interfaz del sistema de almuerzos SENA (tablas, formularios, pestañas, paginación, responsive, accesibilidad, estados de UI). Define tokens de diseño, reglas de tablas, mobile-first, accesibilidad WCAG AA y el bucle de verificación geométrica con Playwright.
 ---
 
 # Skill: Ingeniería Frontend & UI/UX Institucional SENA
@@ -8,14 +8,14 @@ description: Úsala SIEMPRE que crees o modifiques vistas .php, assets/css/estil
 Objetivo: que cada pantalla se vea y se comporte como la haría un frontend senior: consistente, accesible, sin desbordes y con todos sus estados resueltos. Cada regla trae su motivo; si te encuentras con un caso no previsto, aplica el motivo, no solo la letra.
 
 ## 0. Cómo trabajar (orden obligatorio)
-1. Lee esta skill completa y abre `assets/css/estilos.css` para reutilizar clases y tokens existentes antes de crear nuevos.
+1. Lee esta skill completa y abre `public/assets/css/estilos.css` para reutilizar clases y tokens existentes antes de crear nuevos.
 2. Reutiliza antes de crear: si ya existe un componente (`.btn`, `.badge`, `.tabla`, `.paginacion`), úsalo. No dupliques estilos.
 3. Implementa mobile-first (sección 3), con todos los estados (sección 5).
 4. Verifica con el bucle de la sección 10 antes de entregar.
 5. Tu alcance es la tarea pedida. No reformatees ni refactorices código que no tocaste.
 
 ## 1. Stack y restricciones técnicas
-- **Solo CSS3 nativo en `assets/css/estilos.css` y Vanilla JS (IIFE).** No Tailwind (`w-1/5`, `bg-[#...]`, `px-4`, `truncate`), no frameworks, no React (`frontend/` es legado inactivo).
+- **Solo CSS3 nativo en `public/assets/css/estilos.css` (fuente en `public/assets/css/modules/`) y Vanilla JS (IIFE) en `public/assets/js/`.** No Tailwind (`w-1/5`, `bg-[#...]`, `px-4`, `truncate`), no frameworks, no React (`frontend/` es legado inactivo).
   *Motivo:* no existe paso de build y la CSP bloquea CDNs.
 - **CSP estricta (`default-src 'self'`).** Consecuencias que debes respetar:
   - Sin atributos `style="..."` ni handlers inline (`onclick="..."`). Usa clases y `addEventListener`.
@@ -103,7 +103,9 @@ Jerarquía tipográfica: un solo `h1` por pantalla (`--fs-xl`), `h2` secciones (
 | 5 | 20% | **Acciones**: formularios `POST` con `csrf_field()` para Aprobar/Rechazar, o badges finalizados |
 
 ### 4.4 Estructura canónica `#tab-auditoria` (suma = 100%)
-Sub-pestañas AJAX (`Sesiones`, `Recargas`, `Canjes`) vía `api/v1/auditoria_listar.php`, `LIMIT 10`.
+Sub-pestañas AJAX (`Sesiones`, `Recargas`, `Canjes`) vía `app/Controllers/Api/AuditoriaListarController.php`, `LIMIT 10`.
+
+Vistas: `views/auth/`, `views/aprendiz/`, `views/admin/` y parciales en `views/partials/`. Toda ruta interna se resuelve con `BASE_PATH` (definido en `public/index.php`).
 | Col | Ancho | Contenido |
 |---|---|---|
 | 1 | 14% | Fecha |

@@ -1,4 +1,4 @@
-﻿// Guardián geométrico UI/UX (5 viewports: 320, 375, 768, 769, 1280 + consola/CSP + inputs 16px)
+// Guardián geométrico UI/UX (5 viewports: 320, 375, 768, 769, 1280 + consola/CSP + inputs 16px)
 // Uso: node tests/ui_guard.mjs [BASE_URL]
 // Opcional para auditar paneles autenticados: GUARD_USER=... GUARD_PASS=... node tests/ui_guard.mjs
 import { createRequire } from 'module';
@@ -19,6 +19,29 @@ const VIEWPORTS = [
   { name: 'desktop-769', width: 769, height: 900 },
   { name: 'desktop-1280', width: 1280, height: 800 }
 ];
+
+async function lanzarNavegador() {
+  let ultimoError;
+  for (const channel of [undefined, 'msedge', 'chrome']) {
+    try {
+      return await chromium.launch({ headless: true, ...(channel ? { channel } : {}) });
+    } catch (error) {
+      ultimoError = error;
+    }
+  }
+  throw ultimoError;
+}
+
+async function iniciarSesion(page, usuario, clave) {
+  await page.goto(BASE_URL + '/login.php', { waitUntil: 'domcontentloaded' });
+  await page.fill('#documento', usuario);
+  await page.fill('#password', clave);
+  await Promise.all([
+    page.waitForURL(/index\.php|admin_panel\.php/, { timeout: 10000 }),
+    page.click('button[type="submit"]')
+  ]);
+  await page.waitForTimeout(800);
+}
 
 async function auditPage(page, label, viewport, consoleErrors) {
   const issues = await page.evaluate(({ vpWidth }) => {
@@ -76,7 +99,10 @@ async function auditPage(page, label, viewport, consoleErrors) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await lanzarNavegador();
+  const usuario = process.env.GUARD_USER || '';
+  const clave = process.env.GUARD_PASS || '';
+  const auditarPanel = usuario !== '' && clave !== '';
   let ok = true;
   for (const vp of VIEWPORTS) {
     const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
@@ -94,6 +120,48 @@ async function auditPage(page, label, viewport, consoleErrors) {
       }
       if (!(await auditPage(page, path, vp, consoleErrors))) ok = false;
       page.off('console', onErr);
+    }
+
+    if (auditarPanel) {
+      await iniciarSesion(page, usuario, clave).catch(() => {
+        console.error(`[FAIL] No se pudo iniciar sesión como administrador (${vp.name})`);
+        ok = false;
+      });
+
+      const pestanas = [
+        ['admin-tab-escaner', 'escaner'],
+        ['admin-tab-caja', 'caja'],
+        ['admin-tab-recargas', 'recargas'],
+        ['admin-tab-analitica', 'analitica'],
+        ['admin-tab-auditoria', 'auditoria']
+      ];
+      for (const [etiqueta, tab] of pestanas) {
+        const consoleErrors = [];
+        const onErr = (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()); };
+        page.on('console', onErr);
+        await page.goto(BASE_URL + '/admin_panel.php?tab=' + tab, { waitUntil: 'domcontentloaded' });
+        const enlace = page.locator('[data-tab="' + etiqueta + '"]').first();
+        if (await enlace.count()) await enlace.click({ force: true }).catch(() => {});
+        await page.waitForTimeout(650);
+        if (!(await auditPage(page, etiqueta, vp, consoleErrors))) ok = false;
+        page.off('console', onErr);
+      }
+
+      for (const [etiqueta, sub] of [['admin-auditoria-sesiones', 'sesiones'], ['admin-auditoria-recargas', 'recargas'], ['admin-auditoria-canjes', 'canjes']]) {
+        const consoleErrors = [];
+        const onErr = (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()); };
+        page.on('console', onErr);
+        const enlace = page.locator('[data-cat-aud="' + sub + '"]').first();
+        if (await enlace.count()) {
+          await enlace.click({ force: true }).catch(() => {});
+          await page.waitForTimeout(700);
+          if (!(await auditPage(page, etiqueta, vp, consoleErrors))) ok = false;
+        } else {
+          console.error(`[FAIL] No se encontró la sub-pestaña ${sub} (${vp.name})`);
+          ok = false;
+        }
+        page.off('console', onErr);
+      }
     }
     await context.close();
   }

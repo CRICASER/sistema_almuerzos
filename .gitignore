@@ -26,8 +26,8 @@ dist/
 *.tsbuildinfo
 
 # Comprobantes de recarga: imágenes privadas de producción
-uploads/comprobantes/*
-!uploads/comprobantes/.gitkeep
+storage/uploads/comprobantes/*
+!storage/uploads/comprobantes/.gitkeep
 
 # Sistema de control de versiones
 .git/

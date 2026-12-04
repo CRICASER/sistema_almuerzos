@@ -116,6 +116,44 @@ function csrf_field(): string {
 }
 
 /**
+ * Escapa cualquier dato dinámico antes de imprimirlo en HTML.
+ * Fuente única del proyecto: ENT_QUOTES + UTF-8 (mitiga XSS almacenado).
+ */
+if (!function_exists('e')) {
+    function e($valor): string {
+        return htmlspecialchars((string) ($valor ?? ''), ENT_QUOTES, 'UTF-8');
+    }
+}
+
+/**
+ * Devuelve la URL versionada de un asset público (CSS, JS, imágenes, PWA).
+ *
+ * Acepta rutas con o sin el prefijo "assets/" y usa filemtime() como cache
+ * busting con fallback a time() si el archivo no existe. Respeta el prefijo
+ * del subdirectorio cuando la aplicación no se sirve en la raíz del dominio.
+ */
+if (!function_exists('asset')) {
+    function asset(string $ruta): string {
+        $ruta = ltrim(str_replace('\\', '/', trim($ruta)), '/');
+        if (!str_starts_with($ruta, 'assets/')) {
+            $ruta = 'assets/' . $ruta;
+        }
+
+        $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+        $base   = rtrim(str_replace('\\', '/', dirname($script)), '/');
+        if ($base === '.' || $base === '/') {
+            $base = '';
+        }
+
+        $raiz     = defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__);
+        $absoluta = $raiz . '/public/' . $ruta;
+        $version  = is_file($absoluta) ? (string) filemtime($absoluta) : (string) time();
+
+        return $base . '/' . $ruta . '?v=' . rawurlencode($version);
+    }
+}
+
+/**
  * Verifica el token CSRF y cabeceras de origen en peticiones mutantes (POST).
  * Si falla, rechaza con HTTP 403 Forbidden y redirige con mensaje flash.
  */

@@ -2,17 +2,17 @@
 /**
  * scripts/build_css.php
  * ---------------------------------------------------------------------------
- * Concatena assets/css/modules/*.css en assets/css/estilos.css, en orden
+ * Concatena public/assets/css/modules/*.css en public/assets/css/estilos.css, en orden
  * alfabetico (01 -> 05). Escribe UTF-8 sin BOM y de forma atomica con LOCK_EX.
  *
  * Uso: php scripts/build_css.php
  */
 declare(strict_types=1);
 
-const CSS_MARKER = '/* GENERADO DESDE assets/css/modules/*.css - ejecutar: php scripts/build_css.php */';
+const CSS_MARKER = '/* GENERADO DESDE public/assets/css/modules/*.css - ejecutar: php scripts/build_css.php */';
 
-$dir_modulos = __DIR__ . '/../assets/css/modules';
-$archivo_salida = __DIR__ . '/../assets/css/estilos.css';
+$dir_modulos = __DIR__ . '/../public/assets/css/modules';
+$archivo_salida = __DIR__ . '/../public/assets/css/estilos.css';
 
 $archivos = glob($dir_modulos . '/*.css');
 if ($archivos === false || $archivos === []) {
