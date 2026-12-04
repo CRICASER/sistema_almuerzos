@@ -1,0 +1,30 @@
+﻿name: CI - Lint, Build CSS y Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, pdo_mysql, mbstring, json, zlib
+
+      - name: Validar sintaxis PHP en todo el proyecto
+        run: find app config public scripts tests views -name "*.php" -print0 | xargs -0 -n1 php -l
+
+      - name: Verificar compilacion CSS modular sincronizada
+        run: |
+          php scripts/build_css.php
+          git diff --exit-code public/assets/css/estilos.css
+
+      - name: Ejecutar suite unitaria de billetera y seguridad
+        run: php tests/test_billetera.php

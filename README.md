@@ -1,6 +1,6 @@
-# Sistema de Almuerzos Subsidiados SENA
+﻿# Sistema de Almuerzos Subsidiados SENA
 
-Aplicación web institucional para la reserva, el pago simulado y la validación de almuerzos subsidiados del SENA, sede Barbosa (Santander). El proyecto conserva la lógica de negocio y la seguridad del sistema original, pero adopta la estructura profesional [php-pds/skeleton](https://github.com/php-pds/skeleton): un único web root en `public/`, controladores y modelos fuera del alcance HTTP, vistas separadas y configuración privada.
+Aplicación web institucional para la reserva, el pago simulado y la validación de almuerzos subsidiados del SENA, sede Barbosa (Santander). El proyecto conserva la lógica de negocio y la seguridad del sistema original, pero adopta una estructura limpia inspirada en [php-pds/skeleton](https://github.com/php-pds/skeleton): un único web root en `public/`, controladores y modelos fuera del alcance HTTP, vistas separadas y configuración privada.
 
 ## 1. Características principales
 
@@ -344,3 +344,4 @@ mysql -u root -p sena_almuerzos_test < /tmp/esquema.sql
 
 - `AGENTS.md`: reglas invariantes, esquema exacto, rutas y definición de terminado.
 - `.agents/skills/sena-frontend-ui/SKILL.md`: convenciones de interfaz, accesibilidad y verificación visual.
+
