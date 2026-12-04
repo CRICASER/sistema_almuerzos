@@ -420,7 +420,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo,
                     (int) ($_SESSION['id_usuario'] ?? 0),
                     'CONFIRMAR_PAGO_CAJA',
-                    'Pago confirmado en caja para reserva ID ' . $id_reserva . ' por ' . $rol_actual . '.'
+                    'Pago confirmado en caja para reserva ID ' . $id_reserva . ' por ' . $rol_actual . '.',
+                    $id_reserva,
+                    (int) ($_SESSION['id_usuario'] ?? 0)
                 );
                 $_SESSION['flash'] = ['tipo' => 'success', 'texto' => 'Pago confirmado correctamente. La reserva ahora está pagada.'];
             } else {
@@ -458,7 +460,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo,
                     (int) ($_SESSION['id_usuario'] ?? 0),
                     'PAGO_CAJA_CONFIRMADO',
-                    'Pago en caja confirmado para reserva ID ' . $id_reserva . ' (fecha ' . $fecha_hoy . ').'
+                    'Pago en caja confirmado para reserva ID ' . $id_reserva . ' (fecha ' . $fecha_hoy . ').',
+                    $id_reserva,
+                    (int) ($_SESSION['id_usuario'] ?? 0)
                 );
                 $_SESSION['flash'] = ['tipo' => 'success', 'texto' => 'Pago confirmado. La reserva ahora está pagada.'];
             } else {
@@ -495,7 +499,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo,
                     (int) ($_SESSION['id_usuario'] ?? 0),
                     'RESERVA_LIBERADA_ADMIN',
-                    'Reserva ID ' . $id_reserva . ' liberada por administrador (fecha ' . $fecha_hoy . ').'
+                    'Reserva ID ' . $id_reserva . ' liberada por administrador (fecha ' . $fecha_hoy . ').',
+                    $id_reserva,
+                    (int) ($_SESSION['id_usuario'] ?? 0)
                 );
                 $_SESSION['flash'] = ['tipo' => 'success', 'texto' => 'Reserva liberada. El cupo quedó disponible.'];
             } else {
@@ -640,8 +646,6 @@ $offset_aud        = 0;
 $historial   = [];
 $movimientos = [];
 
-$error_indicadores = false;
-
 // Filtros dinámicos. Cada columna usa un placeholder propio (:buscar1..3)
 // porque con ATTR_EMULATE_PREPARES desactivado no se puede repetir el mismo
 // parámetro nombrado en una consulta: MySQL respondería SQLSTATE[HY093].
@@ -784,9 +788,7 @@ $stmt_aud->bindValue(':offset', $offset_aud, PDO::PARAM_INT);
 $stmt_aud->execute();
 $movimientos = $stmt_aud->fetchAll();
 } catch (PDOException $e) {
-    $error_indicadores = true;
- error_log('[DASHBOARD ADMIN ERROR] ' . $e->getMessage());
- // La vista debe seguir renderizando aunque falle el listado: se dejan
+    // La vista debe seguir renderizando aunque falle el listado: se dejan
     // los valores neutros para que la paginación muestre "Página 1 de 1".
     $total_reservas = 0;
     $total_entregados = 0;
@@ -921,7 +923,7 @@ if (!isset($total_cancelados)) {
 }
 if (!isset($total_saldo_recargado_hoy)) {
     try {
-        $stmt_sr = $pdo->prepare("SELECT COALESCE(SUM(monto),0) FROM recargas_billetera WHERE DATE(fecha_solicitud) = :fecha AND estado = 'aprobada'");
+        $stmt_sr = $pdo->prepare("SELECT COALESCE(SUM(monto_cop), 0) FROM recargas_saldo WHERE DATE(creado_en) = :fecha AND estado = 'aprobada'");
         $stmt_sr->execute([':fecha' => $fecha_hoy]);
         $total_saldo_recargado_hoy = (float) $stmt_sr->fetchColumn();
     } catch (Throwable $e) { $total_saldo_recargado_hoy = 0; }
@@ -988,9 +990,9 @@ if ($es_admin) {
 <!DOCTYPE html>
 <html lang="es">
 <head>
- <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="csrf-token" content="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Cafetería | SENA</title>
     <link rel="stylesheet" href="assets/css/estilos.css?v=<?= filemtime(__DIR__ . '/assets/css/estilos.css') ?>">
     <script type="speculationrules">
     {
@@ -1116,11 +1118,6 @@ if ($es_admin) {
 
         <!-- Contenido Principal -->
         <main class="app-main admin-main">
-<!-- Aviso de pérdida de conexión durante el sondeo de la cola de fichas. -->
-<div id="aviso-conexion" class="alert-box alert-box-warning alert-flash alert-box--tight" role="status" aria-live="polite" hidden>
-<p class="alert-title">Sin conexión</p>
-<p class="alert-text">No se pudo actualizar la cola de fichas. Verifica la conexión.</p>
-</div>
 
             <div class="greeting-section" id="encabezado-modulo">
                 <p class="date-text" id="encabezado-kicker">MÓDULO DE ATENCIÓN</p>
@@ -1139,7 +1136,7 @@ if ($es_admin) {
                         default           => 'alert-box-warning'
                     };
                 ?>
-                <div class="alert-box alert-flash <?= $alert_class ?>" role="alert">
+                <div class="<?= $alert_class ?>" style="margin-bottom: var(--space-20);">
                     <p class="alert-title">
                         <?php if ($tipo === 'danger' || $tipo === 'error'): ?>
                             ALERTA DE VALIDACIÓN
@@ -1153,15 +1150,7 @@ if ($es_admin) {
                 </div>
             <?php endif; ?>
 
-           <?php if ($error_indicadores): ?>
-<!-- Fallo al cargar métricas: los valores se muestran en cero y no son reales. -->
-<div class="alert-box alert-box-danger alert-flash" role="alert">
-<p class="alert-title">No pudimos cargar los indicadores</p>
-<p class="alert-text">No se pudieron cargar los indicadores del día. Los valores mostrados no son reales. Recarga la página; si el problema continúa, reporta el caso a soporte.</p>
-</div>
-<?php endif; ?>
-
- <div id="tab-escaner" class="admin-tab-panel is-active" role="tabpanel">
+            <div id="tab-escaner" class="admin-tab-panel is-active" role="tabpanel">
             <!-- Estación de Validación QR para Cocina -->
             <section id="qr-station" class="qr-station-section" aria-labelledby="qr-station-title">
                 <div class="qr-station-card">
@@ -1173,7 +1162,7 @@ if ($es_admin) {
                         </div>
                         <div class="qr-station-controls">
                             <button type="button" id="btn-activar-camara" class="btn-primary qr-btn">Activar Cámara</button>
-                            <button type="button" id="btn-detener-camara" class="btn-outline-primary qr-btn" hidden>Detener Cámara</button>
+                            <button type="button" id="btn-detener-camara" class="btn-outline-primary qr-btn" style="display:none;">Detener Cámara</button>
                         </div>
                     </div>
 
@@ -1364,10 +1353,10 @@ if ($es_admin) {
                             $hora_reserva_txt = substr($hora_reserva_txt, 0, 5);
                             ?>
                             <tr data-reserva-id="<?= (int) ($r['id'] ?? 0) ?>" data-hora="<?= htmlspecialchars($hora_reserva_txt, ENT_QUOTES, 'UTF-8') ?>">
-                            <td class="caja-documento" data-label="Documento"><?= htmlspecialchars((string) ($r['documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td class="caja-nombre" data-label="Nombre"><?= htmlspecialchars((string) ($r['nombre_completo'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td class="caja-ficha" data-label="Ficha"><?= htmlspecialchars((string) ($r['ficha_aprendiz'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td data-label="Hora reserva"><?= htmlspecialchars($hora_reserva_txt, ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="caja-documento"><?= htmlspecialchars((string) ($r['documento'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="caja-nombre"><?= htmlspecialchars((string) ($r['nombre_completo'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="caja-ficha"><?= htmlspecialchars((string) ($r['ficha_aprendiz'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars($hora_reserva_txt, ENT_QUOTES, 'UTF-8') ?></td>
                                         <td>
                                             <form action="admin_panel.php" method="POST" style="display:inline-block;" onsubmit="return confirm('¿Confirmar este pago?')">
                                                 <?= csrf_field() ?>
@@ -1407,15 +1396,17 @@ if ($es_admin) {
                         <p class="empty-state__text">Las solicitudes de los aprendices aparecerán aquí para su aprobación.</p>
                     </div>
                 <?php else: ?>
-                    <div class="data-table-container table-responsive">
+                    <div class="data-table-container">
                         <table class="data-table">
-                            <?php /* Consolidación de 8 a 5 columnas: las cabeceras previas <th>Estado</th><th>Aprobado por</th><th>Acciones</th> se integran ahora en «Estado / Aprobado por» (4.ª) y «Acciones» (5.ª). */ ?>
                             <thead>
                                 <tr>
                                     <th>Aprendiz</th>
-                                    <th>Monto / Método</th>
-                                    <th>Comprobante</th>
-                                    <th>Estado / Aprobado por</th>
+                                    <th>Monto</th>
+                                    <th>Método</th>
+                                    <th>Referencia</th>
+                                    <th>Fecha</th>
+                                    <th>Estado</th>
+                                    <th>Aprobado por</th>
                                     <th>Acciones</th>
                                 </tr>
                             </thead>
@@ -1424,57 +1415,65 @@ if ($es_admin) {
                                     <?php
                                         $estado_r = (string) ($recarga['estado'] ?? 'pendiente');
                                         $es_pendiente_r = ($estado_r === 'pendiente');
-                                        $metodo_r = (string) ($recarga['metodo'] ?? '');
                                         $estado_r_class = $estado_r === 'aprobada' ? 'status-badge--success' : ($estado_r === 'rechazada' ? 'status-badge--danger' : 'status-badge--warning');
                                         $estado_r_label = $estado_r === 'aprobada' ? 'Aprobada' : ($estado_r === 'rechazada' ? 'Rechazada' : 'Pendiente');
-                                        $metodo_r_label = $metodo_r === 'efectivo' ? 'Efectivo en caja' : ($metodo_r === 'nequi' ? 'Nequi' : ($metodo_r !== '' ? $metodo_r : '—'));
                                     ?>
-                                        <tr>
-                                            <td class="celda-aprendiz" data-label="Aprendiz">
-                                                <strong class="celda-aprendiz__nombre" title="<?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?></strong><br>
-                                                <span class="celda-aprendiz__doc">
-                                                    DOC. <?= htmlspecialchars((string) $recarga['documento'], ENT_QUOTES, 'UTF-8') ?>
-                                                    · Saldo: $<?= number_format((int) $recarga['saldo_cop'], 0, ',', '.') ?>
-                                                </span>
-                                            </td>
-                                            <td class="recarga-monto-metodo" data-label="Monto / Método">
-                                                <strong class="recarga-monto">$<?= number_format((int) $recarga['monto_cop'], 0, ',', '.') ?> COP</strong>
-                                                <span class="recarga-metodo"><?= htmlspecialchars($metodo_r_label, ENT_QUOTES, 'UTF-8') ?></span>
-                                            </td>
-                                            <td class="recarga-comprobante" data-label="Comprobante">
-                                                <?php if (!empty($recarga['comprobante_ruta'])): ?>
-                                                    <a class="comprobante-link" href="ver_comprobante.php?id=<?= (int) $recarga['id'] ?>" target="_blank" rel="noopener noreferrer" title="<?= !empty($recarga['referencia']) ? 'Referencia: ' . htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') : 'Ver comprobante' ?>">Ver pantallazo</a>
-                                                <?php else: ?>
-                                                    <span class="recarga-vacio">—</span>
+                                    <tr>
+                    <td class="celda-aprendiz">
+                        <strong class="celda-aprendiz__nombre" title="<?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $recarga['nombre_completo'], ENT_QUOTES, 'UTF-8') ?></strong><br>
+                                            <span class="celda-aprendiz__doc">
+                                                DOC. <?= htmlspecialchars((string) $recarga['documento'], ENT_QUOTES, 'UTF-8') ?>
+                                                · Saldo: $<?= number_format((int) $recarga['saldo_cop'], 0, ',', '.') ?>
+                                            </span>
+                                        </td>
+                                        <td style="font-weight: 700; font-variant-numeric: tabular-nums;">
+                                            $<?= number_format((int) $recarga['monto_cop'], 0, ',', '.') ?> COP
+                                        </td>
+                                        <td><?= ($recarga['metodo'] ?? '') === 'efectivo' ? 'Efectivo en caja' : htmlspecialchars((string) ($recarga['metodo'] ?? '—'), ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td style="max-width: 180px; word-break: break-word;">
+                                            <?= !empty($recarga['referencia']) ? htmlspecialchars((string) $recarga['referencia'], ENT_QUOTES, 'UTF-8') : '—' ?>
+                                            <?php if (!empty($recarga['comprobante_ruta'])): ?>
+                                                <a class="comprobante-link" href="ver_comprobante.php?id=<?= (int) $recarga['id'] ?>"
+                                                   target="_blank" rel="noopener noreferrer">Ver pantallazo</a>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td style="white-space: nowrap;">
+                                            <?php if (!empty($recarga['creado_en'])): ?>
+                                                <?= htmlspecialchars(date('d/m/Y h:i A', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?>
+                                            <?php else: ?>
+                                                —
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <span class="status-badge <?= $estado_r_class ?>">
+                                                <?= $estado_r_label ?>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <?php if (!empty($recarga['aprobador_nombre'])): ?>
+                                                <?= htmlspecialchars((string) $recarga['aprobador_nombre'], ENT_QUOTES, 'UTF-8') ?>
+                                                <?php if (!empty($recarga['procesado_en'])): ?>
+                                                    <br><span style="font-size:0.75rem;color:var(--text-secondary);"><?= htmlspecialchars(date('d/m/Y h:i A', strtotime((string) $recarga['procesado_en'])), ENT_QUOTES, 'UTF-8') ?></span>
                                                 <?php endif; ?>
-                                            </td>
-                                            <td class="recarga-estado" data-label="Estado / Aprobado por">
-                                                <span class="status-badge <?= $estado_r_class ?>"><?= $estado_r_label ?></span>
-                                                <?php if (!empty($recarga['creado_en'])): ?>
-                                                    <span class="recarga-fecha"><?= htmlspecialchars(date('d/m/Y h:i A', strtotime((string) $recarga['creado_en'])), ENT_QUOTES, 'UTF-8') ?></span>
-                                                <?php endif; ?>
-                                                <?php if (!empty($recarga['aprobador_nombre'])): ?>
-                                                    <span class="recarga-aprobador">Aprobado por: <span class="recarga-aprobador__nombre"><?= htmlspecialchars((string) $recarga['aprobador_nombre'], ENT_QUOTES, 'UTF-8') ?></span></span>
-                                                    <?php if (!empty($recarga['procesado_en'])): ?>
-                                                        <span class="recarga-aprobador__fecha"><?= htmlspecialchars(date('d/m/Y h:i A', strtotime((string) $recarga['procesado_en'])), ENT_QUOTES, 'UTF-8') ?></span>
-                                                    <?php endif; ?>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td class="recarga-celda-acciones" data-label="Acciones">
-                                                <?php if ($es_pendiente_r): ?>
-                                                    <form method="POST" action="procesar_recarga.php" class="recarga-acciones">
-                                                        <?= csrf_field() ?>
-                                                        <input type="hidden" name="recarga_id" value="<?= (int) $recarga['id'] ?>">
-                                                        <button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>
-                                                        <button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>
-                                                    </form>
-                                                <?php elseif ($estado_r === 'aprobada'): ?>
-                                                    <span class="status-badge status-badge--success">✓ Aprobada</span>
-                                                <?php else: ?>
-                                                    <span class="status-badge status-badge--danger">✗ Rechazada</span>
-                                                <?php endif; ?>
-                                            </td>
-                                        </tr>
+                                            <?php else: ?>
+                                                <span style="color: var(--text-secondary);">—</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($es_pendiente_r): ?>
+                                                <form method="POST" action="procesar_recarga.php" class="recarga-acciones">
+                                                    <?= csrf_field() ?>
+                                                    <input type="hidden" name="recarga_id" value="<?= (int) $recarga['id'] ?>">
+                                                    <button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>
+                                                    <button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>
+                                                </form>
+                                            <?php elseif ($estado_r === 'aprobada'): ?>
+                                                <span class="status-badge status-badge--success">✓ Aprobada</span>
+                                            <?php else: ?>
+                                                <span class="status-badge status-badge--danger">✗ Rechazada</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
                                 <?php endforeach; ?>
                             </tbody>
                         </table>
@@ -2415,9 +2414,8 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
         } else {
           // Rojo reservado para firma HMAC inválida (422), reserva no pagada o
           // token manipulado; cualquier otro error de validación.
-          console.warn('[QR] Validación rechazada:', { code: json.code, error: json.error, status: result.status });
- var mensajeQr = 'No se pudo validar el QR. Verifica tu conexión e intenta de nuevo; si persiste, registra el canje manualmente con el código de la ficha.';
-          showFeedback('error', '❌ QR RECHAZADO', mensajeQr, '');
+          var motivo = json.error || json.code || ('Error HTTP ' + result.status);
+          showFeedback('error', '❌ QR RECHAZADO', String(motivo), '');
           if (navigator.vibrate) { try { navigator.vibrate([150, 80, 150]); } catch(e){} }
           beepError();
         }
@@ -2435,8 +2433,7 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     function startCamera() {
       if (cameraActive) return;
       if (typeof Html5Qrcode === 'undefined') {
-        console.warn('[QR] Lector no disponible: assets/js/html5-qrcode.min.js');
- showFeedback('error', 'No se pudo cargar el lector QR.', 'No se pudo cargar el lector de QR. Recarga la página; si el problema continúa, registra el canje con el código de la ficha.');
+        showFeedback('error', 'No se pudo cargar el lector QR.', 'Verifica que assets/js/html5-qrcode.min.js esté disponible.');
         return;
       }
 
@@ -2473,8 +2470,8 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
         return html5QrCode.start(cameraConfig, scanConfig, onScanSuccess, onScanFailure)
           .then(function() {
             cameraActive = true;
-            btnActivar.hidden = true;
-            btnDetener.hidden = false;
+            btnActivar.style.display = 'none';
+            btnDetener.style.display = '';
             showFeedback('info', 'Cámara activa.', 'Apunta al código QR del comprobante.');
           })
           .catch(function(err) {
@@ -2492,17 +2489,9 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
               if (allowFallback) {
                 return startWithConfig(fallbackCameraConfig, false);
               }
-              btnActivar.hidden = false;
-              btnDetener.hidden = true;
-              var detail;
- if (err && err.name === 'NotAllowedError') {
- detail = 'Permiso de cámara bloqueado en el navegador. Habilítalo o registra el canje manualmente con el código de la ficha.';
- } else if (err && err.name === 'NotFoundError') {
- detail = 'No se detectó ninguna cámara. Registra el canje manualmente con el código de la ficha.';
- } else {
- detail = 'No se pudo activar la cámara.';
- }
- console.warn('[QR] Error de cámara:', err);
+              btnActivar.style.display = '';
+              btnDetener.style.display = 'none';
+              var detail = (err && err.name) ? (err.name + (err.message ? ': ' + err.message : '')) : 'Verifica permisos del navegador.';
               showFeedback('error', 'No se pudo activar la cámara.', detail);
             });
           });
@@ -2514,15 +2503,15 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     function stopCamera() {
       if (!html5QrCode || !cameraActive) {
         cameraActive = false;
-        btnActivar.hidden = false;
-        btnDetener.hidden = true;
+        btnActivar.style.display = '';
+        btnDetener.style.display = 'none';
         return;
       }
       html5QrCode.stop().then(function() { return html5QrCode.clear(); }).catch(function(){}).then(function() {
         cameraActive = false;
         html5QrCode = null;
-        btnActivar.hidden = false;
-        btnDetener.hidden = true;
+        btnActivar.style.display = '';
+        btnDetener.style.display = 'none';
         showFeedback('info', 'Cámara detenida.', 'Puedes activarla nuevamente cuando lo necesites.');
       });
     }
@@ -2554,20 +2543,6 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     var POLL_MS = 4000;
     var timer = null;
     var actualizando = false;
- var fallosPoll = 0;
-
- function marcarFalloConexion() {
- fallosPoll++;
- if (fallosPoll < 2) return;
- var aviso = document.getElementById('aviso-conexion');
- if (aviso) aviso.hidden = false;
- }
-
- function marcarConexionOk() {
- fallosPoll = 0;
- var aviso = document.getElementById('aviso-conexion');
- if (aviso) aviso.hidden = true;
- }
 
     function esRolConContadores() {
       var el = document.getElementById('stat-total');
@@ -2619,59 +2594,59 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
       if (contenedor && contenedor.dataset.pollSnap === String(total)) return;
       if (contenedor) contenedor.remove();
 
- var csrfMeta = document.querySelector('meta[name="csrf-token"]');
- var csrfAttr = document.querySelector('.recarga-acciones input[type=hidden][name=csrf_token], .recarga-acciones input[type=hidden][name=csrftoken], .recarga-acciones input[type=hidden][name=codigo_csrf]');
- var csrfValue = csrfAttr ? csrfAttr.getAttribute('value') : (csrfMeta ? csrfMeta.getAttribute('content') : (window.CSRF_TOKEN || ''));
- var csrfName = csrfAttr ? (csrfAttr.getAttribute('name') || 'csrf_token') : 'csrf_token';
+      var csrfAttr = document.querySelector('.recarga-acciones input[type=hidden][name=csrftoken], .recarga-acciones input[type=hidden][name=codigo_csrf]');
+      var csrfValue = csrfAttr ? csrfAttr.getAttribute('value') : (window.CSRF_TOKEN || '');
+      var csrfName = csrfAttr ? (csrfAttr.getAttribute('name') || 'csrftoken') : 'csrftoken';
 
- var html = '<div class="data-table-container table-responsive"><table class="data-table"><thead><tr>' +
- '<th>Aprendiz</th><th>Monto / Método</th><th>Comprobante</th><th>Estado / Aprobado por</th><th>Acciones</th>' +
- '</tr></thead><tbody>';
- lista.forEach(function(r) {
- var doc = r.documento ? 'DOC. ' + escapeHtmlHtml(r.documento) : '';
- var saldo = '$' + Number(r.saldo_cop || 0).toLocaleString('es-CO');
- var metodo = r.metodo === 'efectivo' ? 'Efectivo en caja' : (r.metodo === 'nequi' ? 'Nequi' : escapeHtmlHtml(r.metodo || '—'));
- var fecha = r.creado_en ? escapeHtmlHtml(r.creado_en) : '';
- var estado = escapeHtmlHtml(r.estado || 'pendiente');
- var estadoClass = estado === 'aprobada' ? 'status-badge--success' : (estado === 'rechazada' ? 'status-badge--danger' : 'status-badge--warning');
- var estadoLabel = estado === 'aprobada' ? 'Aprobada' : (estado === 'rechazada' ? 'Rechazada' : 'Pendiente');
- var comprobante = '<span class="recarga-vacio">—</span>';
- if (r.comprobante_ruta) {
- comprobante = '<a class="comprobante-link" href="ver_comprobante.php?id=' + Number(r.id || 0) + '" target="_blank" rel="noopener noreferrer"' +
- (r.referencia ? ' title="Referencia: ' + escapeAttr(r.referencia) + '"' : '') + '>Ver pantallazo</a>';
- }
- var aprobador = '';
- if (r.aprobador_nombre) {
- aprobador = '<span class="recarga-aprobador">Aprobado por: <span class="recarga-aprobador__nombre">' + escapeHtmlHtml(r.aprobador_nombre) + '</span></span>';
- if (r.procesado_en) {
- aprobador += '<span class="recarga-aprobador__fecha">' + escapeHtmlHtml(r.procesado_en) + '</span>';
- }
- }
- var accion = '';
- if (estado === 'pendiente') {
- accion = '<form method="POST" action="procesar_recarga.php" class="recarga-acciones">' +
- '<input type="hidden" name="' + escapeHtmlHtml(csrfName) + '" value="' + escapeHtmlHtml(csrfValue) + '">' +
- '<input type="hidden" name="recarga_id" value="' + Number(r.id || 0) + '">' +
- '<button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>' +
- '<button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>' +
- '</form>';
- } else if (estado === 'aprobada') {
- accion = '<span class="status-badge status-badge--success">✓ Aprobada</span>';
- } else {
- accion = '<span class="status-badge status-badge--danger">✗ Rechazada</span>';
- }
- html += '<tr>' +
- '<td class="celda-aprendiz" data-label="Aprendiz"><strong class="celda-aprendiz__nombre" title="' + escapeAttr(r.nombre_completo || '') + '">' + escapeHtmlHtml(r.nombre_completo || '') + '</strong><br>' +
- '<span class="celda-aprendiz__doc">' + doc + ' · Saldo: ' + saldo + '</span></td>' +
- '<td class="recarga-monto-metodo" data-label="Monto / Método"><strong class="recarga-monto">$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + ' COP</strong>' +
- '<span class="recarga-metodo">' + metodo + '</span></td>' +
- '<td class="recarga-comprobante" data-label="Comprobante">' + comprobante + '</td>' +
- '<td class="recarga-estado" data-label="Estado / Aprobado por"><span class="status-badge ' + estadoClass + '">' + estadoLabel + '</span>' +
- (fecha ? '<span class="recarga-fecha">' + fecha + '</span>' : '') +
- aprobador + '</td>' +
- '<td class="recarga-celda-acciones" data-label="Acciones">' + accion + '</td>' +
- '</tr>';
- });
+      var html = '<div class="data-table-container"><table class="data-table"><thead><tr>' +
+        '<th>Aprendiz</th><th>Monto</th><th>Método</th><th>Referencia</th><th>Fecha</th><th>Estado</th><th>Aprobado por</th><th>Acciones</th>' +
+        '</tr></thead><tbody>';
+      lista.forEach(function(r) {
+        var doc = r.documento ? 'DOC. ' + escapeHtmlHtml(r.documento) : '';
+        var saldo = '$' + Number(r.saldo_cop || 0).toLocaleString('es-CO');
+        var ref = r.referencia ? escapeHtmlHtml(r.referencia) : '—';
+        if (r.comprobante_ruta) {
+          ref += ' <a class="comprobante-link" href="ver_comprobante.php?id=' + Number(r.id || 0) + '" target="_blank" rel="noopener noreferrer">Ver pantallazo</a>';
+        }
+        var fecha = r.creado_en ? escapeHtmlHtml(r.creado_en) : '';
+        var estado = escapeHtmlHtml(r.estado || 'pendiente');
+        var estadoClass = estado === 'aprobada' ? 'status-badge--success' : (estado === 'rechazada' ? 'status-badge--danger' : 'status-badge--warning');
+        var estadoLabel = estado === 'aprobada' ? 'Aprobada' : (estado === 'rechazada' ? 'Rechazada' : 'Pendiente');
+        var aprobador = '';
+        if (r.aprobador_nombre) {
+          aprobador = escapeHtmlHtml(r.aprobador_nombre);
+          if (r.procesado_en) {
+            aprobador += '<br><span style="font-size:0.75rem;color:var(--text-secondary);">' + escapeHtmlHtml(r.procesado_en) + '</span>';
+          }
+        } else {
+          aprobador = '<span style="color: var(--text-secondary);">—</span>';
+        }
+        var accion = '';
+        if (estado === 'pendiente') {
+          accion = '<form method="POST" action="procesar_recarga.php" class="recarga-acciones">' +
+            '<input type="hidden" name="' + escapeHtmlHtml(csrfName) + '" value="' + escapeHtmlHtml(csrfValue) + '">' +
+            '<input type="hidden" name="recarga_id" value="' + Number(r.id || 0) + '">' +
+            '<button type="submit" name="accion" value="aprobar" class="btn-primary recarga-acciones__btn">Aprobar</button>' +
+            '<button type="submit" name="accion" value="rechazar" class="btn-outline-primary recarga-acciones__btn recarga-acciones__btn--rechazar">Rechazar</button>' +
+          '</form>';
+        } else if (estado === 'aprobada') {
+          accion = '<span class="status-badge status-badge--success">✓ Aprobada</span>';
+        } else {
+          accion = '<span class="status-badge status-badge--danger">✗ Rechazada</span>';
+        }
+        html += '<tr>' +
+          '<td class="celda-aprendiz"><strong class="celda-aprendiz__nombre" title="' + escapeAttr(r.nombre_completo || '') + '">' + escapeHtmlHtml(r.nombre_completo || '') + '</strong><br>' +
+          '<span class="celda-aprendiz__doc">' + doc + ' · Saldo: ' + saldo + '</span></td>' +
+          '<td><strong>$' + Number(r.monto_cop || 0).toLocaleString('es-CO') + '</strong></td>' +
+          '<td>' + (r.metodo === 'efectivo' ? 'Efectivo en caja' : escapeHtmlHtml(r.metodo || '—')) + '</td>' +
+          '<td>' + ref + '</td>' +
+          '<td>' + fecha + '</td>' +
+          '<td><span class="status-badge ' + estadoClass + '">' + estadoLabel + '</span></td>' +
+          '<td>' + aprobador + '</td>' +
+          '<td>' + accion + '</td>' +
+        '</tr>';
+      });
+      html += '</tbody></table></div>';
       var nuevo = document.createElement('div');
       nuevo.innerHTML = html;
       var nodo = nuevo.firstElementChild;
@@ -2715,8 +2690,7 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     return res.json();
     })
     .then(function(json) {
-    if (!json || json.success !== true) { marcarFalloConexion(); return; }
- marcarConexionOk();
+    if (!json || json.success !== true) return;
     // 'Fichas de Hoy' y 'Pendientes en Caja' se reconcilian en sitio; ninguna
     // de estas funciones toca document.activeElement.
     var live = window.AdminFichasHoy || null;
@@ -2730,7 +2704,7 @@ window.ADMIN_FICHAS_HOY = <?= json_encode($fichas_hoy_index, JSON_UNESCAPED_UNIC
     renderRecargasPendientes(json.recargas_pendientes);
     }
     })
-    .catch(function() { marcarFalloConexion(); })
+    .catch(function() { /* silencio: reintento en el próximo ciclo */ })
     .then(function() {
     if (corte) clearTimeout(corte);
     actualizando = false;

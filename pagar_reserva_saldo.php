@@ -89,10 +89,10 @@ try {
     $nuevo_saldo = BilleteraModel::descontarSaldoAlmuerzo($pdo, $id_usuario, BilleteraModel::COSTO_ALMUERZO);
 
     // 4. Actualizar reserva: pagada y marcada como pagada con saldo
-    $stmtUp = $pdo->prepare("UPDATE reservas SET estado = 'pagado', usar_saldo = 1 WHERE id = ?");
+    $stmtUp = $pdo->prepare("UPDATE reservas SET estado = 'pagado' WHERE id = ? AND estado = 'pendiente'");
     $stmtUp->execute([$reserva_id]);
     if ($stmtUp->rowCount() !== 1) {
-        throw new RuntimeException('No se pudo actualizar el estado de la reserva.', 409);
+        throw new Exception('La reserva ya fue procesada o cambió de estado.', 409);
     }
 
     // 5. Auditoría

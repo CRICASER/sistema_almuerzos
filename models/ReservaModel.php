@@ -23,6 +23,8 @@ if (!defined('CUPO_DIARIO_DEFAULT')) {
 
 class ReservaModel
 {
+    public const MAX_INTENTOS_DEADLOCK = 3;
+
     /**
      * Obtiene la reserva activa del usuario para la fecha indicada (si existe).
      *
@@ -54,9 +56,9 @@ class ReservaModel
     /**
      * Crea una reserva de forma transaccional (serializable por fila de cupos).
      *
-     * Dentro de la transacción: libera vencidas, verifica reserva activa del usuario,
-     * asegura/bloquea cupos_dia (FOR UPDATE), genera QR criptográfico, cobra saldo si
-     * aplica, inserta la reserva y actualiza consecutivo.
+     * Reintenta hasta MAX_INTENTOS_DEADLOCK veces cuando InnoDB aborta por
+     * deadlock (1213 / SQLSTATE 40001), con espera progresiva. El intento real
+     * vive en crearReservaTransaccionalIntento().
      *
      * @param PDO $pdo
      * @param int $idUsuario
@@ -65,9 +67,84 @@ class ReservaModel
      *                            el modelo genera su propio token/valor firmado internamente.
      * @param bool $usarSaldo Si true, cobra $2.000 del saldo dentro de la misma transacción.
      * @return array Datos de la reserva creada
-     * @throws Exception (402 saldo insuficiente, 409 conflicto, 500 otro)
+     * @throws Exception (402 saldo insuficiente, 409 conflicto, 503 deadlock agotado, 500 otro)
      */
     public static function crearReservaTransaccional(PDO $pdo, int $idUsuario, string $fecha, string $qrTokenHash, bool $usarSaldo = false): array
+    {
+        $intento = 0;
+        while (true) {
+            $intento++;
+            try {
+                return self::crearReservaTransaccionalIntento($pdo, $idUsuario, $fecha, $qrTokenHash, $usarSaldo);
+            } catch (Throwable $e) {
+                $esDeadlock = self::esDeadlock($e);
+                if ($intento < self::MAX_INTENTOS_DEADLOCK && $esDeadlock) {
+                    error_log('[RESERVA DEADLOCK RETRY] intento ' . $intento . ' de ' . self::MAX_INTENTOS_DEADLOCK . ': ' . $e->getMessage());
+                    usleep($intento * 50000);
+                    continue;
+                }
+                if ($esDeadlock) {
+                    error_log('[RESERVA DEADLOCK AGOTADO] ' . $e->getMessage());
+                    throw new Exception('El sistema está recibiendo muchas solicitudes al mismo tiempo. Intenta de nuevo en unos segundos.', 503, $e);
+                }
+                throw $e;
+            }
+        }
+    }
+
+    /**
+     * Recorre la cadena de excepciones para detectar un deadlock de InnoDB.
+     */
+    private static function esDeadlock(Throwable $e): bool
+    {
+        $actual = $e;
+        $profundidad = 0;
+        while ($actual !== null && $profundidad < 10) {
+            $codigo = (string) $actual->getCode();
+            $driverCode = ($actual instanceof PDOException) ? (int) ($actual->errorInfo[1] ?? 0) : 0;
+            $mensaje = $actual->getMessage();
+            if ($codigo === '40001'
+                || $driverCode === 1213
+                || stripos($mensaje, 'Deadlock found') !== false
+                || stripos($mensaje, 'Serialization failure') !== false) {
+                return true;
+            }
+            $actual = $actual->getPrevious();
+            $profundidad++;
+        }
+        return false;
+    }
+
+    /**
+     * Detecta la violación del UNIQUE de reserva activa, sin confundirla con
+     * otros índices únicos (código de ficha o token QR).
+     */
+    private static function esViolacionUnicoReservaActiva(Throwable $e): bool
+    {
+        $actual = $e;
+        $profundidad = 0;
+        while ($actual !== null && $profundidad < 10) {
+            if ($actual instanceof PDOException
+                && (string) $actual->getCode() === '23000'
+                && (int) ($actual->errorInfo[1] ?? 0) === 1062) {
+                $mensaje = $actual->getMessage();
+                if (stripos($mensaje, 'uq_reservas_fecha_usuario_activa') !== false
+                    || stripos($mensaje, 'uq_reservas_usuario_activa_dia') !== false) {
+                    return true;
+                }
+            }
+            $actual = $actual->getPrevious();
+            $profundidad++;
+        }
+        return false;
+    }
+
+    /**
+     * Un intento transaccional de creación de reserva.
+     *
+     * @throws Exception
+     */
+    private static function crearReservaTransaccionalIntento(PDO $pdo, int $idUsuario, string $fecha, string $qrTokenHash, bool $usarSaldo = false): array
     {
         try {
             $pdo->beginTransaction();
@@ -240,6 +317,10 @@ class ReservaModel
             if (in_array($code, [400, 402, 409, 422], true)) {
                 throw new Exception($e->getMessage(), $code, $e);
             }
+            if (self::esViolacionUnicoReservaActiva($e)) {
+                error_log('[RESERVA UNIQUE ACTIVA] ' . $e->getMessage());
+                throw new Exception('Ya tienes una reserva activa para hoy', 409, $e);
+            }
             error_log('[RESERVA MODEL ERROR] ' . $e->getMessage());
             throw new Exception('Error creando la reserva.', 500, $e);
         }
@@ -333,4 +414,3 @@ class ReservaModel
         }
     }
 }
-
