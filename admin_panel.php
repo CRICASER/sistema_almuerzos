@@ -603,9 +603,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// 3. Extraer y limpiar mensajes Flash
-$flash = $_SESSION['flash'] ?? $_SESSION['flash_message'] ?? null;
-unset($_SESSION['flash'], $_SESSION['flash_message']);
 
 // 4. Filtros de búsqueda y parámetros de paginación
 //
@@ -1129,29 +1126,7 @@ if ($es_admin) {
             </div>
 
             <!-- Mensajes Flash de Alerta -->
-            <?php if ($flash): ?>
-                <?php
-                    $tipo = strtolower($flash['tipo']);
-                    $alert_class = match($tipo) {
-                        'danger', 'error' => 'alert-box-danger',
-                        'warning'         => 'alert-box-warning',
-                        'success', 'exito'=> 'alert-box-success',
-                        default           => 'alert-box-warning'
-                    };
-                ?>
-                <div class="alert-box alert-flash <?= $alert_class ?>" role="alert">
-                    <p class="alert-title">
-                        <?php if ($tipo === 'danger' || $tipo === 'error'): ?>
-                            ALERTA DE VALIDACIÓN
-                        <?php elseif ($tipo === 'success' || $tipo === 'exito'): ?>
-                            OPERACIÓN EXITOSA
-                        <?php else: ?>
-                            INFORMACIÓN DE LA FICHA
-                        <?php endif; ?>
-                    </p>
-                    <p class="alert-text"><?= htmlspecialchars($flash['texto'], ENT_QUOTES, 'UTF-8') ?></p>
-                </div>
-            <?php endif; ?>
+<?php $flash_modo = 'admin'; require __DIR__ . '/views/partials/flash.php'; ?>
 
            <?php if ($error_indicadores): ?>
 <!-- Fallo al cargar métricas: los valores se muestran en cero y no son reales. -->

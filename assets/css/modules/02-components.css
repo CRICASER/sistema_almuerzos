@@ -1,0 +1,812 @@
+/* ==========================================================================
+   MODULO 02 - Componentes compartidos (logo, botones, formularios, alertas, badges)
+   Origen: assets/css/estilos.css - Orden de carga: 01 a 05
+   Edita este modulo y ejecuta: php scripts/build_css.php
+   ========================================================================== */
+
+/* --- 3. IDENTIDAD INSTITUCIONAL (LOGO SENA) --- */
+.logo-container {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-12);
+}
+
+.logo-sena {
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+}
+
+.logo-divider {
+    width: 1px;
+    height: 20px;
+    background-color: var(--border-color);
+}
+
+.logo-text {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+/* --- 4. BOTONES Y ACCIONES (ACCESIBILIDAD WCAG AA Y TACTIL COMODO) --- */
+.btn-primary {
+    min-height: 44px;
+    padding: var(--space-12) var(--space-16);
+    background-color: var(--sena-green-btn);
+    color: var(--text-inverted);
+    border: 1px solid var(--sena-green-btn);
+    border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-card);
+    transition: all 0.2s ease;
+}
+
+.btn-primary:hover,
+.btn-primary:focus-visible {
+    background-color: #1b5e20;
+    border-color: #1b5e20;
+    box-shadow: 0 4px 10px rgba(27, 94, 32, 0.2);
+    transform: translateY(-1px);
+    outline: none;
+}
+
+/* Anillo de foco visible (accesibilidad) sobre el verde institucional */
+.btn-primary:focus-visible {
+    box-shadow: 0 4px 10px rgba(27, 94, 32, 0.2), 0 0 0 3px rgba(46, 125, 50, 0.3);
+}
+
+.btn-primary:active {
+    transform: translateY(0);
+    box-shadow: var(--shadow-card);
+}
+
+/* Botón deshabilitado: superficie neutra, texto legible y sin hover (F32). */
+.btn-primary:disabled,
+.btn-primary[aria-disabled="true"] {
+background-color: var(--bg-canvas);
+color: var(--text-secondary);
+border-color: var(--border-strong);
+box-shadow: none;
+cursor: not-allowed;
+transform: none;
+white-space: normal;
+overflow-wrap: anywhere;
+}
+
+.btn-primary:disabled:hover,
+.btn-primary:disabled:focus-visible,
+.btn-primary[aria-disabled="true"]:hover,
+.btn-primary[aria-disabled="true"]:focus-visible {
+background-color: var(--bg-canvas);
+border-color: var(--border-strong);
+box-shadow: none;
+transform: none;
+}
+
+.btn-full {
+    width: 100%;
+}
+
+.btn-dark {
+    min-height: 44px;
+    width: 100%;
+    padding: var(--space-12) var(--space-16);
+    background-color: var(--sena-green-dark);
+    color: var(--text-inverted);
+    border: 1px solid var(--sena-green-dark);
+    border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-card);
+    transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-dark:hover,
+.btn-dark:focus-visible {
+    opacity: 0.94;
+    outline: none;
+}
+
+.btn-outline-primary {
+    min-height: 44px;
+    width: 100%;
+    padding: var(--space-12) var(--space-16);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-card);
+    transition: all 0.2s ease;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus-visible {
+    border-color: var(--sena-green-btn);
+    color: var(--sena-green-btn);
+    background-color: var(--sena-green-surface);
+    outline: none;
+}
+
+.btn-text-danger {
+    display: block;
+    background: transparent;
+    border: none;
+    color: var(--danger-accent);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    padding: var(--space-12) 0;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.btn-text-danger:hover,
+.btn-text-danger:focus-visible {
+    text-decoration: underline;
+    outline: none;
+}
+
+.btn-salir {
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background-color: transparent;
+    color: var(--text-inverted);
+    text-decoration: none;
+    padding: var(--space-4) var(--space-12);
+    border-radius: var(--radius-xs);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-salir:hover,
+.btn-salir:focus-visible {
+    background-color: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.7);
+    outline: none;
+}
+
+/* --- 5. CONTROL SEGMENTADO (PESTAÑAS NEQUI / EFECTIVO / JORNADA) --- */
+.segmented-control {
+    display: flex;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xs);
+    background-color: var(--bg-surface);
+    overflow: hidden;
+    margin-top: var(--space-8);
+}
+
+.segment-option {
+    flex: 1;
+    cursor: pointer;
+    text-align: center;
+    user-select: none;
+    border-right: 1px solid var(--border-color);
+}
+
+.segment-option:last-child {
+    border-right: none;
+}
+
+.segment-option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.segment-option span {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 40px;
+    padding: var(--space-8) var(--space-12);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    background-color: var(--bg-surface);
+    transition: all 0.15s ease;
+}
+
+/* Pestaña Activa: Verde Oscuro Sólido */
+.segment-option input[type="radio"]:checked + span {
+    background-color: var(--sena-green-dark);
+    color: var(--text-inverted);
+}
+
+/* Header Móvil y Encabezados */
+.app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-16) var(--space-24);
+    background-color: var(--sena-green-dark);
+    color: var(--text-inverted);
+    border-bottom: 1px solid var(--sena-green-dark);
+}
+
+.app-header .logo-sena {
+    color: var(--text-inverted);
+}
+
+.app-header .logo-divider {
+    background-color: rgba(255, 255, 255, 0.3);
+}
+
+.app-header .logo-text {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.app-header-simple {
+    display: flex;
+    align-items: center;
+    padding: var(--space-16) var(--space-24);
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+}
+
+.back-link {
+    text-decoration: none;
+    color: var(--text-primary);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.header-info-text {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: normal;
+    text-transform: uppercase;
+}
+
+.page-header {
+    margin-bottom: var(--space-24);
+}
+
+.page-title {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+
+.page-subtitle {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: normal;
+    text-transform: none;
+    margin-top: var(--space-8);
+}
+
+/* --- 9. BANNERS Y FACTURA DE PAGO --- */
+.alert-box-warning,
+.alert-banner {
+    background-color: #fffbeb;
+    border: 1px solid #fef3c7;
+    border-left: 4px solid var(--warning-accent);
+    border-radius: var(--radius-sm);
+    padding: var(--space-16) var(--space-24);
+    margin-bottom: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+.alert-box-success {
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid var(--sena-green-btn);
+    border-radius: var(--radius-sm);
+    padding: var(--space-12) var(--space-16);
+    margin-bottom: var(--space-16);
+    color: #14532d;
+    box-shadow: var(--shadow-card);
+}
+
+.alert-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #92400e;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin-bottom: var(--space-4);
+}
+
+.alert-text {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #78350f;
+    line-height: 1.45;
+    text-transform: none;
+}
+
+.status-text-red {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--danger-accent);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin-bottom: var(--space-8);
+}
+
+.alert-box-danger {
+    background-color: #fef2f2;
+    border: 1px solid #fee2e2;
+    border-left: 4px solid var(--danger-accent);
+    border-radius: var(--radius-sm);
+    padding: var(--space-24);
+    margin-bottom: var(--space-24);
+    text-align: left;
+    box-shadow: var(--shadow-card);
+}
+/* Banner flash: título + texto con contraste por tipo y envoltura segura. */
+.alert-box {
+ display: flex;
+ flex-direction: column;
+ gap: var(--space-4);
+ padding: var(--space-16);
+ margin-bottom: var(--space-16);
+ min-width: 0;
+ text-align: left;
+}
+
+.alert-box[hidden] {
+display: none !important;
+}
+
+.alert-box--tight {
+margin-bottom: var(--space-16);
+}
+
+.alert-box .alert-title {
+ margin-bottom: 0;
+}
+
+.alert-box .alert-text {
+ overflow-wrap: break-word;
+ word-break: normal;
+ min-width: 0;
+}
+
+.alert-box-danger .alert-title,
+.alert-box-danger .alert-text {
+ color: var(--danger-strong);
+}
+
+.alert-box-success .alert-title,
+.alert-box-success .alert-text {
+ color: var(--sena-green-dark);
+}
+.danger-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #991b1b;
+    line-height: 1.25;
+    margin-bottom: var(--space-8);
+    letter-spacing: -0.02em;
+}
+
+.danger-text {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #7f1d1d;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+}
+
+/* --- 11. FORMULARIOS HUMANIZADOS Y ACCESIBLES --- */
+.input-group {
+    margin-bottom: var(--space-24);
+    display: flex;
+    flex-direction: column;
+}
+
+.input-group label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: var(--space-8);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.input-group input {
+    font-size: 0.9375rem;
+    padding: var(--space-8) 0;
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    background: transparent;
+    outline: none;
+    color: var(--text-primary);
+    border-radius: 0;
+    transition: border-bottom-color 0.2s ease;
+}
+
+.input-group input:focus {
+    border-bottom: 2px solid var(--sena-green-btn);
+}
+
+.forgot-password-row {
+    text-align: right;
+    margin-bottom: var(--space-24);
+}
+
+.forgot-link {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    text-decoration: underline;
+    transition: color 0.2s ease;
+}
+
+.forgot-link:hover,
+.forgot-link:focus-visible {
+    color: var(--sena-green-btn);
+}
+
+.register-row {
+    text-align: center;
+    margin-top: var(--space-24);
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+
+.register-row a {
+    color: var(--sena-green-btn);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.register-row a:hover,
+.register-row a:focus-visible {
+    text-decoration: underline;
+}
+
+/* --- ESTILOS ESPECÍFICOS DEL SIDEBAR REUTILIZABLE --- */
+@media (max-width: 1023px) {
+    .sidebar {
+        display: none;
+    }
+}
+
+.sidebar-header {
+    margin-bottom: var(--space-24);
+    padding-bottom: var(--space-16);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.sidebar-header h2 {
+    font-size: 1.125rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+.nav-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: var(--space-8) var(--space-12);
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border-radius: var(--radius-xs);
+    border-left: 2px solid transparent;
+    transition: all 0.15s ease;
+}
+
+.sidebar-link:hover {
+    background-color: var(--sena-green-surface);
+    color: var(--sena-green-dark);
+    border-left-color: var(--sena-green-dark);
+}
+
+.alert-box-success {
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid var(--sena-green-btn);
+    border-radius: var(--radius-sm);
+    padding: var(--space-16) var(--space-24);
+    margin-bottom: var(--space-24);
+    box-shadow: var(--shadow-card);
+}
+
+/* Insignias de resultado (tablas de movimientos y fichas) */
+.badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.45;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+/* Canjeada / entregado / sesión */
+.badge-success {
+    background-color: #F0FDF4;
+    color: #15803D;
+    border-color: #BBF7D0;
+}
+
+/* Reserva pendiente */
+.badge-warning {
+    background-color: #FFFBEB;
+    color: #B45309;
+    border-color: #FDE68A;
+}
+
+.badge-info {
+    background-color: #EFF6FF;
+    color: #1D4ED8;
+    border-color: #BFDBFE;
+}
+
+.badge-danger {
+    background-color: #FEF2F2;
+    color: #B91C1C;
+    border-color: #FECACA;
+}
+
+.badge-neutral {
+    background-color: #F1F5F9;
+    color: #475569;
+    border-color: #E2E8F0;
+}
+
+@media (max-width: 640px) {
+    .scan-form {
+        padding: var(--space-16);
+    }
+
+    .scan-row {
+        flex-direction: column;
+    }
+
+    .btn-scan {
+        width: 100%;
+        min-height: 48px;
+    }
+
+    .input-qr {
+        min-height: 48px;
+    }
+}
+
+/* ============================================================================
+   19. VISTAS DEL APRENDIZ UNIFICADAS (index.php · menu.php · sidebar.php)
+   Header único, navegación con estado activo, ticket con aire y QR legible.
+   ============================================================================ */
+
+/* --- Identidad del usuario en el header institucional --- */
+.header-user {
+    display: flex;
+    align-items: center;
+    gap: var(--space-16);
+    min-width: 0;
+}
+
+.header-user__identity {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    min-width: 0;
+}
+
+.header-user__greeting {
+    color: var(--text-inverted);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.header-user__role {
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.header-user__logout {
+    margin: 0;
+}
+
+.header-user .btn-salir {
+    cursor: pointer;
+    font-family: inherit;
+}
+
+/* --- Navegación lateral: etiqueta y estado activo --- */
+.sidebar-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: var(--space-8);
+}
+
+.sidebar-link--active,
+.sidebar-link--active:hover {
+    background-color: #F0FDF4;
+    color: #144522;
+    border-left-color: #2e7d32;
+    font-weight: 700;
+}
+
+/* --- Móvil y tablet: la navegación deja de ocultarse --- */
+@media (max-width: 1023px) {
+    .sidebar:not(.admin-sidebar) {
+        display: block;
+        padding: var(--space-8) var(--space-16);
+        background-color: var(--bg-surface);
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .sidebar:not(.admin-sidebar) .sidebar-label {
+        display: none;
+    }
+
+    .sidebar:not(.admin-sidebar) .nav-sidebar {
+        flex-direction: row;
+        gap: var(--space-8);
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .sidebar:not(.admin-sidebar) .nav-sidebar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .sidebar:not(.admin-sidebar) .sidebar-link {
+        border-left: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+        padding: var(--space-8) var(--space-12);
+        white-space: nowrap;
+    }
+
+    .sidebar:not(.admin-sidebar) .sidebar-link--active {
+        border-bottom-color: var(--sena-green-btn);
+    }
+}
+
+@media (max-width: 640px) {
+    .app-header {
+        flex-wrap: wrap;
+        row-gap: var(--space-8);
+        padding: var(--space-12) var(--space-16);
+    }
+
+    .app-header .logo-text {
+        display: none;
+    }
+
+    .header-user {
+        margin-left: auto;
+        gap: var(--space-12);
+    }
+
+    .header-user__greeting {
+        font-size: 0.8125rem;
+        max-width: 140px;
+    }
+
+    .header-user__role {
+        font-size: 0.625rem;
+    }
+
+    .header-user .btn-salir {
+        padding: var(--space-4) var(--space-8);
+        font-size: 0.6875rem;
+    }
+
+}
+/* ==========================================================================
+   19. PULIDO VISUAL DEL DASHBOARD (encabezado, menú, tablas y analítica)
+   ========================================================================== */
+
+/* --- 19.1 Estado activo uniforme: TODOS los enlaces del sidebar ---------- */
+.admin-sidebar .nav-sidebar .admin-tab-link.is-active,
+.admin-sidebar .nav-sidebar .admin-tab-link[aria-selected="true"],
+.admin-sidebar .nav-sidebar .admin-tab-link.is-active:hover,
+.admin-sidebar .nav-sidebar .admin-tab-link[aria-selected="true"]:hover {
+    background-color: #ECFDF5;
+    border-left: 4px solid #0B3B1E;
+    color: #0B3B1E;
+    font-weight: 700;
+    padding-left: calc(var(--space-12) - 2px);
+}
+
+.admin-sidebar .nav-sidebar .admin-tab-link:focus-visible {
+    outline: 2px solid #0B3B1E;
+    outline-offset: 2px;
+}
+
+/* ==========================================================================
+Selector segmentado de pago (Nequi / Efectivo).
+========================================================================== */
+.segmented-control {
+ display: flex !important;
+ border: 1px solid #CBD5E1 !important;
+ border-radius: 8px !important;
+ overflow: hidden !important;
+ width: 100% !important;
+ margin-bottom: 24px !important;
+ box-sizing: border-box !important;
+}
+
+.btn-segment {
+ flex: 1 !important;
+ padding: 14px 12px !important;
+ text-align: center !important;
+ text-decoration: none !important;
+ font-size: 0.875rem !important;
+ font-weight: 600 !important;
+ cursor: pointer !important;
+ transition: all 0.2s ease !important;
+}
+
+.btn-segment.active {
+ background-color: #0B3B1E !important;
+ color: #FFFFFF !important;
+}
+
+.btn-segment.inactive {
+ background-color: #FFFFFF !important;
+ color: #475569 !important;
+}
+
+.btn-segment + .btn-segment {
+ border-left: 1px solid #CBD5E1 !important;
+}

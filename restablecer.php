@@ -215,11 +215,7 @@ $valor_ficha = htmlspecialchars($valor_ficha, ENT_QUOTES, 'UTF-8');
 
 <div class="sr-only" role="status" aria-live="polite"><?= $anuncio_a11y ?></div>
 
-<?php if (isset($flash_texto) && $flash_texto !== ''): ?>
-<div class="<?= $clase_alerta ?>" style="margin-bottom: 16px;">
-<p style="margin: 0; font-size: 0.875rem; font-weight: 600;"><?= htmlspecialchars($flash_texto, ENT_QUOTES, 'UTF-8'); ?></p>
-</div>
-<?php endif; ?>
+<?php $flash_sin_titulo = true; require __DIR__ . '/views/partials/flash.php'; ?>
 
 <div class="restablecer-card">
 <form action="restablecer.php" method="POST" class="form-grid form-grid-restablecer" autocomplete="off">

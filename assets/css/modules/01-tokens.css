@@ -1,0 +1,245 @@
+/* ==========================================================================
+   MODULO 01 - Tokens, reset, tipografia base y utilidades
+   Origen: assets/css/estilos.css - Orden de carga: 01 a 05
+   Edita este modulo y ejecuta: php scripts/build_css.php
+   ========================================================================== */
+
+@view-transition {
+    navigation: auto;
+}
+
+/* ==========================================================================
+   SISTEMA DE ALMUERZOS SUBSIDIADOS SENA
+   SISTEMA DE DISEÑO: ACCESSIBLE & HUMANIZED UI (WCAG AA)
+   Especificaciones: Tipografía accesible (mínimo 12px/0.75rem), radios suaves,
+   profundidad sutil, contraste optimizado y componentes táctiles cómodos.
+   ========================================================================== */
+
+/* --- 0. TRANSICIONES FLUIDAS CROSS-DOCUMENT (SPA FEEL 2026) --- */
+
+.app-header {
+    view-transition-name: header-fijo;
+}
+
+.sidebar {
+    view-transition-name: sidebar-fijo;
+}
+
+/* Animación de entrada de respaldo y accesibilidad */
+@keyframes fadeSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* Animamos únicamente el contenedor principal, jamás elementos estructurales fijos */
+    .app-main, .split-layout, .register-main {
+        animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        will-change: opacity, transform;
+    }
+}
+
+/* Micro-interacciones táctiles ágiles */
+.sidebar-link, .btn-primary, .btn-outline-primary {
+    transition: background-color 0.2s ease, color 0.2s ease, transform 0.1s ease;
+}
+
+.btn-primary:active, .btn-outline-primary:active {
+    transform: scale(0.97);
+}
+
+/* --- 1. VARIABLES INSTITUCIONALES Y RESET BASE --- */
+:root {
+    /* Paleta Institucional SENA (Accesibilidad WCAG AA) */
+    --sena-green-dark: #0a3b18;
+    --sena-green-btn: #2e7d32;
+    --sena-green-btn-hover: #256628;
+    --sena-green-surface: #f2f8f3;
+
+    /* Superficies y Bordes Suaves */
+    --bg-canvas: #f8fafc;
+    --bg-surface: #ffffff;
+    --border-color: #cbd5e1;
+    --border-strong: #94a3b8;
+    --border-dark: #0f172a;
+
+    /* Jerarquía Tipográfica y Contraste */
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --text-inverted: #ffffff;
+
+    /* Alertas y Estados Suaves */
+    --warning-accent: #d97706;
+    --warning-bg: #fffbeb;
+    --danger-accent: #dc2626;
+ --danger-strong: #991b1b;
+    --danger-bg: #fef2f2;
+
+    /* Cuadrícula Base de 8px */
+    --space-4: 4px;
+    --space-8: 8px;
+    --space-12: 12px;
+    --space-16: 16px;
+    --space-24: 24px;
+    --space-32: 32px;
+    --space-48: 48px;
+ /* Desplazamiento de anclas cuando hay banner flash visible */
+ --anchor-flash-offset: 152px;
+
+    /* Radios Suavizados y Humanizados */
+    --radius-none: 0px;
+    --radius-xs: 4px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+
+    /* Sombras Sutiles de Profundidad */
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    min-height: 100vh;
+    line-height: 1.5;
+    font-size: 0.9375rem;
+}
+
+/* --- 2. TIPOGRAFÍA Y UTILITARIOS --- */
+h1, h2, h3, h4 {
+    color: var(--text-primary);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+}
+
+h1 {
+    font-weight: 800;
+}
+
+p {
+    color: var(--text-secondary);
+    line-height: 1.5;
+    font-size: 0.875rem;
+}
+
+.divider {
+    border: none;
+    border-top: 1px solid var(--border-color);
+    margin: var(--space-16) 0;
+}
+
+.mb-4 {
+    margin-bottom: var(--space-16);
+}
+
+/* --- 6. CONTENEDOR Y LAYOUTS (MOBILE-FIRST Y ESCRITORIO ASIMÉTRICO) --- */
+.app-container {
+    width: 100%;
+    min-height: 100vh;
+    background-color: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+}
+
+.flex-between {
+    justify-content: space-between;
+}
+
+
+.app-main {
+    padding: var(--space-24);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+@media (min-width: 769px) {
+ :root {
+ --anchor-flash-offset: 108px;
+ }
+}
+
+/* --- 14. RESPONSIVE Y LAYOUT ESCRITORIO ASIMÉTRICO (1024PX+) --- */
+
+/* Celulares y Tablets (< 1024px): Mobile-First, Ancho Completo */
+@media (max-width: 1023px) {
+    .app-container {
+        width: 100%;
+        max-width: 100%;
+        min-height: 100vh;
+        border-radius: var(--radius-none);
+        border: none;
+    }
+}
+
+/* Pantallas de Escritorio (>= 1024px): Layout Asimétrico 2 Columnas */
+@media (min-width: 1024px) {
+    body {
+        background-color: var(--bg-canvas);
+    }
+
+    /* Contenedor Asimétrico: Sidebar 30% / Main 70% cuando contenga aside + main */
+    .app-container {
+        max-width: 1200px;
+        margin: var(--space-32) auto;
+        min-height: calc(100vh - 64px);
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-sm);
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        grid-template-rows: auto 1fr;
+        align-content: start;
+    }
+
+    /* El header abarca ambas columnas arriba */
+    .app-container > .app-header,
+    .app-container > .app-header-simple {
+        grid-column: 1 / -1;
+    }
+
+    /* El sidebar lateral (si existe en Fase 2) */
+    .app-container > aside,
+    .sidebar {
+        grid-column: 1;
+        border-right: 1px solid var(--border-color);
+        padding: var(--space-32) var(--space-24);
+        background-color: #fafbfc;
+    }
+
+    /* El contenido principal ocupa la columna derecha */
+    .app-container > .app-main {
+        grid-column: 2;
+        padding: var(--space-48);
+        max-width: 760px;
+    }
+}
+
+.sr-only {
+ position: absolute;
+ width: 1px;
+ height: 1px;
+ padding: 0;
+ margin: -1px;
+ overflow: hidden;
+ clip: rect(0, 0, 0, 0);
+ white-space: nowrap;
+ border: 0;
+}

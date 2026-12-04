@@ -44,7 +44,7 @@ if (!empty($_SESSION['qr_token'])
             <a href="index.php" class="back-link">← Volver al inicio</a>
         </header>
 
-        <?php include 'sidebar.php'; ?>
+        <?php require_once __DIR__ . '/views/partials/sidebar.php'; ?>
 
         <main class="app-main">
             

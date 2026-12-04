@@ -39,15 +39,15 @@ El autorregistro (`registro.php`) solo está habilitado cuando existe un `codigo
 |---|---|---|
 | Backend | **PHP 8.1+** nativo | Sin framework ni Composer; módulos propios en `config/` y `models/`. |
 | Base de datos | **MariaDB 10.4+ / MySQL 8.0+** (InnoDB) | Acceso exclusivo mediante **PDO** con sentencias preparadas. |
-| Frontend | **React 18 + TypeScript 5 + Vite 5** | SPA en `frontend/` con TanStack Query, Zod, Tailwind CSS 4, lucide-react y `html5-qrcode` para el escáner. |
-| Servidor web | **Apache 2.4** | `.htaccess` en la raíz y en `frontend/public/` para seguridad, rewrite y caché. |
+| Frontend | **CSS3 nativo modular + Vanilla JS (IIFE)** | Módulos en `assets/css/modules/` compilados a `assets/css/estilos.css`; JS por pantalla en `assets/js/`. Sin framework, sin CDNs y sin paso de build de JS. |
+| Servidor web | **Apache 2.4** | `.htaccess` en la raíz y en `uploads/` para seguridad, rewrite y caché. |
 | QR | **PHP puro + zlib** | Codificador propio en `config/qr_generator.php`; sin GD, sin APIs externas y sin dependencias de terceros. |
 | Sesiones | Sesiones nativas de PHP | Cookies `HttpOnly`, `SameSite=Lax` y `Secure` automático sobre HTTPS. |
 
 La aplicación combina dos modos de entrega:
 
 - **Vistas PHP renderizadas en servidor** para el flujo institucional (login, reserva, pago, panel administrativo).
-- **API REST JSON v1** (`api/v1/`) para la SPA React: `csrf.php`, `sesion.php`, `reservar.php` y `canjear.php`. La API reutiliza la misma sesión y el mismo token CSRF.
+- **API REST JSON v1** (`api/v1/`) para el flujo institucional: `csrf.php`, `sesion.php`, `reservar.php` y `canjear.php`. La API reutiliza la misma sesión y el mismo token CSRF.
 
 ### 2.1 Estructura del repositorio
 
@@ -68,13 +68,25 @@ sistema_almuerzos/
 ├── ficha_liberada.php        # Aviso de ficha vencida
 ├── admin_panel.php           # Panel de cocina/administración
 ├── logout.php
-├── menu.php / sidebar.php    # Navegación de las vistas PHP
+├── menu.php                  # Vista "Menú del Día"
+├── views/partials/
+│   ├── sidebar.php           # Navegación compartida (require_once en todas las vistas)
+│   └── flash.php             # Banner de alertas desde $_SESSION['flash']
 ├── assets/
-│   ├── css/estilos.css
+│   ├── css/
+│   │   ├── estilos.css       # GENERADO: no editar a mano
+│   │   └── modules/
+│   │       ├── 01-tokens.css
+│   │       ├── 02-components.css
+│   │       ├── 03-auth.css
+│   │       ├── 04-aprendiz.css
+│   │       └── 05-admin.css
 │   └── img/cuchara.png
+├── scripts/
+│   └── build_css.php         # Concatena módulos -> estilos.css (sin BOM, LOCK_EX)
 ├── api/v1/
 │   ├── csrf.php              # Bootstrap del token CSRF
-│   ├── sesion.php            # Estado de la sesión para React
+│   ├── sesion.php            # Estado de la sesión para el JS
 │   ├── reservar.php          # POST: crear reserva (solo aprendiz)
 │   └── canjear.php           # POST: canjear QR (cocina/administrador)
 ├── config/
@@ -90,7 +102,6 @@ sistema_almuerzos/
 ├── models/BilleteraModel.php # Saldo, recargas y cobro atómico del almuerzo
 ├── migrations/               # 001 a 009 (ver sección 2.3)
 ├── tests/                    # Suites CLI y E2E (incluye test_billetera.php)
-├── frontend/                 # SPA React + Vite
 ├── database.sql              # Esquema base: usuarios, reservas y recargas_saldo
 ├── .htaccess                 # Blindaje Apache de la raíz
 └── README.md
@@ -265,7 +276,7 @@ php tests/qr_e2e_http.php             # flujo HTTP completo: login, reserva, QR 
 - **PHP 8.1+** con extensiones `pdo_mysql`, `mbstring`, `json`, `zlib` y `curl` (esta última para las suites HTTP). No se requiere GD ni Composer.
 - **Apache 2.4** con `mod_rewrite` y `mod_headers`.
 - **MariaDB 10.4+** o **MySQL 8.0+**.
-- **Node.js 18+** solo si se va a compilar o ejecutar el frontend React.
+- **Node.js 18+** solo para ejecutar `tests/ui_guard.mjs` (Playwright). No hay build de frontend.
 
 ### 5.2 Instalación local en XAMPP
 
@@ -338,17 +349,15 @@ php tests/qr_e2e_http.php             # flujo HTTP completo: login, reserva, QR 
 
 10. Abre `http://localhost/sistema_almuerzos/login.php`.
 
-### 5.3 Frontend React (opcional para el flujo PHP)
+### 5.3 Estilos: módulos y build
+
+La interfaz usa CSS3 nativo. **`assets/css/estilos.css` es un artefacto generado** y no debe editarse a mano: los cambios se hacen en `assets/css/modules/` y se compilan con:
 
 ```bash
-cd frontend
-npm install
-npm run dev      # Vite en el puerto 5173 con proxy /api hacia Apache
-npm run typecheck
-npm run build    # genera frontend/dist
+php scripts/build_css.php
 ```
 
-El build se sirve en `http://localhost/sistema_almuerzos/frontend/dist/`; `vite.config.ts` fija ese `base` y `frontend/public/.htaccess` resuelve los deep links de la SPA hacia `index.html`.
+El script concatena `01-tokens.css` → `05-admin.css` en ese orden, escribe el marcador `/* GENERADO DESDE assets/css/modules/*.css ... */` como primera línea y guarda en UTF-8 sin BOM con `LOCK_EX`. No hay paso de build de JS ni de frontend.
 
 ### 5.4 Despliegue en producción (Ubuntu + Apache + MariaDB)
 
@@ -396,4 +405,4 @@ El build se sirve en `http://localhost/sistema_almuerzos/frontend/dist/`; `vite.
 - La ficha pagada muestra el QR y el código; el canje desde el panel cambia el estado a `entregado` una sola vez.
 - `php tests/qr_token.php`, `php tests/expiracion.php` y `php tests/test_api_v1.php` terminan sin fallos contra `sena_almuerzos_test`.
 
-> **Nota de Arquitectura Vigente (Producción):** La interfaz activa en producción (https://ccm-code.me) opera mediante **PHP 8.1+ SSR + CSS3 Nativo (ssets/css/estilos.css) + Vanilla JS (IIFE)** bajo CSP 'self'. La carpeta rontend/ (React/Vite) corresponde a un prototipo experimental inactivo y **no** debe utilizarse ni mezclarse con clases Tailwind en las vistas .php. Ver AGENTS.md y .agents/skills/sena-frontend-ui/SKILL.md.
+> **Nota de Arquitectura Vigente (Producción):** La interfaz activa en producción (https://ccm-code.me) opera mediante **PHP 8.1+ SSR + CSS3 Nativo (`assets/css/estilos.css`, generado desde `assets/css/modules/`) + Vanilla JS (IIFE)** bajo CSP 'self'. No hay SPA ni paso de build de JS. Ver AGENTS.md y .agents/skills/sena-frontend-ui/SKILL.md.

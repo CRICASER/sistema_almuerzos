@@ -11,10 +11,6 @@ require_once 'config/rate_limit.php';
 $codigo_registro     = trim((string) ($config['app']['codigo_registro'] ?? ''));
 $registro_habilitado = $codigo_registro !== '' && stripos($codigo_registro, 'CAMBIA_ESTE') === false;
 
-// Extraer y limpiar mensajes flash
-$flash_tipo  = $_SESSION['flash_message']['tipo'] ?? null;
-$flash_texto = $_SESSION['flash_message']['texto'] ?? null;
-unset($_SESSION['flash_message']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Bloqueo temprano: si el registro público está cerrado, no se procesa nada.
@@ -171,11 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <p class="form-subtitle">Completa tus datos para acceder a los servicios de bienestar.</p>
         </div>
 
-        <?php if (isset($flash_texto)): ?>
-            <div class="alert-box-<?= $flash_tipo === 'exito' ? 'success' : 'danger' ?>" style="margin-bottom: 16px;">
-                <p style="margin: 0; font-size: 0.875rem; font-weight: 600;"><?= htmlspecialchars($flash_texto, ENT_QUOTES, 'UTF-8'); ?></p>
-            </div>
-        <?php endif; ?>
+<?php $flash_sin_titulo = true; require __DIR__ . '/views/partials/flash.php'; ?>
 
         <?php if ($registro_habilitado): ?>
         <!-- Formulario en Grid (2 Columnas) -->

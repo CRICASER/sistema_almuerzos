@@ -32,12 +32,6 @@ $recargas_recientes = [];
 // Expiración perezosa: libera las fichas pendientes que superaron el límite de tiempo
 liberar_reservas_vencidas($pdo);
 
-// Extraer y limpiar mensajes flash (los flujos escriben en cualquiera de las dos claves).
-$flash = $_SESSION['flash'] ?? $_SESSION['flash_message'] ?? null;
-$flash_tipo  = is_array($flash) ? ($flash['tipo'] ?? null) : null;
-$flash_texto = is_array($flash) ? ($flash['texto'] ?? null) : null;
-$flash_titulo = is_array($flash) ? ($flash['titulo'] ?? null) : null;
-unset($_SESSION['flash'], $_SESSION['flash_message']);
 
 $fecha_hoy = date('Y-m-d');
 $cupo = null;
@@ -229,7 +223,7 @@ $qr_validez_texto = match ($estado_reserva) {
             </div>
         </header>
 
-        <?php include 'sidebar.php'; ?>
+<?php require_once __DIR__ . '/views/partials/sidebar.php'; ?>
 
         <main class="app-main">
 <!-- Aviso de pérdida de conexión (aparece tras 2 fallos consecutivos del sondeo). -->
@@ -246,20 +240,7 @@ $qr_validez_texto = match ($estado_reserva) {
 
             <button id="btn-instalar-pwa" class="hidden" style="display:none; margin-bottom:16px; padding:10px 16px; background:#0B3B1E; color:#fff; border:2px solid #0F172A; font-weight:700; cursor:pointer; width:100%; max-width:320px;">📱 Instalar App en tu celular</button>
 
-                        <?php if (isset($flash_texto) && $flash_texto !== ''): ?>
-            <?php
-            $clase_flash = in_array($flash_tipo, ['exito', 'success'], true) ? 'alert-box-success' : (in_array($flash_tipo, ['warning', 'info'], true) ? 'alert-box-warning' : 'alert-box-danger');
-            $titulo_flash = ($flash_titulo !== null && $flash_titulo !== '')
- ? $flash_titulo
- : ($flash_tipo === 'exito'
-            ? 'Operación completada'
-            : (($flash_tipo === 'warning' || $flash_tipo === 'info') ? 'Aviso importante' : 'No pudimos completar la operación'));
-            ?>
-            <div class="alert-box alert-flash <?= $clase_flash ?>" role="alert">
-            <p class="alert-title"><?= htmlspecialchars($titulo_flash, ENT_QUOTES, 'UTF-8') ?></p>
-            <p class="alert-text"><?= htmlspecialchars((string) $flash_texto, ENT_QUOTES, 'UTF-8') ?></p>
-            </div>
-            <?php endif; ?>
+<?php $flash_titulo_defecto = 'No pudimos completar la operación'; require __DIR__ . '/views/partials/flash.php'; ?>
 
             <?php if ($error_cupos): ?>
 <!-- Fallo al consultar cupos: nunca se muestra «Cupos agotados» como si fuera demanda real. -->

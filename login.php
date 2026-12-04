@@ -15,12 +15,6 @@ if (isset($_SESSION['id_usuario'])) {
     exit;
 }
 
-// Extraer y limpiar mensajes flash (acepta ambos formatos de sesión).
-$flash = $_SESSION['flash'] ?? $_SESSION['flash_message'] ?? null;
-$flash_tipo = is_array($flash) ? ($flash['tipo'] ?? null) : null;
-$flash_texto = is_array($flash) ? ($flash['texto'] ?? null) : null;
-$flash_titulo = is_array($flash) ? ($flash['titulo'] ?? null) : null;
-unset($_SESSION['flash'], $_SESSION['flash_message']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verificar();
@@ -194,18 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <h1 class="form-title">Ingreso Aprendiz</h1>
                     <p class="form-subtitle">Tu bienestar empieza aquí.</p>
 
-                    <?php if (isset($flash_texto) && $flash_texto !== ''): ?>
- <?php
- $clase_flash = in_array($flash_tipo, ['exito', 'success'], true) ? 'alert-box-success' : (in_array($flash_tipo, ['warning', 'info'], true) ? 'alert-box-warning' : 'alert-box-danger');
- $titulo_flash = ($flash_titulo !== null && $flash_titulo !== '')
- ? $flash_titulo
- : (in_array($flash_tipo, ['exito', 'success'], true) ? 'Operación completada' : (in_array($flash_tipo, ['warning', 'info'], true) ? 'Aviso importante' : 'No pudimos iniciar sesión'));
- ?>
-                        <div class="alert-box alert-flash alert-box--tight <?= $clase_flash ?>" role="alert">
-                            <p class="alert-title"><?= htmlspecialchars($titulo_flash, ENT_QUOTES, 'UTF-8') ?></p>
- <p class="alert-text"><?= htmlspecialchars((string) $flash_texto, ENT_QUOTES, 'UTF-8') ?></p>
-                        </div>
-                    <?php endif; ?>
+<?php $flash_titulo_defecto = 'No pudimos iniciar sesión'; $flash_tight = true; require __DIR__ . '/views/partials/flash.php'; ?>
 
                     <form action="login.php" method="POST" class="form-desktop">
                         <?= csrf_field() ?>

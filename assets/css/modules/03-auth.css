@@ -1,0 +1,592 @@
+/* ==========================================================================
+   MODULO 03 - Autenticacion (login, registro, restablecer)
+   Origen: assets/css/estilos.css - Orden de carga: 01 a 05
+   Edita este modulo y ejecuta: php scripts/build_css.php
+   ========================================================================== */
+
+/* --- 12. VISTAS DE ESCRITORIO: LOGIN (SPLIT LAYOUT SUIZO) --- */
+.login-body {
+    background-color: var(--bg-canvas);
+    display: block;
+}
+
+.split-layout {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+}
+
+.brand-panel {
+    flex: 1;
+    background-color: var(--sena-green-dark);
+    color: var(--text-inverted);
+    padding: var(--space-48);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-right: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.brand-panel .logo-sena {
+    color: var(--text-inverted);
+}
+
+.brand-panel .logo-divider {
+    background-color: rgba(255, 255, 255, 0.25);
+}
+
+.brand-panel .logo-text {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.brand-content {
+    margin-top: var(--space-32);
+}
+
+.brand-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.85);
+    text-transform: uppercase;
+    margin-bottom: var(--space-12);
+}
+
+.brand-title {
+    font-size: 3.25rem;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    margin-bottom: var(--space-24);
+    color: var(--text-inverted);
+}
+
+.brand-tag {
+    display: inline-block;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    padding: var(--space-8) var(--space-12);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-inverted);
+    border-radius: var(--radius-xs);
+}
+
+.brand-reminder-card {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    padding: var(--space-24);
+    display: flex;
+    gap: var(--space-16);
+    align-items: center;
+    max-width: 380px;
+    margin-top: var(--space-32);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-card);
+}
+
+.reminder-graphic {
+    width: 64px;
+    height: auto;
+}
+
+.reminder-info h3 {
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    margin: var(--space-4) 0;
+}
+
+.reminder-eyebrow,
+.reminder-small {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin: 0;
+}
+
+.brand-footer {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.7);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin-top: var(--space-48);
+}
+
+.form-panel {
+    flex: 1;
+    background-color: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: var(--space-48);
+}
+
+.form-top-nav {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.form-content-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: 1;
+}
+
+.form-inner {
+    width: 100%;
+    max-width: 360px;
+}
+
+.form-title {
+    font-size: 2.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: var(--space-4);
+}
+
+.form-subtitle {
+    font-size: 0.9375rem;
+    color: var(--text-secondary);
+    margin-bottom: var(--space-32);
+}
+
+.form-footer {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+/* --- 13. VISTAS DE ESCRITORIO: REGISTRO APRENDIZ --- */
+.register-body {
+    background-color: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.desktop-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-24) var(--space-48);
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+}
+
+.back-link-top {
+    text-decoration: none;
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: normal;
+}
+
+.register-main {
+    flex: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: var(--space-48) var(--space-24);
+    width: 100%;
+}
+
+.register-header {
+    margin-bottom: var(--space-32);
+}
+
+.register-eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: var(--space-8);
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-32);
+}
+
+.desktop-footer {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-24) var(--space-48);
+    border-top: 1px solid var(--border-color);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    background-color: var(--bg-surface);
+}
+
+/* Adaptación para pantallas medianas (<= 900px) en Login */
+@media (max-width: 900px) {
+    .split-layout {
+        flex-direction: column;
+    }
+
+    .brand-panel {
+        display: none;
+    }
+
+    .form-panel {
+        padding: var(--space-32) var(--space-16);
+        min-height: 100vh;
+    }
+
+    .form-top-nav,
+    .form-footer {
+        display: none;
+    }
+}
+
+/* Adaptación para Registro en Tablets y Celulares (<= 768px) */
+@media (max-width: 768px) {
+    /* Prevención de desbordamiento horizontal y caja consistente */
+    body.register-body,
+    .register-body,
+    .container-registro,
+    .register-main,
+    .form-grid,
+    .form-grid .input-group,
+    .form-grid form {
+        box-sizing: border-box;
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    .desktop-header {
+        padding: var(--space-16);
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .register-main {
+        padding: var(--space-24) var(--space-16);
+        width: 100%;
+        max-width: 100%;
+    }
+
+    /* Cuadrícula de 1 columna en móvil */
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr !important;
+        gap: 1rem;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .form-grid .input-group,
+    .form-grid .input-group input,
+    .form-grid .input-group select,
+    .form-grid .input-group textarea {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .form-grid button,
+    .form-grid .btn-full,
+    .form-grid .btn-primary {
+        grid-column: span 1 !important;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    /* Ergonomía táctil y prevención de zoom iOS (font-size >= 16px) */
+    .register-body input,
+    .register-body select,
+    .register-body button,
+    .register-body textarea {
+        font-size: 16px;
+        min-height: 44px;
+    }
+
+    /* Jornada de formación: distribución equitativa al 100% del ancho */
+    .register-body .segmented-control {
+        display: flex;
+        gap: 0.5rem;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .register-body .segmented-control .segment-option {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .register-body .segmented-control .segment-option span {
+        width: 100%;
+        min-height: 44px;
+        font-size: 16px;
+        box-sizing: border-box;
+    }
+
+    .desktop-footer {
+        padding: var(--space-16);
+        flex-direction: column;
+        gap: var(--space-8);
+        text-align: center;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow-x: hidden;
+    }
+}
+/* ==========================================================================
+ 16. OJO INTERACTIVO DE CONTRASEÑA (SVG + CSS + JS)
+ Wrapper aislado, reserva de espacio para el botón y animación del párpado.
+ ========================================================================== */
+
+.pwd-field-wrap {
+ position: relative;
+ width: 100%;
+ display: block;
+ box-sizing: border-box;
+}
+
+.pwd-field-wrap input[type="password"],
+.pwd-field-wrap input[type="text"] {
+ width: 100%;
+ padding-right: 48px;
+ box-sizing: border-box;
+}
+
+.pwd-field-wrap > .btn-toggle-pwd {
+ position: absolute;
+ right: 4px;
+ top: 50%;
+ transform: translateY(-50%);
+ width: 44px;
+ height: 44px;
+ min-width: 44px;
+ min-height: 44px;
+ padding: 0;
+ margin: 0;
+ border: 0;
+ border-radius: var(--radius-xs);
+ background: transparent;
+ color: #475569;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ cursor: pointer;
+ z-index: 2;
+ -webkit-tap-highlight-color: transparent;
+ transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.pwd-field-wrap > .btn-toggle-pwd:hover,
+.pwd-field-wrap > .btn-toggle-pwd:focus-visible {
+ color: var(--sena-green-btn);
+ background-color: rgba(46, 125, 50, 0.08);
+ outline: none;
+}
+
+.pwd-field-wrap > .btn-toggle-pwd:focus-visible {
+ box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.45);
+}
+
+.pwd-eye-svg {
+ width: 24px;
+ height: 24px;
+ display: block;
+ overflow: visible;
+ pointer-events: none;
+}
+
+.pwd-eye-outline {
+ opacity: 0.9;
+}
+
+.pwd-eye-pupil {
+ transform-origin: 12px 12px;
+ transform: translateX(var(--pwd-pupil-x, 0px)) translateY(var(--pwd-pupil-y, 0px));
+ transition: transform 0.2s ease-out;
+ will-change: transform;
+}
+
+.pwd-eye-lid {
+ transform: translateY(-13px);
+ transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+ will-change: transform;
+}
+
+/* Estado visible: la pupila mira de lado/arriba y el párpado cubre el ojo. */
+.pwd-field-wrap.is-peeking-away .pwd-eye-pupil {
+ transform: translate(3.2px, -3.2px);
+ transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pwd-field-wrap.is-peeking-away .pwd-eye-lid {
+ transform: translateY(7px);
+ animation: none;
+}
+
+/* Parpadeo periódico mientras la contraseña sigue oculta. */
+@keyframes pwdEyeBlink {
+ 0%, 90%, 100% {
+ transform: translateY(-13px);
+ }
+ 93% {
+ transform: translateY(1px);
+ }
+ 96% {
+ transform: translateY(-13px);
+ }
+}
+
+.pwd-field-wrap:not(.is-peeking-away) .pwd-eye-lid {
+ animation: pwdEyeBlink 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+.pwd-field-wrap .pwd-eye-lid {
+ animation: none !important;
+ transition: none;
+}
+.pwd-eye-pupil,
+.pwd-field-wrap.is-peeking-away .pwd-eye-pupil {
+ transition: none;
+}
+}
+
+/* ==========================================================================
+ 17. RECUPERACIÓN DE CONTRASEÑA INSTITUCIONAL (RESTABLECER.PHP)
+ Escritorio: rejilla de 2 columnas con CTA a todo el ancho.
+ Móvil: 1 columna, inputs al 100% y objetivos táctiles de 44 px.
+ ========================================================================== */
+
+.restablecer-body {
+ background-color: var(--bg-surface);
+}
+
+.restablecer-main {
+ width: 100%;
+ max-width: 760px;
+}
+
+.restablecer-card {
+ width: 100%;
+ max-width: 100%;
+ box-sizing: border-box;
+ padding: var(--space-32);
+ border: 1px solid var(--border-color);
+ border-radius: var(--radius-sm);
+ background-color: var(--bg-surface);
+ box-shadow: var(--shadow-card);
+}
+
+.form-grid-restablecer {
+ display: grid;
+ grid-template-columns: repeat(2, 1fr);
+ gap: 1rem;
+ width: 100%;
+ box-sizing: border-box;
+}
+
+.form-grid-restablecer .input-group {
+ margin-bottom: 0;
+ min-width: 0;
+}
+
+.form-grid-restablecer .input-group input {
+ width: 100%;
+ max-width: 100%;
+ box-sizing: border-box;
+}
+
+.form-grid-restablecer .campo-ayuda {
+ margin-top: var(--space-8);
+ font-size: 0.75rem;
+ line-height: 1.4;
+ color: var(--text-muted);
+}
+
+.form-grid-restablecer .btn-restablecer {
+ grid-column: 1 / -1;
+ width: 100%;
+ min-height: 44px;
+ margin-top: var(--space-8);
+}
+
+.restablecer-aviso {
+ margin-top: var(--space-24);
+ padding-top: var(--space-16);
+ border-top: 1px solid var(--border-color);
+ font-size: 0.75rem;
+ line-height: 1.5;
+ color: var(--text-muted);
+}
+
+
+.restablecer-aviso strong {
+ color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+.restablecer-body {
+ overflow-x: hidden;
+ max-width: 100%;
+}
+
+.restablecer-main {
+ width: 100%;
+ max-width: 100%;
+ padding: var(--space-24) var(--space-16);
+}
+
+.restablecer-main .form-title {
+ font-size: 1.75rem;
+}
+
+.restablecer-card {
+ padding: var(--space-24) var(--space-16);
+}
+
+.form-grid-restablecer {
+ grid-template-columns: 1fr !important;
+ gap: 1rem;
+ width: 100%;
+ max-width: 100%;
+}
+
+.form-grid-restablecer .input-group,
+.form-grid-restablecer .pwd-field-wrap,
+.form-grid-restablecer .input-group input,
+.form-grid-restablecer .campo-ayuda {
+ width: 100%;
+ max-width: 100%;
+ box-sizing: border-box;
+}
+
+.form-grid-restablecer .input-group input {
+ font-size: 16px;
+ min-height: 44px;
+}
+
+.form-grid-restablecer .btn-restablecer {
+ grid-column: 1 / -1 !important;
+ width: 100%;
+ max-width: 100%;
+ min-height: 44px;
+ font-size: 16px;
+}
+}

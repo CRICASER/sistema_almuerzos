@@ -31,15 +31,3 @@ uploads/comprobantes/*
 
 # Sistema de control de versiones
 .git/
-
-# Blindaje adicional para repositorio publico
-.env*
-*.sql
-!database.sql
-!migrations/*.sql
-*.bak
-*.tgz
-*.zip
-_parches_qa/
-deepai_staging/
-INFORME_AUDITORIA_UX_MENSAJES.md

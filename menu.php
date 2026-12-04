@@ -56,7 +56,7 @@ $fecha_menu  = $dias_semana[(int) date('w')] . ' ' . (int) date('j') . ' de ' . 
             </div>
         </header>
 
-        <?php include 'sidebar.php'; ?>
+        <?php require_once __DIR__ . '/views/partials/sidebar.php'; ?>
 
         <main class="app-main">
             <!-- Título -->

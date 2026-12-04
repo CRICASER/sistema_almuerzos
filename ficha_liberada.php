@@ -94,7 +94,7 @@ $codigo_ficha   = $reserva_liberada['codigo_ficha'];
             </div>
         </header>
 
-        <?php include 'sidebar.php'; ?>
+        <?php require_once __DIR__ . '/views/partials/sidebar.php'; ?>
 
         <main class="app-main">
             
