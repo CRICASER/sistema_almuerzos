@@ -12,34 +12,18 @@ require_once BASE_PATH . '/config/database.php';
 require_once BASE_PATH . '/config/reservas.php';
 require_once BASE_PATH . '/config/auditoria.php';
 
-// 1. Validar que sea petición POST
+// 1. Contrato de método: POST only.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.php');
-    exit;
+    redirect('/index.php');
 }
 
-// 2. Validar token CSRF (obligatorio en toda mutación)
-csrf_verificar();
-
-// 3. Validar autenticación y reserva en sesión
+// 2. Pipeline ya validó auth -> role:administrador,cocina -> csrf.
 if (!isset($_SESSION['id_usuario']) || !isset($_SESSION['id_reserva'])) {
-    header('Location: index.php');
-    exit;
+    redirect('/index.php');
 }
 
 $id_usuario = (int) $_SESSION['id_usuario'];
 $id_reserva = (int) $_SESSION['id_reserva'];
-
-// Allowlist explícita: solo administrador y cocina pueden procesar pagos automáticos.
-$rol = $_SESSION['rol'] ?? '';
-if (!in_array($rol, ['administrador', 'cocina'], true)) {
-    $_SESSION['flash_message'] = [
-        'tipo'  => 'error',
-        'texto' => 'No tiene permisos para acceder a esta sección.'
-    ];
-    header('Location: index.php');
-    exit;
-}
 
 try {
     // 4. Blindaje IDOR: cargar la reserva validando que pertenezca al usuario
@@ -62,7 +46,7 @@ try {
             'tipo'  => 'error',
             'texto' => 'No encontramos una reserva activa asociada a tu cuenta. Vuelve a la pantalla principal y reserva tu almuerzo.'
         ];
-        header('Location: index.php');
+        redirect('/index.php');
         exit;
     }
 
@@ -72,7 +56,7 @@ try {
             'tipo'  => 'error',
             'texto' => 'Tu ficha fue liberada por límite de tiempo. Reserva de nuevo.'
         ];
-        header('Location: ficha_liberada.php');
+        redirect('/ficha_liberada.php');
         exit;
     }
 
@@ -81,7 +65,7 @@ try {
             'tipo'  => 'exito',
             'texto' => 'Tu ficha ya se encuentra pagada. Presenta tu QR en la cafetería.'
         ];
-        header('Location: index.php');
+        redirect('/index.php');
         exit;
     }
 
@@ -118,7 +102,7 @@ try {
             'tipo'  => 'error',
             'texto' => 'Se agotó el tiempo límite de pago. Tu ficha fue liberada.'
         ];
-        header('Location: ficha_liberada.php');
+        redirect('/ficha_liberada.php');
         exit;
     }
 
@@ -156,7 +140,7 @@ try {
         ];
     }
 
-    header('Location: index.php');
+    redirect('/index.php');
     exit;
 
 } catch (PDOException $e) {
@@ -165,6 +149,6 @@ try {
         'tipo'  => 'error',
         'texto' => 'Error al procesar el pago. Por favor intenta de nuevo.'
     ];
-    header('Location: index.php');
+    redirect('/index.php');
     exit;
 }

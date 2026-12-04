@@ -21,35 +21,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// --- Control de rol: solo aprendices autenticados ---
-if (!isset($_SESSION['id_usuario']) || ($_SESSION['rol'] ?? '') !== 'aprendiz') {
-    header('Location: index.php');
-    exit;
-}
-
+// Pipeline ya validó auth -> role:aprendiz -> csrf.
 require_once BASE_PATH . '/config/database.php';
 require_once BASE_PATH . '/config/rate_limit.php';
 require_once BASE_PATH . '/config/auditoria.php';
 require_once BASE_PATH . '/app/Models/BilleteraModel.php';
-
-// --- Verificación CSRF (X-CSRF-Token o csrf_token) con hash_equals() ---
-$token_sesion = $_SESSION['csrf_token'] ?? '';
-$token_header = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-$token_post = $_POST['csrf_token'] ?? '';
-$token_recibido = ($token_header !== '') ? $token_header : $token_post;
-if ($token_sesion === '' || $token_recibido === '' || !hash_equals($token_sesion, $token_recibido)) {
-    http_response_code(403);
-    $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Token CSRF inválido. Recarga la página e intenta de nuevo.'];
-    header('Location: index.php');
-    exit;
-}
 
 // --- Rate limiting por IP ---
 $ip = rate_limit_ip();
 $rate = rate_limit_verificar('pago_reserva_saldo', $ip, 10, 600);
 if (!$rate['permitido']) {
     $_SESSION['flash'] = ['tipo' => 'warning', 'texto' => 'Demasiados intentos. Espera unos minutos antes de intentar de nuevo.'];
-    header('Location: index.php');
+    redirect('/index.php');
     exit;
 }
 
@@ -58,7 +41,7 @@ $reserva_id = filter_input(INPUT_POST, 'reserva_id', FILTER_VALIDATE_INT);
 if ($reserva_id === false || $reserva_id === null || $reserva_id <= 0) {
     rate_limit_registrar_fallo('pago_reserva_saldo', $ip, 600);
     $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Solicitud de pago inválida.'];
-    header('Location: index.php');
+    redirect('/index.php');
     exit;
 }
 
@@ -80,7 +63,7 @@ try {
         $pdo->rollBack();
         rate_limit_registrar_fallo('pago_reserva_saldo', $ip, 600);
         $_SESSION['flash'] = ['tipo' => 'warning', 'texto' => 'No se encontró una reserva pendiente de hoy para tu cuenta.'];
-        header('Location: index.php');
+        redirect('/index.php');
         exit;
     }
 
@@ -88,7 +71,7 @@ try {
     if (($reserva['estado'] ?? '') !== 'pendiente') {
         $pdo->rollBack();
         $_SESSION['flash'] = ['tipo' => 'info', 'texto' => 'Esta reserva ya fue procesada (' . htmlspecialchars((string) $reserva['estado'], ENT_QUOTES, 'UTF-8') . '). No se realizó ningún cobro.'];
-        header('Location: index.php');
+        redirect('/index.php');
         exit;
     }
 
@@ -114,7 +97,7 @@ $_SESSION['flash'] = [
 'titulo' => 'Pago confirmado',
 'texto' => 'Reserva pagada con tu saldo. Tu ficha es ' . $codigo_confirmado . ' y tu saldo restante es $' . number_format((int) $nuevo_saldo, 0, ',', '.') . ' COP. Ya puedes presentar tu código QR en el comedor.'
 ];
-    header('Location: index.php');
+    redirect('/index.php');
     exit;
 
 } catch (Throwable $e) {
@@ -128,7 +111,7 @@ $_SESSION['flash'] = [
     if ($codigo === 400) {
         http_response_code(400);
         $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => $mensaje];
-        header('Location: index.php#billetera');
+        redirect('/index.php#billetera');
         exit;
     }
 
@@ -138,6 +121,6 @@ $_SESSION['flash'] = [
     } else {
         $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Error inesperado al procesar el pago. Intente nuevamente.'];
     }
-    header('Location: index.php#billetera');
+    redirect('/index.php#billetera');
     exit;
 }

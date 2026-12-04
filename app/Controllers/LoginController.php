@@ -15,11 +15,9 @@ require_once BASE_PATH . '/config/rate_limit.php';
 // Si el usuario ya está autenticado, redirigir según su rol
 if (isset($_SESSION['id_usuario'])) {
     if (in_array($_SESSION['rol'] ?? '', ['administrador', 'cocina'])) {
-        header('Location: admin_panel.php');
-    } else {
-        header('Location: index.php');
+        redirect('/admin_panel.php');
     }
-    exit;
+    redirect('/index.php');
 }
 
 
@@ -34,8 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'tipo'  => 'error',
             'texto' => 'Por favor ingresa tu documento y contraseña.'
         ];
-        header('Location: login.php');
-        exit;
+        redirect('/login.php');
     }
 
     // Rate limiting anti-fuerza bruta: la clave combina la IP real del cliente
@@ -53,8 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 . ($minutos_espera === 1 ? ' minuto' : ' minutos')
                 . ' antes de volver a intentarlo.'
         ];
-        header('Location: login.php');
-        exit;
+        redirect('/login.php');
     }
 
     try {
@@ -104,11 +100,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (in_array($_SESSION['rol'], ['administrador', 'cocina'])) {
-                header('Location: admin_panel.php');
-            } else {
-                header('Location: index.php');
+                redirect('/admin_panel.php');
             }
-            exit;
+            redirect('/index.php');
         } else {
             // Credenciales inválidas (incluido un documento inexistente): se
             // registra el fallo para frenar el ataque de fuerza bruta.
@@ -118,17 +112,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'tipo'  => 'error',
                 'texto' => 'Documento o contraseña incorrectos.'
             ];
-            header('Location: login.php');
-            exit;
+            redirect('/login.php');
         }
     } catch (PDOException $e) {
         $_SESSION['flash_message'] = [
             'tipo'  => 'error',
             'texto' => 'Ocurrió un error en el servidor al intentar iniciar sesión.'
         ];
-        header('Location: login.php');
-        exit;
+        redirect('/login.php');
     }
 }
 
-require BASE_PATH . '/views/auth/login.php';
+view('auth/login', get_defined_vars());

@@ -15,11 +15,10 @@ require_once BASE_PATH . '/config/auditoria.php';
 // Cualquier acceso directo (GET, enlace, prerender) se manda SIEMPRE al login,
 // nunca a una vista protegida como index.php.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: login.php');
-    exit;
+    redirect('/login.php');
 }
 
-csrf_verificar();
+// CsrfMiddleware ya validó el token de esta mutación POST.
 
 // Auditoría: registrar el cierre de sesión ANTES de destruir la sesión,
 // conservando el id del usuario que la estaba usando.
@@ -55,5 +54,4 @@ if (ini_get('session.use_cookies')) {
 session_destroy();
 
 // 4. Redirección estricta al login (jamás a index.php)
-header('Location: login.php');
-exit;
+redirect('/login.php');

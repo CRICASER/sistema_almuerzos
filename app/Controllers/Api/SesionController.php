@@ -30,33 +30,28 @@ iniciar_sesion_segura();
 
 // Endpoint de lectura: cualquier metodo distinto de GET se rechaza.
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
-    http_response_code(405);
     header('Allow: GET');
-    echo json_encode([
+    json([
         'success' => false,
         'error' => 'Método no permitido',
         'code' => 'METHOD_NOT_ALLOWED',
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
+    ], 405);
 }
 
 if (!isset($_SESSION['id_usuario'])) {
-    http_response_code(401);
-    echo json_encode([
+    json([
         'success' => true,
         'data' => [
             'autenticado' => false,
         ],
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
+    ], 401);
 }
 
 // El login.php legacy guarda 'usuario_nombre'; se acepta tambien
 // 'nombre_completo' por si otro flujo de autenticacion lo establece.
 $nombre = $_SESSION['nombre_completo'] ?? ($_SESSION['usuario_nombre'] ?? ($_SESSION['nombre'] ?? ''));
 
-http_response_code(200);
-echo json_encode([
+json([
     'success' => true,
     'data' => [
         'autenticado' => true,
@@ -64,4 +59,4 @@ echo json_encode([
         'nombre' => (string) $nombre,
         'rol' => (string) ($_SESSION['rol'] ?? 'aprendiz'),
     ],
-], JSON_UNESCAPED_UNICODE);
+], 200);

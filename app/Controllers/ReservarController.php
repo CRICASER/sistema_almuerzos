@@ -40,14 +40,14 @@ if ($es_modo_test) {
 
     // Validar que sea petición POST en flujo regular
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        header('Location: index.php');
+        redirect('/index.php');
         exit;
     }
     csrf_verificar();
 
     // Validar que el usuario esté autenticado con rol aprendiz
     if (!isset($_SESSION['id_usuario']) || ($_SESSION['rol'] ?? '') !== 'aprendiz') {
-        header('Location: login.php');
+        redirect('/login.php');
         exit;
     }
 }
@@ -91,7 +91,7 @@ try {
         'tipo' => 'exito',
         'texto' => 'Reserva realizada con éxito. Tu ficha es: ' . htmlspecialchars((string) ($_SESSION['codigo_ficha'] ?? ''), ENT_QUOTES, 'UTF-8'),
     ];
-    header('Location: index.php');
+    redirect('/index.php');
     exit;
 } catch (InvalidArgumentException $e) {
 $mensaje = $e->getMessage();
@@ -115,7 +115,7 @@ $_SESSION['flash_message'] = [
 'titulo' => 'No pudimos completar la reserva',
 'texto' => $mensaje,
 ];
-header('Location: index.php#billetera');
+redirect('/index.php#billetera');
 exit;
 } catch (Throwable $e) {
     $code = (int) $e->getCode();
@@ -154,14 +154,14 @@ exit;
             'tipo' => 'error',
             'texto' => $mensaje,
         ];
-        header('Location: index.php#billetera');
+        redirect('/index.php#billetera');
         exit;
     } elseif ($code === 402) {
         $_SESSION['flash_message'] = [
             'tipo' => 'error',
             'texto' => 'Tu saldo no alcanza para pagar el almuerzo. Recarga tu billetera e inténtalo de nuevo.',
         ];
-        header('Location: index.php#billetera');
+        redirect('/index.php#billetera');
         exit;
     } else {
         $_SESSION['flash_message'] = [
@@ -170,6 +170,6 @@ exit;
         ];
     }
 
-    header('Location: index.php');
+    redirect('/index.php');
     exit;
 }

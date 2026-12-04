@@ -26,8 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'tipo'  => 'warning',
             'texto' => 'El registro público de aprendices está deshabilitado. Solicita la creación de tu cuenta en Bienestar al Aprendiz.'
         ];
-        header('Location: registro.php');
-        exit;
+        redirect('/registro.php');
     }
 
     csrf_verificar();
@@ -46,8 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 . ($minutos_espera === 1 ? ' minuto' : ' minutos')
                 . ' antes de volver a intentarlo.'
         ];
-        header('Location: registro.php');
-        exit;
+        redirect('/registro.php');
     }
 
     $nombre_completo   = trim($_POST['nombre'] ?? '');
@@ -63,8 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'tipo'  => 'error',
             'texto' => 'Por favor completa todos los campos obligatorios.'
         ];
-        header('Location: registro.php');
-        exit;
+        redirect('/registro.php');
     }
 
     // Validación del código institucional con comparación en tiempo constante.
@@ -76,8 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'tipo'  => 'error',
             'texto' => 'Código de invitación inválido. Verifica el código entregado por Bienestar al Aprendiz.'
         ];
-        header('Location: registro.php');
-        exit;
+        redirect('/registro.php');
     }
 
     try {
@@ -91,8 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'tipo'  => 'error',
                 'texto' => 'El documento ya está registrado.'
             ];
-            header('Location: registro.php');
-            exit;
+            redirect('/registro.php');
         }
 
         // Encriptar contraseña e insertar
@@ -125,8 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'tipo'  => 'exito',
             'texto' => 'Registro exitoso. Por favor inicie sesión.'
         ];
-        header('Location: login.php');
-        exit;
+        redirect('/login.php');
 
     } catch (PDOException $e) {
  $es_documento_duplicado = ((string) $e->getCode() === '23000') || ((int) ($e->errorInfo[1] ?? 0) === 1062);
@@ -137,9 +131,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
  ? 'Ese documento ya tiene una cuenta. Inicia sesión o recupera tu contraseña.'
  : 'Error al procesar el registro. Intente nuevamente más tarde.'
         ];
-        header('Location: registro.php');
-        exit;
+        redirect('/registro.php');
     }
 }
 
-require BASE_PATH . '/views/auth/registro.php';
+view('auth/registro', get_defined_vars());

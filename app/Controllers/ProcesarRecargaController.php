@@ -15,12 +15,12 @@ require_once BASE_PATH . '/app/Models/BilleteraModel.php';
 function volver_recargas(string $tipo, string $texto): void
 {
     $_SESSION['flash'] = ['tipo' => $tipo, 'texto' => $texto];
-    header('Location: admin_panel.php#recargas-saldo');
+    redirect('/admin_panel.php#recargas-saldo');
     exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: admin_panel.php');
+    redirect('/admin_panel.php');
     exit;
 }
 

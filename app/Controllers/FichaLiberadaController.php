@@ -10,12 +10,6 @@ require_once BASE_PATH . '/config/seguridad.php';
 iniciar_sesion_segura();
 require_once BASE_PATH . '/config/database.php';
 
-// Solo usuarios autenticados pueden ver esta página
-if (!isset($_SESSION['id_usuario'])) {
-    header("Location: login.php");
-    exit;
-}
-
 $id_usuario = (int) $_SESSION['id_usuario'];
 $fecha_hoy  = date('Y-m-d');
 
@@ -38,8 +32,7 @@ try {
 
     // Si no hay reserva liberada para este usuario hoy, no tiene sentido estar aquí
     if (!$reserva_liberada) {
-        header("Location: index.php");
-        exit;
+        redirect('/index.php');
     }
 
     // Calcular cupos disponibles en tiempo real
@@ -62,8 +55,7 @@ try {
 } catch (PDOException $e) {
     error_log("[FICHA_LIBERADA ERROR] " . $e->getMessage());
     // Si hay error de BD, redirigir al inicio en lugar de mostrar datos vacíos
-    header("Location: index.php");
-    exit;
+    redirect('/index.php');
 }
 
 // Calcular hora de expiración (creacion + tiempo configurado)
@@ -78,4 +70,4 @@ $hora_reserva   = date('h:i A', $ts_creacion);
 $hora_expiracion = date('h:i A', $ts_expiracion);
 $codigo_ficha   = $reserva_liberada['codigo_ficha'];
 
-require BASE_PATH . '/views/aprendiz/ficha_liberada.php';
+view('aprendiz/ficha_liberada', get_defined_vars());

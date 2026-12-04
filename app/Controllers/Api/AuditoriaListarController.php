@@ -26,19 +26,11 @@ header('Pragma: no-cache');
 header('X-Content-Type-Options: nosniff');
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
-    http_response_code(405);
     header('Allow: GET');
-    echo json_encode(['success' => false, 'error' => 'Método no permitido'], JSON_UNESCAPED_UNICODE);
-    exit;
+    json(['success' => false, 'error' => 'Método no permitido'], 405);
 }
 
-// Solo el rol administrador puede consultar la auditoría completa.
-if (($_SESSION['rol'] ?? '') !== 'administrador') {
-    http_response_code(403);
-    echo json_encode(['success' => false, 'error' => 'Acceso denegado'], JSON_UNESCAPED_UNICODE);
-    die();
-}
-
+// RoleMiddleware ya restringió esta ruta al rol administrador.
 require_once BASE_PATH . '/config/database.php';
 
 $categorias_validas = ['sesiones', 'recargas', 'canjes'];

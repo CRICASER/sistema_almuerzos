@@ -24,14 +24,12 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 
 // Endpoint de lectura: cualquier método distinto de GET se rechaza.
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
-    http_response_code(405);
     header('Allow: GET');
-    echo json_encode([
+    json([
         'success' => false,
         'error' => 'Método no permitido',
         'code' => 'METHOD_NOT_ALLOWED',
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
+    ], 405);
 }
 
 require_once BASE_PATH . '/config/seguridad.php';
@@ -43,9 +41,9 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-echo json_encode([
+json([
     'success' => true,
     'data' => [
         'csrf_token' => $_SESSION['csrf_token'],
     ],
-], JSON_UNESCAPED_UNICODE);
+], 200);

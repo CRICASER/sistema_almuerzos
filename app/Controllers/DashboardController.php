@@ -13,16 +13,9 @@ require_once BASE_PATH . '/config/reservas.php';
 require_once BASE_PATH . '/config/qr_generator.php';
 require_once BASE_PATH . '/app/Models/BilleteraModel.php';
 
-// Bloqueo de seguridad: index.php es una vista protegida y no se sirve sin sesión.
-if (!isset($_SESSION['id_usuario']) || !isset($_SESSION['rol'])) {
-    header("Location: login.php");
-    exit;
-}
-
-// Redirección para rol cocina: siempre ir al panel de administración
+// AuthMiddleware ya exige sesión; sólo falta el desvío de cocina a su panel.
 if (($_SESSION['rol'] ?? '') === 'cocina') {
-    header('Location: admin_panel.php');
-    exit;
+    redirect('/admin_panel.php');
 }
 
 // Evita que "Atrás" muestre la vista después de cerrar sesión.
@@ -184,4 +177,4 @@ $qr_validez_texto = match ($estado_reserva) {
     default     => 'PAGO PENDIENTE',
 };
 
-require BASE_PATH . '/views/aprendiz/dashboard.php';
+view('aprendiz/dashboard', get_defined_vars());

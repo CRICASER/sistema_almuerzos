@@ -14,12 +14,7 @@ require_once BASE_PATH . '/config/auditoria.php';
 require_once BASE_PATH . '/config/qr.php';
 require_once BASE_PATH . '/app/Models/BilleteraModel.php';
 
-// 1. Control de Rol: solo administradores o personal de cocina
-if (!isset($_SESSION['id_usuario']) || !in_array($_SESSION['rol'] ?? '', ['administrador', 'cocina'])) {
-    header('Location: login.php');
-    exit;
-}
-
+// AuthMiddleware y RoleMiddleware ya garantizan sesión con rol administrador/cocina.
 $es_admin = (($_SESSION['rol'] ?? '') === 'administrador');
 // Cocina ve el mismo panel con otro enfoque: entregas de la jornada y sin caja.
 $es_cocina = (($_SESSION['rol'] ?? '') === 'cocina');
@@ -49,7 +44,7 @@ function admin_redirect_tab(string $tab = ''): never
 {
 global $es_admin;
 $destino = admin_tab_valida($tab, $es_admin);
-header('Location: admin_panel.php#' . $destino);
+redirect('/admin_panel.php#' . $destino);
 exit;
 }
 
@@ -92,7 +87,7 @@ exit;
 
 if (!headers_sent()) {
 http_response_code(303);
-header('Location: ' . $destino);
+redirect($destino);
 }
 exit;
 }
@@ -405,14 +400,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $rol_actual = (string) ($_SESSION['rol'] ?? '');
         if (!in_array($rol_actual, ['administrador', 'cocina'], true)) {
             $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'No tienes permiso para confirmar pagos.'];
-            header('Location: admin_panel.php');
+            redirect('/admin_panel.php');
             exit;
         }
 
         $id_reserva = (int) ($_POST['id_reserva'] ?? 0);
         if ($id_reserva <= 0) {
             $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Reserva inválida.'];
-            header('Location: admin_panel.php');
+            redirect('/admin_panel.php');
             exit;
         }
 
@@ -438,7 +433,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Error al confirmar el pago.'];
         }
 
-        header('Location: admin_panel.php');
+        redirect('/admin_panel.php');
         exit;
     }
 
@@ -448,13 +443,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif ($accion === 'pago_caja_confirmar') {
         if (!$es_admin) {
             $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Solo administradores pueden confirmar pagos en caja.'];
-            header('Location: admin_panel.php');
+            redirect('/admin_panel.php');
             exit;
         }
         $id_reserva = (int) ($_POST['id_reserva'] ?? 0);
         if ($id_reserva <= 0) {
             $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Reserva inválida.'];
-            header('Location: admin_panel.php');
+            redirect('/admin_panel.php');
             exit;
         }
         try {
@@ -475,7 +470,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             error_log('[ADMIN PAGO_CAJA_CONFIRMAR] ' . $e->getMessage());
             $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Error al confirmar el pago en caja.'];
         }
-        header('Location: admin_panel.php#pendientes-caja');
+        redirect('/admin_panel.php#pendientes-caja');
         exit;
     }
 
@@ -485,13 +480,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif ($accion === 'pago_caja_liberar') {
         if (!$es_admin) {
             $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Solo administradores pueden liberar reservas.'];
-            header('Location: admin_panel.php');
+            redirect('/admin_panel.php');
             exit;
         }
         $id_reserva = (int) ($_POST['id_reserva'] ?? 0);
         if ($id_reserva <= 0) {
             $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Reserva inválida.'];
-            header('Location: admin_panel.php');
+            redirect('/admin_panel.php');
             exit;
         }
         try {
@@ -512,7 +507,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             error_log('[ADMIN PAGO_CAJA_LIBERAR] ' . $e->getMessage());
             $_SESSION['flash'] = ['tipo' => 'danger', 'texto' => 'Error al liberar la reserva.'];
         }
-        header('Location: admin_panel.php#pendientes-caja');
+        redirect('/admin_panel.php#pendientes-caja');
         exit;
     }
 
@@ -591,7 +586,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         . $datos['nombre_completo'] . '.',
                         ];
 
-                            header('Location: admin_panel.php');
+                            redirect('/admin_panel.php');
                             exit;
                         }
 
@@ -989,4 +984,4 @@ if ($es_admin) {
     error_log('[ADMIN FICHAS HOY ERROR] ' . $e->getMessage());
     }
 
-require BASE_PATH . '/views/admin/panel.php';
+view('admin/panel', get_defined_vars());

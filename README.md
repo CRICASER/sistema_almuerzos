@@ -11,6 +11,7 @@ Aplicación web institucional para la reserva, el pago simulado y la validación
 - Expiración automática de reservas pendientes a los 30 minutos.
 - Billetera interna: solicitud de recarga con comprobante, aprobación o rechazo por administrador y pago del almuerzo con saldo.
 - Panel administrativo con pestañas de escáner, caja, recargas, analítica y auditoría.
+- Front Controller con pipeline de middlewares (auth -> role -> csrf), manejador global de excepciones y helpers de vista/JSON/redirección.
 - Auditoría de acciones sensibles con IP y detalle.
 - PWA básica (manifest, service worker y página offline).
 - Suite de pruebas sin dependencia de frameworks.
@@ -50,7 +51,14 @@ sistema_almuerzos/
 │   ├── sw.js
 │   └── offline.html
 ├── app/
-│   ├── Router.php                   # Mapa de rutas retrocompatible y despacho
+│   ├── Router.php                   # Front Controller: rutas, middlewares y despacho
+│   ├── Middleware/
+│   │   ├── AuthMiddleware.php       # Prioridad 1: sesión autenticada
+│   │   ├── RoleMiddleware.php       # Prioridad 2: allowlist de roles
+│   │   └── CsrfMiddleware.php       # Prioridad 3: token CSRF en POST
+│   ├── Support/
+│   │   ├── helpers.php              # view(), json(), redirect()
+│   │   └── ExceptionHandler.php     # Manejo global de errores no controlados
 │   ├── Controllers/
 │   │   ├── DashboardController.php
 │   │   ├── AdminPanelController.php
@@ -169,6 +177,20 @@ Todas las URL históricas siguen funcionando a través de `public/index.php` y `
 La API v1 también acepta sus variantes sin `.php` (`/api/v1/csrf`, etc.). Cualquier otra ruta devuelve un 404 limpio, sin trazas ni rutas internas.
 
 La URL base se calcula en `public/index.php` como `BASE_PATH`; todas las vistas y controladores resuelven archivos y estáticos con ella.
+
+### 4.1 Pipeline de middlewares (Etapa 2)
+
+Cada ruta de `app/Router.php` declara `['controlador' => ..., 'middlewares' => [...]]`. Antes de incluir el controlador, el Router ordena de forma determinista los middlewares por prioridad, sin importar el orden en que se declaren:
+
+| Prioridad | Middleware | Responsabilidad |
+|---|---|---|
+| 1 | `AuthMiddleware` | Exige `$_SESSION['id_usuario']`; API responde `401 UNAUTHORIZED`, web redirige a `/login.php` |
+| 2 | `RoleMiddleware` | Allowlist de roles (`role:aprendiz`, `role:cocina,administrador`); API responde `403 FORBIDDEN`, web redirige al panel correspondiente |
+| 3 | `CsrfMiddleware` | Solo POST; API valida `X-CSRF-Token` o `csrf_token` y responde `403 INVALID_CSRF`; web delega en `csrf_verificar()` |
+
+El orden garantiza que una petición sin sesión reciba `401` antes que un `403` por CSRF. `ExceptionHandler` captura cualquier `Throwable` no controlado: en `/api/v1/*` devuelve JSON `500 SERVER_ERROR` sin detalles internos; en web registra el error, guarda un flash seguro y redirige a `/login.php` o `/index.php`.
+
+Los controladores usan los helpers de `app/Support/helpers.php`: `view()` (render con `EXTR_SKIP`), `json()` (cabecera JSON + código + salida) y `redirect()` (Location + `exit`).
 
 ## 5. Seguridad implementada
 

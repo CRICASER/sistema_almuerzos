@@ -17,13 +17,7 @@ require_once BASE_PATH . '/config/seguridad.php';
 iniciar_sesion_segura();
 require_once BASE_PATH . '/config/database.php';
 
-if (!isset($_SESSION['id_usuario']) || (($_SESSION['rol'] ?? '') !== 'administrador')) {
-    http_response_code(403);
-    header('Content-Type: text/plain; charset=UTF-8');
-    echo 'Acceso denegado.';
-    exit;
-}
-
+// AuthMiddleware y RoleMiddleware ya restringieron esta ruta al administrador.
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
     http_response_code(405);
     header('Content-Type: text/plain; charset=UTF-8');

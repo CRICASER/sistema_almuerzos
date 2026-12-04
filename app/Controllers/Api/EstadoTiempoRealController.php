@@ -30,13 +30,11 @@ header('Expires: 0');
 header('X-Content-Type-Options: nosniff');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-    http_response_code(405);
-    echo json_encode([
+    json([
         'success' => false,
         'error' => 'Método no permitido',
         'code' => 'METHOD_NOT_ALLOWED',
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
+    ], 405);
 }
 
 require_once BASE_PATH . '/config/seguridad.php';
@@ -46,16 +44,7 @@ require_once BASE_PATH . '/app/Models/ReservaModel.php';
 
 iniciar_sesion_segura();
 
-if (!isset($_SESSION['id_usuario'])) {
-    http_response_code(401);
-    echo json_encode([
-        'success' => false,
-        'error' => 'No autorizado',
-        'code' => 'UNAUTHORIZED',
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
+// AuthMiddleware ya garantiza la sesión antes de llegar aquí.
 $rol = strtolower((string) ($_SESSION['rol'] ?? ''));
 $idUsuario = (int) $_SESSION['id_usuario'];
 $fechaHoy = date('Y-m-d');
@@ -203,5 +192,4 @@ $response = [
     'pendientes_caja' => ($rol === 'administrador') ? $pendientes_caja : [],
 ];
 
-http_response_code(200);
-echo json_encode($response, JSON_UNESCAPED_UNICODE);
+json($response, 200);

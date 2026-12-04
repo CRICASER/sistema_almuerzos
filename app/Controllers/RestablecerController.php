@@ -163,8 +163,7 @@ $_SESSION['flash_message'] = [
 'texto' => '¡Tu contraseña ha sido restablecida con éxito! Ya puedes iniciar sesión.'
 ];
 
-header('Location: login.php');
-exit;
+redirect('/login.php');
 }
 
 $flash_tipo = 'error';
@@ -190,4 +189,4 @@ $anuncio_a11y = is_string($flash_texto) ? htmlspecialchars($flash_texto, ENT_QUO
 $valor_documento = htmlspecialchars($valor_documento, ENT_QUOTES, 'UTF-8');
 $valor_ficha = htmlspecialchars($valor_ficha, ENT_QUOTES, 'UTF-8');
 
-require BASE_PATH . '/views/auth/restablecer.php';
+view('auth/restablecer', get_defined_vars());

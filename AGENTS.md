@@ -16,7 +16,9 @@ Este archivo es la fuente de verdad del proyecto. Si una instrucción de la tare
 | Ruta | Contenido |
 |---|---|
 | `public/index.php` | Front controller mínimo: define `BASE_PATH`, sirve estáticos con `cli-server` y carga `app/Router.php` |
-| `app/Router.php` | Mapa de rutas retrocompatible: normaliza la ruta, aplica cabeceras/CSP, responde 404 limpio y despacha a `app/Controllers/` |
+| `app/Router.php` | Front Controller: normaliza la ruta, aplica cabeceras/CSP, ejecuta el pipeline `auth -> role -> csrf`, responde 404 limpio y despacha a `app/Controllers/` |
+| `app/Middleware/` | `AuthMiddleware.php` (prioridad 1), `RoleMiddleware.php` (prioridad 2) y `CsrfMiddleware.php` (prioridad 3) |
+| `app/Support/` | `helpers.php` (`view()`, `json()`, `redirect()`) y `ExceptionHandler.php` (manejo global de `Throwable`) |
 | `public/.htaccess` | HTTPS, cabeceras de seguridad + CSP, bloqueo de rutas internas, caché PWA y `RewriteRule ^ index.php [L]` |
 | `public/assets/` | Estáticos públicos: `css/`, `js/`, `img/` |
 | `public/{manifest.json,sw.js,offline.html}` | PWA |
@@ -49,7 +51,9 @@ Cualquier otra ruta responde 404 limpio (sin trazas, sin rutas internas).
 - Si necesitas un dato que no está en estas tablas, **no lo inventes**: dilo y propón la migración como sugerencia, sin ejecutarla.
 
 ## 4. Seguridad (invariantes)
-- Toda mutación `POST` exige `csrf_verificar()` en servidor y `csrf_field()` en el formulario. **Nunca** enlaces `GET` (`<a>`) para aprobar, rechazar, canjear o liberar.
+- **Pipeline obligatorio:** cada ruta se declara como `['controlador' => ..., 'middlewares' => [...]]`. El Router normaliza el orden a `auth` (1) -> `role` (2) -> `csrf` (3), sin importar el orden de declaración. No invoques middlewares a mano ni dupliques la lógica de autorización en los controladores.
+- **Auth antes que CSRF:** una petición API sin sesión debe responder `401 UNAUTHORIZED` antes del `403 INVALID_CSRF`. `ExceptionHandler` responde JSON `500 SERVER_ERROR` sin filtrar rutas ni `getMessage()` para `/api/v1/*`.
+- Toda mutación `POST` exige `csrf_verificar()` en servidor (vía `CsrfMiddleware` o controlador cuando el contrato de pruebas lo exige) y `csrf_field()` en el formulario. **Nunca** enlaces `GET` (`<a>`) para aprobar, rechazar, canjear o liberar.
 - **Toda salida a HTML pasa por `e()`** (`htmlspecialchars` con `ENT_QUOTES, 'UTF-8'`; definido una vez en `config/seguridad.php` con `function_exists`). Nunca `echo $dato` crudo. *Motivo: XSS almacenado vía nombres, referencias y detalles de auditoría.*
 - Consultas siempre preparadas con parámetros. `LIMIT/OFFSET` con `bindValue(..., PDO::PARAM_INT)`.
 - Control de acceso por `usuarios.rol` en servidor; ocultar con CSS no es seguridad.

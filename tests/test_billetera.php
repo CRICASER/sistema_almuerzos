@@ -565,6 +565,11 @@ probar('Sintaxis PHP de los archivos modificados', function (): void {
     $archivos = [
         'public/index.php',
         'app/Router.php',
+        'app/Support/helpers.php',
+        'app/Support/ExceptionHandler.php',
+        'app/Middleware/AuthMiddleware.php',
+        'app/Middleware/RoleMiddleware.php',
+        'app/Middleware/CsrfMiddleware.php',
         'app/Models/BilleteraModel.php',
         'app/Models/ReservaModel.php',
         'app/Controllers/DashboardController.php',

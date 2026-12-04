@@ -15,7 +15,7 @@ require_once BASE_PATH . '/app/Models/BilleteraModel.php';
 function volver_billetera(string $tipo, string $texto): void
 {
     $_SESSION['flash_message'] = ['tipo' => $tipo, 'texto' => $texto];
-    header('Location: index.php#billetera');
+    redirect('/index.php#billetera');
     exit;
 }
 
@@ -137,7 +137,7 @@ function guardar_comprobante_recarga(PDO $pdo): array
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.php#billetera');
+    redirect('/index.php#billetera');
     exit;
 }
 
